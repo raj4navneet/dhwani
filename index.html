@@ -1,0 +1,2121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Pitch-Class Circle &amp; ROLI Piano Explorer</title>
+  <style>
+    :root {
+      --bg: #0b0e14;
+      --panel: #131823;
+      --panel-2: #192030;
+      --border: #263046;
+      --text: #e8eefc;
+      --muted: #8b98b8;
+      --cyan: #22d3ee;
+      --cyan-glow: rgba(34, 211, 238, 0.35);
+      --amber: #f59e0b;
+      --amber-glow: rgba(245, 158, 11, 0.35);
+      --rose: #fb7185;
+      --emerald: #34d399;
+      --violet: #a78bfa;
+      --radius: 14px;
+      --font: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: radial-gradient(circle at 20% 0%, #151c2e 0%, var(--bg) 55%);
+      color: var(--text);
+      font-family: var(--font);
+      min-height: 100vh;
+      overflow-x: hidden;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* Top Header */
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 20px;
+      background: rgba(19, 24, 35, 0.88);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 30;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .brand-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--cyan), var(--violet));
+      box-shadow: 0 0 12px var(--cyan);
+    }
+    .brand h1 {
+      font-size: 1rem;
+      margin: 0;
+      letter-spacing: 0.02em;
+      font-weight: 700;
+    }
+    .brand span {
+      font-size: 0.75rem;
+      color: var(--muted);
+      display: block;
+    }
+
+    .transport, .hw-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    button, select, input[type="text"], input[type="number"] {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 7px 11px;
+      font-size: 0.82rem;
+      font-family: inherit;
+      transition: all 0.15s ease;
+    }
+    button {
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 600;
+    }
+    button:hover {
+      border-color: var(--cyan);
+      background: #1f283d;
+    }
+    button.primary {
+      background: linear-gradient(135deg, #0891b2, #0284c7);
+      border-color: transparent;
+      color: #fff;
+    }
+    button.primary:hover { filter: brightness(1.12); }
+    button.active {
+      background: rgba(34, 211, 238, 0.18);
+      border-color: var(--cyan);
+      color: var(--cyan);
+      box-shadow: 0 0 12px rgba(34, 211, 238, 0.2);
+    }
+    button.amber-active {
+      background: rgba(245, 158, 11, 0.18);
+      border-color: var(--amber);
+      color: var(--amber);
+    }
+    button.bt-btn {
+      border-color: #3b82f6;
+      color: #93c5fd;
+    }
+    button.bt-btn.connected, button.usb-btn.connected {
+      border-color: var(--emerald);
+      color: var(--emerald);
+      background: rgba(52, 211, 153, 0.12);
+    }
+
+    .pill {
+      font-size: 0.74rem;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: var(--muted);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .pill .led {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #475569;
+    }
+    .pill.ok { border-color: rgba(52, 211, 153, 0.4); color: var(--emerald); }
+    .pill.ok .led { background: var(--emerald); box-shadow: 0 0 8px var(--emerald); }
+    .pill.warn { border-color: rgba(245, 158, 11, 0.45); color: var(--amber); }
+    .pill.warn .led { background: var(--amber); box-shadow: 0 0 8px var(--amber); }
+    .pill.err { border-color: rgba(251, 113, 133, 0.45); color: var(--rose); }
+    .pill.err .led { background: var(--rose); }
+
+    /* Main Workspace */
+    main {
+      max-width: 1460px;
+      margin: 0 auto;
+      padding: 16px 20px 26px;
+      display: grid;
+      grid-template-columns: minmax(340px, 1.05fr) minmax(360px, 1fr);
+      gap: 16px;
+    }
+    @media (max-width: 980px) {
+      main { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .card-title {
+      font-size: 0.85rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      font-weight: 700;
+      margin: 0;
+    }
+
+    /* Circle Stage */
+    .circle-stage {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      padding: 6px 0;
+    }
+    #circleSvg {
+      width: 100%;
+      max-width: 470px;
+      height: auto;
+      user-select: none;
+      -webkit-user-select: none;
+      overflow: visible;
+    }
+    .node-group { cursor: pointer; }
+    .node-group:hover .node-ring { stroke-opacity: 1; }
+
+    .circle-footer {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      width: 100%;
+    }
+
+    /* Inspector Controls */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    @media (max-width: 600px) {
+      .grid-2 { grid-template-columns: 1fr; }
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .field label {
+      font-size: 0.74rem;
+      color: var(--muted);
+      font-weight: 600;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .scale-meta {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 11px 12px;
+      font-size: 0.83rem;
+      line-height: 1.45;
+    }
+    .scale-meta strong { color: var(--cyan); }
+
+    .interval-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+    .step-chip {
+      font-family: var(--mono);
+      font-size: 0.74rem;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: rgba(34, 211, 238, 0.12);
+      border: 1px solid rgba(34, 211, 238, 0.35);
+      color: var(--cyan);
+    }
+    .step-chip.wide {
+      background: rgba(251, 113, 133, 0.15);
+      border-color: rgba(251, 113, 133, 0.5);
+      color: var(--rose);
+    }
+    .step-chip.tight {
+      background: rgba(167, 139, 250, 0.15);
+      border-color: rgba(167, 139, 250, 0.5);
+      color: var(--violet);
+    }
+
+    .chord-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .chord-chip {
+      padding: 5px 9px;
+      border-radius: 8px;
+      font-size: 0.78rem;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      cursor: pointer;
+    }
+    .chord-chip:hover {
+      border-color: var(--cyan);
+      color: var(--cyan);
+    }
+
+    .compare-box {
+      border-top: 1px dashed var(--border);
+      padding-top: 10px;
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .compare-box.open { display: flex; }
+
+    /* Hardware / ROLI Panel */
+    .roli-panel {
+      background: linear-gradient(180deg, rgba(25, 32, 48, 0.9), rgba(15, 20, 31, 0.95));
+      border: 1px solid #2c3a57;
+      border-radius: 12px;
+      padding: 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .fw-banner {
+      font-size: 0.76rem;
+      line-height: 1.4;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: rgba(11, 14, 20, 0.65);
+      color: var(--muted);
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .fw-banner.exact {
+      border-color: rgba(52, 211, 153, 0.35);
+      color: #a7f3d0;
+      background: rgba(52, 211, 153, 0.08);
+    }
+    .fw-banner.rotated {
+      border-color: rgba(245, 158, 11, 0.4);
+      color: #fde68a;
+      background: rgba(245, 158, 11, 0.08);
+    }
+    .fw-banner.custom {
+      border-color: rgba(251, 113, 133, 0.4);
+      color: #fecdd3;
+      background: rgba(251, 113, 133, 0.08);
+    }
+
+    .color-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+    }
+    .color-pick {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+    input[type="color"] {
+      width: 28px;
+      height: 24px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: transparent;
+      cursor: pointer;
+      padding: 0;
+    }
+    .check-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      font-size: 0.78rem;
+      color: var(--text);
+    }
+    .check-row label {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+    }
+
+    .hex-log {
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      background: #080b10;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      height: 92px;
+      overflow-y: auto;
+      color: #93c5fd;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+
+    /* Full-width Virtual Illuminated ROLI Piano Dock */
+    .piano-dock {
+      grid-column: 1 / -1;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .piano-scroll {
+      overflow-x: auto;
+      padding-bottom: 4px;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .piano-keys {
+      position: relative;
+      height: 158px;
+      min-width: 780px;
+      display: flex;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+      background: #090c12;
+      border-radius: 10px;
+      padding: 8px 8px 10px;
+      border: 1px solid #222c40;
+    }
+
+    .key-white {
+      position: relative;
+      flex: 1;
+      height: 100%;
+      margin: 0 1px;
+      border-radius: 0 0 7px 7px;
+      background: linear-gradient(180deg, #1b2232 0%, #242d42 100%);
+      border: 1px solid #33415c;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      align-items: center;
+      padding-bottom: 7px;
+      transition: transform 0.05s ease, box-shadow 0.12s ease, background 0.12s ease;
+    }
+    .key-white .k-label {
+      font-size: 0.66rem;
+      color: #64748b;
+      font-weight: 700;
+      pointer-events: none;
+    }
+    .key-white .k-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      margin-bottom: 4px;
+      opacity: 0;
+    }
+    .key-white.in-scale {
+      background: linear-gradient(180deg, color-mix(in srgb, var(--scale-color) 28%, #1e293b) 0%, color-mix(in srgb, var(--scale-color) 65%, #0f172a) 100%);
+      border-color: var(--scale-color);
+      box-shadow: inset 0 -10px 18px color-mix(in srgb, var(--scale-color) 45%, transparent), 0 0 12px color-mix(in srgb, var(--scale-color) 35%, transparent);
+    }
+    .key-white.in-scale .k-label { color: #ffffff; text-shadow: 0 1px 4px rgba(0,0,0,0.8); }
+
+    .key-white.is-root {
+      background: linear-gradient(180deg, color-mix(in srgb, var(--root-color) 42%, #1e293b) 0%, color-mix(in srgb, var(--root-color) 85%, #0f172a) 100%);
+      border-color: var(--root-color);
+      box-shadow: inset 0 -12px 22px color-mix(in srgb, var(--root-color) 60%, transparent), 0 0 16px color-mix(in srgb, var(--root-color) 55%, transparent);
+    }
+    .key-white.in-compare .k-dot {
+      opacity: 1;
+      background: var(--amber);
+      box-shadow: 0 0 6px var(--amber);
+    }
+    .key-white.active-play {
+      transform: translateY(2px);
+      background: var(--play-color) !important;
+      box-shadow: 0 0 24px var(--play-color), 0 0 36px var(--cyan) !important;
+    }
+    .key-white.active-play .k-label { color: #0b0e14 !important; }
+
+    .key-black {
+      position: absolute;
+      top: 8px;
+      height: 58%;
+      border-radius: 0 0 6px 6px;
+      background: linear-gradient(180deg, #0d111a 0%, #161d2b 100%);
+      border: 1px solid #2a354d;
+      z-index: 4;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      align-items: center;
+      padding-bottom: 5px;
+      transition: transform 0.05s ease, box-shadow 0.12s ease, background 0.12s ease;
+    }
+    .key-black .k-label {
+      font-size: 0.56rem;
+      color: #64748b;
+      font-weight: 700;
+      pointer-events: none;
+    }
+    .key-black .k-dot {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      margin-bottom: 3px;
+      opacity: 0;
+    }
+    .key-black.in-scale {
+      background: linear-gradient(180deg, color-mix(in srgb, var(--scale-color) 35%, #0f172a) 0%, color-mix(in srgb, var(--scale-color) 85%, #090d16) 100%);
+      border-color: var(--scale-color);
+      box-shadow: inset 0 -6px 12px color-mix(in srgb, var(--scale-color) 50%, transparent), 0 0 12px color-mix(in srgb, var(--scale-color) 45%, transparent);
+    }
+    .key-black.in-scale .k-label { color: #fff; }
+    .key-black.is-root {
+      background: linear-gradient(180deg, color-mix(in srgb, var(--root-color) 50%, #0f172a) 0%, color-mix(in srgb, var(--root-color) 92%, #090d16) 100%);
+      border-color: var(--root-color);
+      box-shadow: inset 0 -8px 14px color-mix(in srgb, var(--root-color) 65%, transparent), 0 0 16px color-mix(in srgb, var(--root-color) 65%, transparent);
+    }
+    .key-black.in-compare .k-dot {
+      opacity: 1;
+      background: var(--amber);
+      box-shadow: 0 0 6px var(--amber);
+    }
+    .key-black.active-play {
+      transform: translateY(2px);
+      background: var(--play-color) !important;
+      box-shadow: 0 0 22px var(--play-color), 0 0 30px var(--cyan) !important;
+    }
+    .key-black.active-play .k-label { color: #0b0e14 !important; }
+
+    .small-hint {
+      font-size: 0.74rem;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="brand-dot"></div>
+      <div>
+        <h1>Pitch-Class Circle &amp; ROLI Studio</h1>
+        <span>12-Tone Geometry • Live Scale Loop • ROLI SysEx Scale/Root/Color Sync</span>
+      </div>
+    </div>
+
+    <div class="transport">
+      <button id="btnPlayScale" class="primary">▶ Play Scale</button>
+      <button id="btnMelodyLoop">∞ Melody Loop</button>
+      <select id="selTimbre" title="Synthesizer Timbre">
+        <option value="oboe">Oboe (Double Reed)</option>
+        <option value="piano">Warm Piano</option>
+        <option value="epiano">Electric Rhodes</option>
+        <option value="pluck">Plucked String</option>
+      </select>
+      <label class="pill" title="Tempo (BPM)">
+        BPM
+        <input id="inpBpm" type="number" min="45" max="180" value="108" style="width:54px;padding:2px 5px;border:none;background:transparent;color:var(--text);" />
+      </label>
+    </div>
+
+    <div class="hw-actions">
+      <button id="btnUsbMidi" class="usb-btn">🔌 Connect MIDI (USB / MIDIWeb)</button>
+      <button id="btnBleMidi" class="bt-btn">ᛒ Web BLE MIDI</button>
+      <div id="hwStatus" class="pill"><span class="led"></span><span>No Hardware</span></div>
+    </div>
+  </header>
+
+  <main>
+    <!-- LEFT: 12-Tone Pitch-Class Circle -->
+    <section class="card">
+      <div class="card-head">
+        <h2 class="card-title">12-Tone Pitch-Class Circle</h2>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <select id="selLabelMode" title="Node label style">
+            <option value="notes">Note Names (C, D♭…)</option>
+            <option value="solfege">Solfège (Do, Re♭…)</option>
+            <option value="degrees">Degrees (1, ♭2…)</option>
+            <option value="semitones">Semitones (0–11)</option>
+          </select>
+          <button id="btnRotL" title="Rotate to previous mode">⟲ Mode</button>
+          <button id="btnRotR" title="Rotate to next mode">Mode ⟳</button>
+        </div>
+      </div>
+
+      <div class="circle-stage">
+        <svg id="circleSvg" viewBox="-220 -220 440 440" aria-label="12-tone pitch class circle"></svg>
+      </div>
+
+      <div class="circle-footer">
+        <span class="small-hint">Click any circle node to toggle custom notes • Play keys on your ROLI Piano to see live geometry</span>
+      </div>
+    </section>
+
+    <!-- RIGHT: Scale Inspector & ROLI Hardware Bridge -->
+    <section class="card">
+      <div class="card-head">
+        <h2 class="card-title">Scale Geometry &amp; Comparison</h2>
+        <button id="btnCompare">⇄ Compare Scale B</button>
+      </div>
+
+      <div class="grid-2">
+        <div class="field">
+          <label for="selScaleA">Scale A (Cyan Polygon)</label>
+          <select id="selScaleA"></select>
+        </div>
+        <div class="field">
+          <label for="selRoot">Root Pitch (12 o'clock)</label>
+          <select id="selRoot"></select>
+        </div>
+      </div>
+
+      <div id="compareBox" class="compare-box">
+        <div class="grid-2">
+          <div class="field">
+            <label for="selScaleB" style="color:var(--amber);">Scale B Overlay (Amber Dashed)</label>
+            <select id="selScaleB"></select>
+          </div>
+          <div class="field">
+            <label>Set Diff (A vs B)</label>
+            <div id="compareSummary" class="small-hint" style="padding:6px 0;"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="scale-meta">
+        <div id="scaleDescription"></div>
+        <div id="intervalStrip" class="interval-strip"></div>
+      </div>
+
+      <div class="field">
+        <label>Diatonic Triads (Hover to preview triangle • Click to play &amp; light keys)</label>
+        <div id="chordRow" class="chord-row"></div>
+      </div>
+
+      <!-- ROLI Piano Hardware Lighting Engine -->
+      <div class="roli-panel">
+        <div class="card-head">
+          <h3 class="card-title" style="color:#c7d2fe;">ROLI Piano / LUMI Key-Light Controller</h3>
+          <div style="display:flex;gap:6px;">
+            <button id="btnPushLights">💡 Sync Lights</button>
+            <button id="btnClearLights">✕ Off</button>
+          </div>
+        </div>
+
+        <div id="fwMatchBanner" class="fw-banner"></div>
+
+        <div class="grid-2">
+          <div class="field">
+            <label for="selMidiIn">MIDI Input Port</label>
+            <select id="selMidiIn"><option value="">— None —</option></select>
+          </div>
+          <div class="field">
+            <label for="selMidiOut">MIDI Output Port</label>
+            <select id="selMidiOut"><option value="">— None —</option></select>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="field">
+            <label for="selLightProto">Hardware Lighting Protocol</label>
+            <select id="selLightProto">
+              <option value="roli_sysex">ROLI BLOCKS 0x77 SysEx (Scale + Key + Colors)</option>
+              <option value="blocksd_ws">blocksd Local WebSocket (Per-Key RGB)</option>
+              <option value="midi_note">MIDI Note-On Mirror (LittleFoot / LED Strips)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="inpDeviceTarget" id="lblDeviceTarget">ROLI Topology Index (0 or 1)</label>
+            <input id="inpDeviceTarget" type="text" value="0" />
+          </div>
+        </div>
+
+        <div class="color-row">
+          <label class="color-pick">Root LED (ID 35) <input id="colRoot" type="color" value="#f43f5e" /></label>
+          <label class="color-pick">Scale LED (ID 34) <input id="colScale" type="color" value="#22d3ee" /></label>
+          <label class="color-pick" title="Applies to on-screen preview (ROLI setConfig has no pressed-key color register)">Preview Play <input id="colPlay" type="color" value="#ffffff" /></label>
+        </div>
+
+        <div class="check-row">
+          <label><input id="chkAutoSync" type="checkbox" checked /> Auto-sync scale &amp; colors</label>
+          <label><input id="chkFlashLive" type="checkbox" checked /> Mirror melody notes to output</label>
+          <label><input id="chkMpe" type="checkbox" checked /> MPE multi-channel input</label>
+        </div>
+
+        <div class="field">
+          <label>
+            <span>Raw MIDI / SysEx Log <span style="font-weight:400;opacity:0.75;">(writes persist to ROLI flash)</span></span>
+            <button id="btnTestSysEx" style="padding:3px 8px;font-size:0.72rem;">Push ROLI Scale + Colors</button>
+          </label>
+          <div id="hexLog" class="hex-log">Ready. On iPad MIDIWeb: pair ROLI Piano in ••• → Bluetooth MIDI, then tap Connect MIDI.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- BOTTOM: Virtual Illuminated 49-Key / 24-Key ROLI Piano -->
+    <section class="piano-dock">
+      <div class="card-head">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          <h2 class="card-title">Illuminated ROLI Piano Preview</h2>
+          <span id="activeNotesReadout" class="pill">Keys: —</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <select id="selKeyRange">
+            <option value="49">ROLI Piano — 49 Keys (C2–C6)</option>
+            <option value="24">ROLI Piano M / LUMI — 24 Keys (C3–B4)</option>
+          </select>
+          <span class="small-hint">Tap keys or use keyboard (A W S E D F T G Y H U J K)</span>
+        </div>
+      </div>
+      <div class="piano-scroll">
+        <div id="pianoKeys" class="piano-keys"></div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    /* =========================================================================
+       1. MUSICAL SCALE LIBRARY & ROLI PIANO FIRMWARE SCALE TABLE
+       ========================================================================= */
+    const NOTE_SHARP = ["C","C♯","D","D♯","E","F","F♯","G","G♯","A","A♯","B"];
+    const NOTE_FLAT  = ["C","D♭","D","E♭","E","F","G♭","G","A♭","A","B♭","B"];
+    const SOLFEGE    = ["Do","Re♭","Re","Mi♭","Mi","Fa","Fa♯","Sol","La♭","La","Si♭","Si"];
+    const DEGREES    = ["1","♭2","2","♭3","3","4","♯4","5","♭6","6","♭7","7"];
+    const CHINESE_PENT = { 0: "Gōng 宫", 2: "Shāng 商", 4: "Jué 角", 7: "Zhǐ 徵", 9: "Yǔ 羽" };
+
+    // All 19 built-in ROLI Piano / LUMI firmware scales (Config ID 22: 0..18)
+    const ROLI_FW_SCALES = [
+      { id: 0,  name: "Major",              pcs: [0,2,4,5,7,9,11] },
+      { id: 1,  name: "Minor",              pcs: [0,2,3,5,7,8,10] },
+      { id: 2,  name: "Harmonic Minor",     pcs: [0,2,3,5,7,8,11] },
+      { id: 3,  name: "Pentatonic Neutral", pcs: [0,2,5,7,10] },
+      { id: 4,  name: "Pentatonic Major",   pcs: [0,2,4,7,9] },
+      { id: 5,  name: "Pentatonic Minor",   pcs: [0,3,5,7,10] },
+      { id: 6,  name: "Blues",              pcs: [0,3,5,6,7,10] },
+      { id: 7,  name: "Dorian",             pcs: [0,2,3,5,7,9,10] },
+      { id: 8,  name: "Phrygian",           pcs: [0,1,3,5,7,8,10] },
+      { id: 9,  name: "Lydian",             pcs: [0,2,4,6,7,9,11] },
+      { id: 10, name: "Mixolydian",         pcs: [0,2,4,5,7,9,10] },
+      { id: 11, name: "Locrian",            pcs: [0,1,3,5,6,8,10] },
+      { id: 12, name: "Whole Tone",         pcs: [0,2,4,6,8,10] },
+      { id: 13, name: "Arabic (A)",         pcs: [0,2,3,5,6,8,9,11] },
+      { id: 14, name: "Arabic (B)",         pcs: [0,2,4,5,6,8,10] },
+      { id: 15, name: "Japanese",           pcs: [0,4,6,7,11] },
+      { id: 16, name: "Ryukyu",             pcs: [0,4,5,7,11] },
+      { id: 17, name: "8-Tone Spanish",     pcs: [0,1,3,4,5,6,8,10] },
+      { id: 18, name: "Chromatic",          pcs: [0,1,2,3,4,5,6,7,8,9,10,11] }
+    ];
+
+    function findRoliFirmwareMatch(relPcs, root) {
+      const target = [...new Set(relPcs)].sort((a, b) => a - b).join(",");
+      for (const s of ROLI_FW_SCALES) {
+        if (s.pcs.join(",") === target) {
+          return { mode: "exact", scaleId: s.id, key: root, name: s.name };
+        }
+      }
+      for (const s of ROLI_FW_SCALES) {
+        for (let shift = 1; shift < 12; shift++) {
+          const rot = s.pcs.map(p => (p + shift) % 12).sort((a, b) => a - b).join(",");
+          if (rot === target) {
+            return { mode: "rotated", scaleId: s.id, key: (root + shift) % 12, shift, name: s.name };
+          }
+        }
+      }
+      return null;
+    }
+
+    const SCALES = [
+      // Featured from video
+      { id: "hijaz", group: "Video Featured", name: "Maqam Hijaz (Arabic / Egyptian)", pcs: [0,1,4,5,7,8,10], useFlats: true,
+        desc: "Defined by the dramatic 3-semitone augmented second between ♭2 and 3. Also known as Phrygian Dominant." },
+      { id: "gong", group: "Video Featured", name: "Gōng Diào 宫调 (Chinese Major Pentatonic)", pcs: [0,2,4,7,9], useFlats: false, chinese: true,
+        desc: "5-note scale skipping all semitone tension for an open, balanced contour." },
+      { id: "miyako", group: "Video Featured", name: "Miyako-bushi 都節 (Japanese)", pcs: [0,1,5,7,8], useFlats: true,
+        desc: "Pairs tight half-step pulls (♭2→1, ♭6→5) with wide 4-semitone leaps for a stark, haunting mood." },
+      { id: "dorian", group: "Video Featured", name: "Dorian (Celtic / Folk)", pcs: [0,2,3,5,7,9,10], useFlats: true,
+        desc: "Minor scale with a raised natural 6th—gives folk, jazz, and modal rock a bittersweet lift." },
+      { id: "blues_minor", group: "Video Featured", name: "Blues Minor (American)", pcs: [0,3,5,6,7,10], useFlats: true,
+        desc: "Minor pentatonic plus the chromatic ♯4/♭5 blue note—forms a tight 3-note cluster at the bottom of the circle." },
+
+      // World & Traditional
+      { id: "hirajoshi", group: "World & Folk", name: "Hirajōshi (Japanese)", pcs: [0,2,3,7,8], useFlats: true,
+        desc: "Koto-inspired pentatonic balancing minor 2nds with wide major 3rd gaps." },
+      { id: "japanese_fw", group: "World & Folk", name: "Japanese / Insen Mode (ROLI Native)", pcs: [0,4,6,7,11], useFlats: false,
+        desc: "ROLI's built-in Japanese scale (rotation of Miyako-bushi with raised ♯4 and 7)." },
+      { id: "ryukyu", group: "World & Folk", name: "Ryūkyū (Okinawan)", pcs: [0,4,5,7,11], useFlats: false,
+        desc: "Bright Okinawan pentatonic defined by its major 3rd and shimmering major 7th." },
+      { id: "spanish_8", group: "World & Folk", name: "8-Tone Spanish", pcs: [0,1,3,4,5,6,8,10], useFlats: true,
+        desc: "Flamenco-inflected 8-note scale combining both minor and major thirds with a ♭2." },
+      { id: "arabic_b", group: "World & Folk", name: "Arabic B / Major Locrian (ROLI Native)", pcs: [0,2,4,5,6,8,10], useFlats: true,
+        desc: "Bright lower tetrachord paired with a flattened 5th, 6th, and 7th." },
+      { id: "double_harmonic", group: "World & Folk", name: "Double Harmonic Major (Byzantine)", pcs: [0,1,4,5,7,8,11], useFlats: true,
+        desc: "Two symmetric augmented-second leaps (♭2–3 and ♭6–7) creating intense pull toward the root." },
+      { id: "hungarian_minor", group: "World & Folk", name: "Hungarian Minor (Gypsy Minor)", pcs: [0,2,3,6,7,8,11], useFlats: false,
+        desc: "Harmonic minor with a raised ♯4, packing two augmented seconds into a dark, cinematic frame." },
+      { id: "raga_bhairav", group: "World & Folk", name: "Thaat Bhairav (Hindustani)", pcs: [0,1,4,5,7,8,11], useFlats: true,
+        desc: "Morning raga parent scale with strong semitone gravity around the 1st and 5th degrees." },
+      { id: "pelog", group: "World & Folk", name: "Pelog (Balinese approx.)", pcs: [0,1,3,7,8], useFlats: true,
+        desc: "12-TET approximation of Indonesian gamelan Pelog tuning." },
+
+      // Western Modes
+      { id: "ionian", group: "Western Modes", name: "Major (Ionian)", pcs: [0,2,4,5,7,9,11], useFlats: false,
+        desc: "Bright, resolved diatonic reference scale (W-W-H-W-W-W-H)." },
+      { id: "aeolian", group: "Western Modes", name: "Natural Minor (Aeolian)", pcs: [0,2,3,5,7,8,10], useFlats: true,
+        desc: "Standard minor scale with ♭3, ♭6, and ♭7." },
+      { id: "phrygian", group: "Western Modes", name: "Phrygian", pcs: [0,1,3,5,7,8,10], useFlats: true,
+        desc: "Dark mode characterized by the semitone drop from ♭2 into the root." },
+      { id: "lydian", group: "Western Modes", name: "Lydian", pcs: [0,2,4,6,7,9,11], useFlats: false,
+        desc: "Major scale with a dreamy raised ♯4—widely used in film scores." },
+      { id: "mixolydian", group: "Western Modes", name: "Mixolydian", pcs: [0,2,4,5,7,9,10], useFlats: true,
+        desc: "Major scale with a bluesy, grounded ♭7." },
+      { id: "locrian", group: "Western Modes", name: "Locrian", pcs: [0,1,3,5,6,8,10], useFlats: true,
+        desc: "Unstable diminished-fifth mode built on the 7th degree of Major." },
+      { id: "harmonic_minor", group: "Western Modes", name: "Harmonic Minor", pcs: [0,2,3,5,7,8,11], useFlats: true,
+        desc: "Natural minor with a raised leading tone (7) for strong V7→i cadences." },
+      { id: "melodic_minor", group: "Western Modes", name: "Melodic Minor (Jazz Minor)", pcs: [0,2,3,5,7,9,11], useFlats: false,
+        desc: "Minor 3rd paired with a bright major upper tetrachord (6, 7)." },
+
+      // Jazz & Symmetrical
+      { id: "minor_pent", group: "Jazz & Symmetrical", name: "Minor Pentatonic", pcs: [0,3,5,7,10], useFlats: true,
+        desc: "The backbone of rock, blues, and soul improvisation." },
+      { id: "pent_neutral", group: "Jazz & Symmetrical", name: "Pentatonic Neutral (Suspended)", pcs: [0,2,5,7,10], useFlats: true,
+        desc: "Ambiguous, open pentatonic with neither major nor minor 3rd." },
+      { id: "altered", group: "Jazz & Symmetrical", name: "Altered / Super Locrian", pcs: [0,1,3,4,6,8,10], useFlats: true,
+        desc: "Every tension altered (♭9, ♯9, ♯11, ♭13) for spicy dominant resolutions." },
+      { id: "whole_tone", group: "Jazz & Symmetrical", name: "Whole Tone (Hexagon)", pcs: [0,2,4,6,8,10], useFlats: false,
+        desc: "Perfect regular hexagon on the pitch-class circle—zero tonal center, pure float." },
+      { id: "octatonic_wh", group: "Jazz & Symmetrical", name: "Diminished Whole-Half (Arabic A)", pcs: [0,2,3,5,6,8,9,11], useFlats: true,
+        desc: "8-note symmetrical octagon alternating whole tones and semitones." },
+      { id: "octatonic", group: "Jazz & Symmetrical", name: "Diminished Half-Whole", pcs: [0,1,3,4,6,7,9,10], useFlats: true,
+        desc: "8-note symmetrical octagon alternating semitones and whole tones." },
+      { id: "chromatic", group: "Jazz & Symmetrical", name: "Chromatic (All 12 Keys)", pcs: [0,1,2,3,4,5,6,7,8,9,10,11], useFlats: false,
+        desc: "All 12 pitch classes active—illuminates every key on the keyboard." }
+    ];
+
+    /* =========================================================================
+       2. APP STATE
+       ========================================================================= */
+    const state = {
+      root: 0, // 0 = C
+      scaleAId: "hijaz",
+      scaleAPcs: [0,1,4,5,7,8,10], // relative to root (0..11)
+      compareOpen: false,
+      scaleBId: "dorian",
+      scaleBPcs: [0,2,3,5,7,9,10],
+      labelMode: "notes",
+      timbre: "oboe",
+      bpm: 108,
+      keyCount: 49, // 49 (C2=36..C6=84) or 24 (C3=48..B4=71)
+      rootColor: "#f43f5e",
+      scaleColor: "#22d3ee",
+      playColor: "#ffffff",
+      hoverChordPcs: null,
+      playingMidiNotes: new Set(),
+      activeCirclePc: null,
+      loopRunning: false,
+      loopTimer: null,
+      loopStep: 0,
+      scalePlayTimers: [],
+      // Hardware state
+      midiAccess: null,
+      midiIn: null,
+      midiOut: null,
+      bleDevice: null,
+      bleChar: null,
+      blocksdWs: null,
+      sustainDown: false,
+      sustainedNotes: new Set(),
+      syncDebounceTimer: null,
+      syncSeq: 0
+    };
+
+    /* =========================================================================
+       3. WEB AUDIO SYNTHESIZER (POLYPHONIC + MPE PITCH BEND READY)
+       ========================================================================= */
+    let audioCtx = null;
+    const activeVoices = new Map();
+
+    function ensureAudio() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (audioCtx.state === "suspended") audioCtx.resume();
+    }
+
+    // Unlock iPadOS Web Audio on first user gesture
+    window.addEventListener("pointerdown", () => { ensureAudio(); }, { once: true });
+
+    function midiToFreq(midi) {
+      return 440 * Math.pow(2, (midi - 69) / 12);
+    }
+
+    function startVoice(voiceId, midi, velocity = 0.78) {
+      ensureAudio();
+      stopVoice(voiceId);
+
+      const now = audioCtx.currentTime;
+      const baseFreq = midiToFreq(midi);
+      const gain = audioCtx.createGain();
+      const masterGain = audioCtx.createGain();
+      masterGain.gain.value = 0.24 * Math.max(0.15, velocity);
+
+      const oscs = [];
+      let stopFn;
+
+      if (state.timbre === "oboe") {
+        const o1 = audioCtx.createOscillator();
+        const o2 = audioCtx.createOscillator();
+        o1.type = "sawtooth";
+        o2.type = "sawtooth";
+        o1.frequency.setValueAtTime(baseFreq, now);
+        o2.frequency.setValueAtTime(baseFreq * 1.003, now);
+
+        const lfo = audioCtx.createOscillator();
+        const lfoGain = audioCtx.createGain();
+        lfo.frequency.value = 5.4;
+        lfoGain.gain.value = baseFreq * 0.008;
+        lfo.connect(lfoGain);
+        lfoGain.connect(o1.frequency);
+        lfoGain.connect(o2.frequency);
+
+        const f1 = audioCtx.createBiquadFilter();
+        f1.type = "bandpass";
+        f1.frequency.value = 1150;
+        f1.Q.value = 2.4;
+
+        const f2 = audioCtx.createBiquadFilter();
+        f2.type = "peaking";
+        f2.frequency.value = 2850;
+        f2.gain.value = 8;
+        f2.Q.value = 2.2;
+
+        o1.connect(f1); o2.connect(f1);
+        f1.connect(f2); f2.connect(gain);
+        gain.connect(masterGain); masterGain.connect(audioCtx.destination);
+
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(1.0, now + 0.045);
+        gain.gain.exponentialRampToValueAtTime(0.75, now + 0.25);
+
+        o1.start(now); o2.start(now); lfo.start(now);
+        oscs.push(o1, o2);
+        stopFn = () => {
+          const t = audioCtx.currentTime;
+          gain.gain.cancelScheduledValues(t);
+          gain.gain.setTargetAtTime(0.0001, t, 0.035);
+          setTimeout(() => { try { o1.stop(); o2.stop(); lfo.stop(); } catch {} }, 180);
+        };
+      } else if (state.timbre === "piano") {
+        const o1 = audioCtx.createOscillator();
+        const o2 = audioCtx.createOscillator();
+        o1.type = "triangle";
+        o2.type = "sine";
+        o1.frequency.setValueAtTime(baseFreq, now);
+        o2.frequency.setValueAtTime(baseFreq * 2, now);
+
+        const g2 = audioCtx.createGain();
+        g2.gain.setValueAtTime(0.32, now);
+        g2.gain.exponentialRampToValueAtTime(0.03, now + 0.45);
+
+        const lp = audioCtx.createBiquadFilter();
+        lp.type = "lowpass";
+        lp.frequency.setValueAtTime(Math.min(5000, baseFreq * 7), now);
+        lp.frequency.exponentialRampToValueAtTime(Math.max(500, baseFreq * 1.8), now + 0.8);
+
+        o1.connect(lp); o2.connect(g2); g2.connect(lp);
+        lp.connect(gain); gain.connect(masterGain); masterGain.connect(audioCtx.destination);
+
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(1.0, now + 0.008);
+        gain.gain.exponentialRampToValueAtTime(0.28, now + 1.2);
+
+        o1.start(now); o2.start(now);
+        oscs.push(o1, o2);
+        stopFn = () => {
+          const t = audioCtx.currentTime;
+          gain.gain.cancelScheduledValues(t);
+          gain.gain.setTargetAtTime(0.0001, t, 0.06);
+          setTimeout(() => { try { o1.stop(); o2.stop(); } catch {} }, 250);
+        };
+      } else if (state.timbre === "epiano") {
+        const carrier = audioCtx.createOscillator();
+        const mod = audioCtx.createOscillator();
+        const modGain = audioCtx.createGain();
+        carrier.type = "sine";
+        mod.type = "sine";
+        carrier.frequency.setValueAtTime(baseFreq, now);
+        mod.frequency.setValueAtTime(baseFreq * 7, now);
+        modGain.gain.setValueAtTime(baseFreq * 1.2, now);
+        modGain.gain.exponentialRampToValueAtTime(0.01, now + 0.25);
+
+        mod.connect(modGain); modGain.connect(carrier.frequency);
+        carrier.connect(gain); gain.connect(masterGain); masterGain.connect(audioCtx.destination);
+
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(1.0, now + 0.01);
+        gain.gain.exponentialRampToValueAtTime(0.35, now + 1.1);
+
+        carrier.start(now); mod.start(now);
+        oscs.push(carrier);
+        stopFn = () => {
+          const t = audioCtx.currentTime;
+          gain.gain.cancelScheduledValues(t);
+          gain.gain.setTargetAtTime(0.0001, t, 0.07);
+          setTimeout(() => { try { carrier.stop(); mod.stop(); } catch {} }, 280);
+        };
+      } else {
+        const o1 = audioCtx.createOscillator();
+        o1.type = "sawtooth";
+        o1.frequency.setValueAtTime(baseFreq, now);
+        const lp = audioCtx.createBiquadFilter();
+        lp.type = "lowpass";
+        lp.frequency.setValueAtTime(baseFreq * 8, now);
+        lp.frequency.exponentialRampToValueAtTime(baseFreq * 1.3, now + 0.35);
+
+        o1.connect(lp); lp.connect(gain);
+        gain.connect(masterGain); masterGain.connect(audioCtx.destination);
+
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(1.0, now + 0.006);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.7);
+
+        o1.start(now);
+        oscs.push(o1);
+        stopFn = () => {
+          const t = audioCtx.currentTime;
+          gain.gain.cancelScheduledValues(t);
+          gain.gain.setTargetAtTime(0.0001, t, 0.03);
+          setTimeout(() => { try { o1.stop(); } catch {} }, 150);
+        };
+      }
+
+      activeVoices.set(voiceId, {
+        midi,
+        stop: stopFn,
+        setBend(semitones) {
+          const f = midiToFreq(midi + semitones);
+          oscs.forEach((o, i) => {
+            const mult = (state.timbre === "piano" && i === 1) ? 2 : (state.timbre === "oboe" && i === 1 ? 1.003 : 1);
+            o.frequency.setTargetAtTime(f * mult, audioCtx.currentTime, 0.01);
+          });
+        }
+      });
+    }
+
+    function stopVoice(voiceId) {
+      const v = activeVoices.get(voiceId);
+      if (v) {
+        v.stop();
+        activeVoices.delete(voiceId);
+      }
+    }
+
+    function triggerTimedNote(midi, durationMs = 340, velocity = 0.8, sendOut = true) {
+      const vid = `auto_${midi}_${Math.random()}`;
+      startVoice(vid, midi, velocity);
+      state.playingMidiNotes.add(midi);
+      state.activeCirclePc = ((midi - state.root) % 12 + 12) % 12;
+      renderPlayingState();
+
+      if (sendOut && document.getElementById("chkFlashLive").checked) {
+        sendLiveNoteFlash(midi, true);
+      }
+
+      setTimeout(() => {
+        stopVoice(vid);
+        state.playingMidiNotes.delete(midi);
+        if (state.playingMidiNotes.size === 0) state.activeCirclePc = null;
+        renderPlayingState();
+        if (sendOut && document.getElementById("chkFlashLive").checked) {
+          sendLiveNoteFlash(midi, false);
+        }
+      }, durationMs);
+    }
+
+    /* =========================================================================
+       4. ROLI BLOCKS 0x77 SYSEX PACKER, CHECKSUM & HARDWARE BRIDGE
+       ========================================================================= */
+    const BLE_MIDI_SERVICE = "03b80e5a-ede8-4b33-a751-6ce34ec4c700";
+    const BLE_MIDI_CHAR    = "7772e5db-3868-4112-a1a9-f2669d106bf3";
+
+    const sleep = ms => new Promise(res => setTimeout(res, ms));
+
+    function logHex(prefix, bytesOrText) {
+      const el = document.getElementById("hexLog");
+      const ts = new Date().toLocaleTimeString([], { hour12: false, hour: "2-digit", minute: "2-digit", second: "2-digit" });
+      let msg = bytesOrText;
+      if (Array.isArray(bytesOrText) || bytesOrText instanceof Uint8Array) {
+        msg = Array.from(bytesOrText).map(b => b.toString(16).padStart(2, "0").toUpperCase()).join(" ");
+      }
+      el.textContent = `[${ts}] ${prefix}: ${msg}\n` + el.textContent.slice(0, 2200);
+    }
+
+    // ROLI BLOCKS 7-bit LSB-first Bit Packer
+    class RoliBitPacker {
+      constructor() {
+        this.bytes = [];
+        this.bitOffset = 0;
+      }
+      writeBits(value, numBits) {
+        for (let i = 0; i < numBits; i++) {
+          const bit = (value >>> i) & 1;
+          const byteIdx = Math.floor(this.bitOffset / 7);
+          const bitInByte = this.bitOffset % 7;
+          if (this.bytes.length <= byteIdx) this.bytes.push(0);
+          if (bit) this.bytes[byteIdx] |= (1 << bitInByte);
+          this.bitOffset++;
+        }
+      }
+    }
+
+    function calcRoliChecksum(payloadBytes) {
+      let c = payloadBytes.length & 0xFF;
+      for (const b of payloadBytes) {
+        c = ((c * 3) + (b & 0x7F)) & 0xFF;
+      }
+      return c & 0x7F;
+    }
+
+    function hexColorToARGB32(hex) {
+      const clean = hex.replace("#", "");
+      const r = parseInt(clean.slice(0, 2), 16) || 0;
+      const g = parseInt(clean.slice(2, 4), 16) || 0;
+      const b = parseInt(clean.slice(4, 6), 16) || 0;
+      return ((0xFF << 24) | (r << 16) | (g << 8) | b) >>> 0;
+    }
+
+    // ROLI BLOCKS 0x77 SetConfig packet:
+    // ID 22 = Scale (0..18), ID 27 = Key/Root (0..11), ID 34 = Global/Scale Color (ARGB), ID 35 = Root Color (ARGB)
+    function buildRoliSetConfigPacket(deviceIndex, itemId, value32) {
+      const packer = new RoliBitPacker();
+      packer.writeBits(0x10, 7);       // configMessage
+      packer.writeBits(0x00, 4);       // setConfig subcommand
+      packer.writeBits(itemId & 0xFF, 8);
+      packer.writeBits(value32 >>> 0, 32);
+
+      const devByte = deviceIndex & 0x7F;
+      const checksum = calcRoliChecksum(packer.bytes);
+      return new Uint8Array([0xF0, 0x00, 0x21, 0x10, 0x77, devByte, ...packer.bytes, checksum, 0xF7]);
+    }
+
+    async function sendRawMidi(bytes) {
+      const arr = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+      let sent = false;
+
+      if (state.midiOut) {
+        try {
+          state.midiOut.send(arr);
+          sent = true;
+        } catch (err) {
+          logHex("USB/MIDI TX ERR", err.message);
+        }
+      }
+
+      if (state.bleChar) {
+        try {
+          if (arr[0] === 0xF0) {
+            let offset = 0;
+            while (offset < arr.length) {
+              const isFirst = offset === 0;
+              const chunkMax = isFirst ? 18 : 19;
+              const slice = arr.slice(offset, offset + chunkMax);
+              const isLast = (offset + chunkMax) >= arr.length;
+              let pkt;
+              if (isFirst) {
+                pkt = new Uint8Array([0x80, 0x80, ...slice]);
+              } else if (isLast && slice[slice.length - 1] === 0xF7) {
+                const body = slice.slice(0, -1);
+                pkt = new Uint8Array([0x80, ...body, 0x80, 0xF7]);
+              } else {
+                pkt = new Uint8Array([0x80, ...slice]);
+              }
+              await state.bleChar.writeValueWithoutResponse(pkt);
+              offset += chunkMax;
+            }
+          } else {
+            const pkt = new Uint8Array([0x80, 0x80, ...arr]);
+            await state.bleChar.writeValueWithoutResponse(pkt);
+          }
+          sent = true;
+        } catch (err) {
+          logHex("BLE TX ERR", err.message);
+        }
+      }
+      return sent;
+    }
+
+    function getKeyboardBounds() {
+      return state.keyCount === 49
+        ? { start: 36, count: 49 }  // C2 .. C6
+        : { start: 48, count: 24 }; // C3 .. B4
+    }
+
+    function updateFirmwareBanner() {
+      const el = document.getElementById("fwMatchBanner");
+      const proto = document.getElementById("selLightProto").value;
+      const match = findRoliFirmwareMatch(state.scaleAPcs, state.root);
+
+      if (proto !== "roli_sysex") {
+        el.className = "fw-banner exact";
+        el.innerHTML = `<span><strong>${proto === "blocksd_ws" ? "blocksd Per-Key RGB" : "MIDI Note-On Mirror"}:</strong> Supports arbitrary custom scales and exact root coloring on all ${state.keyCount} keys.</span>`;
+        return;
+      }
+
+      if (match && match.mode === "exact") {
+        el.className = "fw-banner exact";
+        el.innerHTML = `<span><strong>✓ ROLI Native 1:1:</strong> Sends Scale ID <code>${match.scaleId}</code> (${match.name}) + Key <code>${NOTE_SHARP[match.key]}</code> + Root &amp; Scale colors.</span>`;
+      } else if (match && match.mode === "rotated") {
+        el.className = "fw-banner rotated";
+        el.innerHTML = `<span><strong>↻ ROLI Rotated Keys:</strong> Lights exact keys via firmware <em>${match.name}</em> (ID <code>${match.scaleId}</code>) in Key <code>${NOTE_SHARP[match.key]}</code>. Root LED is matched to Scale LED so ${NOTE_SHARP[match.key]} isn't miscolored as root.</span>`;
+      } else {
+        el.className = "fw-banner custom";
+        el.innerHTML = `<span><strong>⚠ Not in ROLI's 19 Built-In Scales:</strong> Firmware <code>setConfig</code> updates colors only (keeps last hardware scale). Use <em>blocksd WebSocket</em> on Linux for arbitrary per-key RGB.</span>`;
+      }
+    }
+
+    function scheduleHardwareSync(clearOnly = false, delayMs = 90) {
+      clearTimeout(state.syncDebounceTimer);
+      state.syncDebounceTimer = setTimeout(() => syncHardwareLights(clearOnly), delayMs);
+    }
+
+    async function syncHardwareLights(clearOnly = false) {
+      const mySeq = ++state.syncSeq;
+      const proto = document.getElementById("selLightProto").value;
+      const targetVal = document.getElementById("inpDeviceTarget").value.trim();
+      const { start, count } = getKeyboardBounds();
+      const scaleSet = new Set(state.scaleAPcs.map(p => (p + state.root) % 12));
+
+      if (proto === "roli_sysex") {
+        const devIdx = parseInt(targetVal, 10) || 0;
+        const scaleArgb = clearOnly ? 0xFF000000 : hexColorToARGB32(state.scaleColor);
+        const rootArgb  = clearOnly ? 0xFF000000 : hexColorToARGB32(state.rootColor);
+        const match = findRoliFirmwareMatch(state.scaleAPcs, state.root);
+
+        if (clearOnly) {
+          const pktGlobal = buildRoliSetConfigPacket(devIdx, 34, scaleArgb);
+          const pktRoot   = buildRoliSetConfigPacket(devIdx, 35, rootArgb);
+          logHex("ROLI Off (IDs 34, 35)", pktGlobal);
+          const ok1 = await sendRawMidi(pktGlobal);
+          await sleep(25);
+          if (mySeq !== state.syncSeq) return;
+          const ok2 = await sendRawMidi(pktRoot);
+          if (!ok1 && !ok2) logHex("INFO", "No MIDI Out / BLE connected — packets logged only.");
+          return;
+        }
+
+        if (match) {
+          const pktScale = buildRoliSetConfigPacket(devIdx, 22, match.scaleId);
+          const pktKey   = buildRoliSetConfigPacket(devIdx, 27, match.key);
+          // For rotated matches (e.g. Maqam Hijaz -> Harmonic Minor in F), match root color to scale color
+          // so the keyboard lights the exact scale keys without putting the pink root on the wrong pitch.
+          const effectiveRootArgb = match.mode === "exact" ? rootArgb : scaleArgb;
+          const pktGlobal = buildRoliSetConfigPacket(devIdx, 34, scaleArgb);
+          const pktRoot   = buildRoliSetConfigPacket(devIdx, 35, effectiveRootArgb);
+
+          logHex(`ROLI Sync [${match.mode}: ID22=${match.scaleId} ${match.name}, ID27=${match.key} (${NOTE_SHARP[match.key]})]`, pktScale);
+          const ok1 = await sendRawMidi(pktScale);
+          await sleep(28);
+          if (mySeq !== state.syncSeq) return;
+          await sendRawMidi(pktKey);
+          await sleep(28);
+          if (mySeq !== state.syncSeq) return;
+          await sendRawMidi(pktGlobal);
+          await sleep(28);
+          if (mySeq !== state.syncSeq) return;
+          await sendRawMidi(pktRoot);
+
+          if (!ok1) {
+            logHex("INFO", "No MIDI Out / BLE connected — packets generated above.");
+          }
+        } else {
+          const pktGlobal = buildRoliSetConfigPacket(devIdx, 34, scaleArgb);
+          const pktRoot   = buildRoliSetConfigPacket(devIdx, 35, rootArgb);
+          logHex("ROLI INFO", "Scale not in ROLI's 19 built-in scales — updating colors (IDs 34/35) only.");
+          const ok = await sendRawMidi(pktGlobal);
+          await sleep(28);
+          if (mySeq !== state.syncSeq) return;
+          await sendRawMidi(pktRoot);
+          if (!ok) logHex("INFO", "No MIDI Out / BLE connected.");
+        }
+      } else if (proto === "blocksd_ws") {
+        const wsUrl = targetVal.startsWith("ws") ? targetVal : "ws://127.0.0.1:8765";
+        const colors = [];
+        for (let i = 0; i < count; i++) {
+          const midi = start + i;
+          const pc = midi % 12;
+          if (clearOnly) colors.push("#000000");
+          else if (pc === state.root) colors.push(state.rootColor);
+          else if (scaleSet.has(pc)) colors.push(state.scaleColor);
+          else colors.push("#000000");
+        }
+        const frame = JSON.stringify({ type: "key_frame", key_count: count, colors });
+        try {
+          if (!state.blocksdWs || state.blocksdWs.readyState !== 1) {
+            state.blocksdWs = new WebSocket(wsUrl);
+            state.blocksdWs.onopen = () => {
+              state.blocksdWs.send(frame);
+              logHex("blocksd WS TX", `Sent ${count}-key RGB frame to ${wsUrl}`);
+            };
+            state.blocksdWs.onerror = () => logHex("blocksd WS ERR", `Could not reach ${wsUrl}. Start blocksd daemon first.`);
+          } else {
+            state.blocksdWs.send(frame);
+            logHex("blocksd WS TX", `Sent ${count}-key RGB frame`);
+          }
+        } catch (err) {
+          logHex("blocksd WS ERR", err.message);
+        }
+      } else if (proto === "midi_note") {
+        const ch = Math.max(0, Math.min(15, (parseInt(targetVal, 10) || 1) - 1));
+        for (let i = 0; i < count; i++) {
+          const midi = start + i;
+          const pc = midi % 12;
+          if (!clearOnly && (pc === state.root || scaleSet.has(pc))) {
+            const vel = pc === state.root ? 127 : 72;
+            await sendRawMidi([0x90 | ch, midi, vel]);
+          } else {
+            await sendRawMidi([0x80 | ch, midi, 0]);
+          }
+        }
+        logHex("MIDI Mirror", `${clearOnly ? "Cleared" : "Lit"} ${count} keys on MIDI Ch ${ch + 1}`);
+      }
+    }
+
+    function sendLiveNoteFlash(midi, isOn) {
+      const proto = document.getElementById("selLightProto").value;
+      if (proto === "midi_note") {
+        const ch = Math.max(0, Math.min(15, (parseInt(document.getElementById("inpDeviceTarget").value, 10) || 1) - 1));
+        sendRawMidi([isOn ? (0x90 | ch) : (0x80 | ch), midi, isOn ? 110 : 0]);
+      }
+    }
+
+    /* =========================================================================
+       5. INCOMING MIDI / MPE / BLE-MIDI PARSER
+       ========================================================================= */
+    function handleMidiBytes(data) {
+      if (!data || data.length === 0) return;
+      const status = data[0];
+      if (status === 0xF0) {
+        logHex("RX SysEx", data);
+        return;
+      }
+      const cmd = status & 0xF0;
+      const ch = status & 0x0F;
+      const d1 = data[1] ?? 0;
+      const d2 = data[2] ?? 0;
+      const mpe = document.getElementById("chkMpe").checked;
+      const voiceId = mpe ? `mpe_ch${ch}_${d1}` : `midi_${d1}`;
+
+      if (cmd === 0x90 && d2 > 0) {
+        startVoice(voiceId, d1, d2 / 127);
+        state.playingMidiNotes.add(d1);
+        state.activeCirclePc = ((d1 - state.root) % 12 + 12) % 12;
+        renderPlayingState();
+        logHex(`RX NoteOn Ch${ch + 1}`, `${NOTE_SHARP[d1 % 12]}${Math.floor(d1 / 12) - 1} (vel ${d2})`);
+      } else if (cmd === 0x80 || (cmd === 0x90 && d2 === 0)) {
+        if (state.sustainDown) {
+          state.sustainedNotes.add(voiceId);
+        } else {
+          stopVoice(voiceId);
+        }
+        state.playingMidiNotes.delete(d1);
+        if (state.playingMidiNotes.size === 0) state.activeCirclePc = null;
+        renderPlayingState();
+      } else if (cmd === 0xE0) {
+        const bend14 = ((d2 << 7) | d1) - 8192;
+        const rangeSemis = mpe ? 48 : 2;
+        const semis = (bend14 / 8192) * rangeSemis;
+        for (const [id, v] of activeVoices.entries()) {
+          if (!mpe || id.startsWith(`mpe_ch${ch}_`)) {
+            v.setBend(semis);
+          }
+        }
+      } else if (cmd === 0xB0 && d1 === 64) {
+        state.sustainDown = d2 >= 64;
+        if (!state.sustainDown) {
+          state.sustainedNotes.forEach(id => stopVoice(id));
+          state.sustainedNotes.clear();
+        }
+      }
+    }
+
+    function parseBleMidiPacket(dataView) {
+      const bytes = new Uint8Array(dataView.buffer, dataView.byteOffset, dataView.byteLength);
+      if (bytes.length < 3) return;
+      let i = 1;
+      let runningStatus = 0;
+      while (i < bytes.length) {
+        if (bytes[i] & 0x80) i++;
+        if (i >= bytes.length) break;
+        if (bytes[i] & 0x80) {
+          runningStatus = bytes[i++];
+        }
+        const cmd = runningStatus & 0xF0;
+        if (runningStatus === 0xF0) {
+          const sysex = [0xF0];
+          while (i < bytes.length) {
+            if (bytes[i] === 0xF7) { sysex.push(0xF7); i++; break; }
+            if (bytes[i] & 0x80) { i++; continue; }
+            sysex.push(bytes[i++]);
+          }
+          handleMidiBytes(sysex);
+        } else if (cmd === 0xC0 || cmd === 0xD0) {
+          const d1 = bytes[i++] ?? 0;
+          handleMidiBytes([runningStatus, d1]);
+        } else if (cmd >= 0x80 && cmd <= 0xE0) {
+          const d1 = bytes[i++] ?? 0;
+          const d2 = bytes[i++] ?? 0;
+          handleMidiBytes([runningStatus, d1, d2]);
+        } else {
+          i++;
+        }
+      }
+    }
+
+    function isRoliPortName(name = "") {
+      return /roli|piano|lumi|seaboard|blocks/i.test(name);
+    }
+
+    function isVirtualWrapperPort(name = "") {
+      return /midiweb|network session|iac driver/i.test(name);
+    }
+
+    async function connectUsbMidi(silent = false) {
+      if (!navigator.requestMIDIAccess) {
+        if (!silent) {
+          logHex("MIDI INFO", "Web MIDI unavailable in this browser. Open in MIDIWeb Browser on iPad or Chrome/Chromium on desktop.");
+          alert("Web MIDI is not supported in this browser. On iPad, open this URL in MIDIWeb Browser; on desktop, use Chrome, Chromium, Brave, or Edge.");
+        }
+        return;
+      }
+      try {
+        let access;
+        let sysexOk = true;
+        try {
+          access = await navigator.requestMIDIAccess({ sysex: true });
+        } catch {
+          sysexOk = false;
+          access = await navigator.requestMIDIAccess({ sysex: false });
+        }
+        state.midiAccess = access;
+        refreshMidiPorts();
+        access.onstatechange = refreshMidiPorts;
+        document.getElementById("btnUsbMidi").classList.add("connected");
+        logHex("MIDI", sysexOk ? "Web MIDI connected with SysEx enabled." : "Web MIDI connected WITHOUT SysEx (ROLI 0x77 packets disabled).");
+      } catch (err) {
+        if (!silent) logHex("MIDI ERR", err.message);
+      }
+    }
+
+    function pickBestPortId(portList, currentId) {
+      const ids = portList.map(p => p.id);
+      const roli = portList.find(p => isRoliPortName(p.name));
+      // Always prefer a newly detected ROLI port if current selection is missing or a virtual MIDIWeb port
+      if (currentId && ids.includes(currentId)) {
+        const cur = portList.find(p => p.id === currentId);
+        if (cur && !isVirtualWrapperPort(cur.name)) return currentId;
+        if (roli) return roli.id;
+        return currentId;
+      }
+      if (roli) return roli.id;
+      const nonVirtual = portList.find(p => !isVirtualWrapperPort(p.name));
+      if (nonVirtual) return nonVirtual.id;
+      return portList[0]?.id ?? "";
+    }
+
+    function refreshMidiPorts() {
+      if (!state.midiAccess) return;
+      const selIn = document.getElementById("selMidiIn");
+      const selOut = document.getElementById("selMidiOut");
+      const prevIn = selIn.value;
+      const prevOut = selOut.value;
+
+      const inputs = [...state.midiAccess.inputs.values()];
+      const outputs = [...state.midiAccess.outputs.values()];
+
+      selIn.innerHTML = '<option value="">— None —</option>';
+      selOut.innerHTML = '<option value="">— None —</option>';
+
+      inputs.forEach(input => {
+        selIn.add(new Option(`${input.name}${input.manufacturer ? ` (${input.manufacturer})` : ""}`, input.id));
+      });
+      outputs.forEach(output => {
+        selOut.add(new Option(`${output.name}${output.manufacturer ? ` (${output.manufacturer})` : ""}`, output.id));
+      });
+
+      selIn.value = pickBestPortId(inputs, prevIn);
+      selOut.value = pickBestPortId(outputs, prevOut);
+      bindSelectedMidiPorts();
+    }
+
+    function bindSelectedMidiPorts() {
+      if (!state.midiAccess) return;
+      if (state.midiIn) state.midiIn.onmidimessage = null;
+      const inId = document.getElementById("selMidiIn").value;
+      const outId = document.getElementById("selMidiOut").value;
+      state.midiIn = state.midiAccess.inputs.get(inId) || null;
+      state.midiOut = state.midiAccess.outputs.get(outId) || null;
+      if (state.midiIn) {
+        state.midiIn.onmidimessage = e => handleMidiBytes(e.data);
+      }
+      updateHwBadge();
+    }
+
+    async function connectBleMidi() {
+      if (!navigator.bluetooth) {
+        if (navigator.requestMIDIAccess) {
+          logHex("iPad / MIDIWeb", "Pair ROLI Piano in MIDIWeb's ••• → Bluetooth MIDI menu, then tap Connect MIDI (USB / MIDIWeb).");
+          await connectUsbMidi(false);
+        } else {
+          logHex("BLE INFO", "Web Bluetooth requires Chrome/Edge on desktop, or Bluefy on iPad. In MIDIWeb Browser, use ••• → Bluetooth MIDI.");
+          alert("Web Bluetooth is unavailable in this browser.\n\n• On iPad MIDIWeb Browser: pair via ••• → Bluetooth MIDI, then tap 'Connect MIDI (USB / MIDIWeb)'.\n• On desktop: use Chrome, Chromium, Brave, or Edge over HTTPS / localhost.");
+        }
+        return;
+      }
+      try {
+        const device = await navigator.bluetooth.requestDevice({
+          filters: [{ services: [BLE_MIDI_SERVICE] }],
+          optionalServices: [BLE_MIDI_SERVICE]
+        });
+        logHex("BLE", `Connecting to ${device.name || "BLE MIDI Device"}...`);
+        const server = await device.gatt.connect();
+        const service = await server.getPrimaryService(BLE_MIDI_SERVICE);
+        const char = await service.getCharacteristic(BLE_MIDI_CHAR);
+        await char.startNotifications();
+        char.addEventListener("characteristicvaluechanged", e => parseBleMidiPacket(e.target.value));
+
+        device.addEventListener("gattserverdisconnected", () => {
+          state.bleDevice = null;
+          state.bleChar = null;
+          document.getElementById("btnBleMidi").classList.remove("connected");
+          updateHwBadge();
+          logHex("BLE", "Disconnected.");
+        });
+
+        state.bleDevice = device;
+        state.bleChar = char;
+        document.getElementById("btnBleMidi").classList.add("connected");
+        updateHwBadge();
+        logHex("BLE", `Connected to ${device.name}!`);
+      } catch (err) {
+        logHex("BLE ERR", err.message);
+      }
+    }
+
+    function updateHwBadge() {
+      const badge = document.getElementById("hwStatus");
+      const names = [];
+      if (state.midiIn) names.push(`MIDI: ${state.midiIn.name}`);
+      else if (state.midiOut) names.push(`Out: ${state.midiOut.name}`);
+      if (state.bleDevice) names.push(`BLE: ${state.bleDevice.name}`);
+
+      if (names.length > 0) {
+        badge.className = "pill ok";
+        badge.innerHTML = `<span class="led"></span><span>${names.join(" • ")}</span>`;
+      } else {
+        badge.className = "pill";
+        badge.innerHTML = `<span class="led"></span><span>No Hardware</span>`;
+      }
+    }
+
+    /* =========================================================================
+       6. CIRCLE GEOMETRY & DIATONIC CHORD ENGINE
+       ========================================================================= */
+    function getScaleMeta(id) {
+      return SCALES.find(s => s.id === id) || SCALES[0];
+    }
+
+    function getNodeLabel(relPc) {
+      const absPc = (state.root + relPc) % 12;
+      const meta = getScaleMeta(state.scaleAId);
+      if (state.labelMode === "solfege") {
+        if (meta.chinese && CHINESE_PENT[relPc]) return CHINESE_PENT[relPc].split(" ")[0];
+        return SOLFEGE[relPc];
+      }
+      if (state.labelMode === "degrees") return DEGREES[relPc];
+      if (state.labelMode === "semitones") return String(relPc);
+      return (meta.useFlats ? NOTE_FLAT : NOTE_SHARP)[absPc];
+    }
+
+    function polar(relPc, radius) {
+      const angle = (relPc / 12) * Math.PI * 2 - Math.PI / 2;
+      return { x: Math.cos(angle) * radius, y: Math.sin(angle) * radius };
+    }
+
+    function renderCircle() {
+      const svg = document.getElementById("circleSvg");
+      const R = 158;
+      const pcsA = [...state.scaleAPcs].sort((a, b) => a - b);
+      const setA = new Set(pcsA);
+      const pcsB = [...state.scaleBPcs].sort((a, b) => a - b);
+      const setB = new Set(pcsB);
+
+      let html = `
+        <defs>
+          <filter id="glowCyan" x="-30%" y="-30%" width="160%" height="160%">
+            <feGaussianBlur stdDeviation="4" result="blur"/>
+            <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+          </filter>
+        </defs>
+        <circle cx="0" cy="0" r="${R}" fill="rgba(15,23,42,0.45)" stroke="#263046" stroke-width="2" />
+        <circle cx="0" cy="0" r="${R * 0.52}" fill="none" stroke="#1e293b" stroke-dasharray="3 5" stroke-width="1" />
+      `;
+
+      for (let i = 0; i < 12; i++) {
+        const p1 = polar(i, R - 8);
+        const p2 = polar(i, R + 8);
+        html += `<line x1="${p1.x}" y1="${p1.y}" x2="${p2.x}" y2="${p2.y}" stroke="#263046" stroke-width="1.5"/>`;
+      }
+
+      if (state.compareOpen && pcsB.length >= 2) {
+        const ptsB = pcsB.map(p => { const pt = polar(p, R); return `${pt.x.toFixed(1)},${pt.y.toFixed(1)}`; }).join(" ");
+        html += `<polygon points="${ptsB}" fill="rgba(245,158,11,0.12)" stroke="#f59e0b" stroke-width="2.2" stroke-dasharray="7 5" stroke-linejoin="round" />`;
+      }
+
+      if (pcsA.length >= 2) {
+        const ptsA = pcsA.map(p => { const pt = polar(p, R); return `${pt.x.toFixed(1)},${pt.y.toFixed(1)}`; }).join(" ");
+        html += `<polygon points="${ptsA}" fill="rgba(34,211,238,0.14)" stroke="${state.scaleColor}" stroke-width="2.8" stroke-linejoin="round" filter="url(#glowCyan)" />`;
+      }
+
+      if (state.hoverChordPcs && state.hoverChordPcs.length >= 3) {
+        const ptsC = state.hoverChordPcs.map(p => { const pt = polar(p, R); return `${pt.x.toFixed(1)},${pt.y.toFixed(1)}`; }).join(" ");
+        html += `<polygon points="${ptsC}" fill="rgba(167,139,250,0.28)" stroke="#a78bfa" stroke-width="2.5" stroke-linejoin="round" />`;
+      }
+
+      const meta = getScaleMeta(state.scaleAId);
+      const rootName = (meta.useFlats ? NOTE_FLAT : NOTE_SHARP)[state.root];
+      html += `
+        <text x="0" y="-8" text-anchor="middle" fill="#e8eefc" font-size="16" font-weight="700">${rootName} ${meta.name.split(" (")[0]}</text>
+        <text x="0" y="14" text-anchor="middle" fill="#8b98b8" font-size="11">${pcsA.length} notes • 12-TET</text>
+      `;
+
+      const activeRelPcs = new Set();
+      state.playingMidiNotes.forEach(m => activeRelPcs.add(((m - state.root) % 12 + 12) % 12));
+
+      for (let i = 0; i < 12; i++) {
+        const pt = polar(i, R);
+        const inA = setA.has(i);
+        const inB = state.compareOpen && setB.has(i);
+        const isRoot = i === 0;
+        const isSounding = activeRelPcs.has(i);
+
+        let fill = "#161e2e";
+        let stroke = "#33415c";
+        let textCol = "#64748b";
+        let r = 18;
+
+        if (inA) {
+          fill = isRoot ? state.rootColor : state.scaleColor;
+          stroke = "#ffffff";
+          textCol = "#080c14";
+          r = isRoot ? 21 : 19;
+        } else if (inB) {
+          fill = "rgba(245,158,11,0.25)";
+          stroke = "#f59e0b";
+          textCol = "#fde68a";
+        }
+
+        html += `<g class="node-group" data-pc="${i}" transform="translate(${pt.x.toFixed(1)}, ${pt.y.toFixed(1)})">`;
+        if (isSounding) {
+          html += `<circle r="${r + 9}" fill="none" stroke="${state.playColor}" stroke-width="2.5" opacity="0.9"/>`;
+        }
+        if (inA && inB) {
+          html += `<circle r="${r + 4}" fill="none" stroke="#f59e0b" stroke-width="2" stroke-dasharray="4 3"/>`;
+        }
+        html += `
+          <circle class="node-ring" r="${r}" fill="${isSounding ? state.playColor : fill}" stroke="${stroke}" stroke-width="${inA ? 2 : 1.5}" />
+          <text y="4" text-anchor="middle" fill="${isSounding ? "#080c14" : textCol}" font-size="11.5" font-weight="700" pointer-events="none">${getNodeLabel(i)}</text>
+        </g>`;
+      }
+
+      svg.innerHTML = html;
+
+      svg.querySelectorAll(".node-group").forEach(g => {
+        g.addEventListener("click", () => {
+          const pc = parseInt(g.dataset.pc, 10);
+          if (pc === 0) {
+            triggerTimedNote(60 + state.root, 320);
+            return;
+          }
+          const idx = state.scaleAPcs.indexOf(pc);
+          if (idx >= 0) {
+            state.scaleAPcs.splice(idx, 1);
+          } else {
+            state.scaleAPcs.push(pc);
+            state.scaleAPcs.sort((a, b) => a - b);
+            triggerTimedNote(60 + state.root + pc, 300);
+          }
+          renderAll(true);
+        });
+      });
+    }
+
+    function computeChords() {
+      const setA = new Set(state.scaleAPcs);
+      const meta = getScaleMeta(state.scaleAId);
+      const names = meta.useFlats ? NOTE_FLAT : NOTE_SHARP;
+      const chords = [];
+      const qualities = [
+        { suffix: "",    ints: [0, 4, 7] },
+        { suffix: "m",   ints: [0, 3, 7] },
+        { suffix: "dim", ints: [0, 3, 6] },
+        { suffix: "aug", ints: [0, 4, 8] },
+        { suffix: "sus4",ints: [0, 5, 7] }
+      ];
+
+      for (const pc of state.scaleAPcs) {
+        let found = null;
+        for (const q of qualities.slice(0, 4)) {
+          if (q.ints.every(iv => setA.has((pc + iv) % 12))) {
+            found = { rootPc: pc, name: names[(state.root + pc) % 12] + q.suffix, pcs: q.ints.map(iv => (pc + iv) % 12) };
+            break;
+          }
+        }
+        if (!found) {
+          const q = qualities[4];
+          if (q.ints.every(iv => setA.has((pc + iv) % 12))) {
+            found = { rootPc: pc, name: names[(state.root + pc) % 12] + q.suffix, pcs: q.ints.map(iv => (pc + iv) % 12) };
+          }
+        }
+        if (found) chords.push(found);
+      }
+      return chords;
+    }
+
+    function renderInspector() {
+      const meta = getScaleMeta(state.scaleAId);
+      const pcs = [...state.scaleAPcs].sort((a, b) => a - b);
+      const names = meta.useFlats ? NOTE_FLAT : NOTE_SHARP;
+      const noteList = pcs.map(p => names[(state.root + p) % 12]).join(" – ");
+
+      document.getElementById("scaleDescription").innerHTML =
+        `<strong>${names[state.root]} ${meta.name}</strong><br>${meta.desc}<br><span style="color:var(--muted);">Notes: ${noteList}</span>`;
+
+      const strip = document.getElementById("intervalStrip");
+      strip.innerHTML = "";
+      for (let i = 0; i < pcs.length; i++) {
+        const next = i < pcs.length - 1 ? pcs[i + 1] : pcs[0] + 12;
+        const step = next - pcs[i];
+        const chip = document.createElement("span");
+        chip.className = "step-chip" + (step >= 3 ? " wide" : step === 1 ? " tight" : "");
+        chip.textContent = step === 1 ? "1 (H)" : step === 2 ? "2 (W)" : `${step} st`;
+        strip.appendChild(chip);
+      }
+
+      if (state.compareOpen) {
+        const sA = new Set(pcs);
+        const sB = new Set(state.scaleBPcs);
+        const shared = pcs.filter(x => sB.has(x)).length;
+        const onlyA = pcs.filter(x => !sB.has(x)).map(p => names[(state.root + p) % 12]);
+        const onlyB = state.scaleBPcs.filter(x => !sA.has(x)).map(p => names[(state.root + p) % 12]);
+        document.getElementById("compareSummary").innerHTML =
+          `<strong>${shared} shared</strong> • Only A: ${onlyA.join(",") || "—"} • Only B: ${onlyB.join(",") || "—"}`;
+      }
+
+      const chordRow = document.getElementById("chordRow");
+      chordRow.innerHTML = "";
+      const chords = computeChords();
+      if (chords.length === 0) {
+        chordRow.innerHTML = '<span class="small-hint">No standard triads in this note set—try adding a 5th or 3rd on the circle.</span>';
+      } else {
+        chords.forEach(ch => {
+          const btn = document.createElement("button");
+          btn.className = "chord-chip";
+          btn.textContent = ch.name;
+          btn.addEventListener("mouseenter", () => { state.hoverChordPcs = ch.pcs; renderCircle(); });
+          btn.addEventListener("mouseleave", () => { state.hoverChordPcs = null; renderCircle(); });
+          btn.addEventListener("click", () => {
+            const base = 48 + state.root;
+            ch.pcs.forEach((p, idx) => {
+              const midi = base + p + (p < ch.rootPc ? 12 : 0);
+              setTimeout(() => triggerTimedNote(midi, 620, 0.72), idx * 25);
+            });
+          });
+          chordRow.appendChild(btn);
+        });
+      }
+
+      updateFirmwareBanner();
+    }
+
+    /* =========================================================================
+       7. VIRTUAL ILLUMINATED 49-KEY / 24-KEY ROLI PIANO
+       ========================================================================= */
+    const BLACK_PCS = new Set([1, 3, 6, 8, 10]);
+
+    function buildPianoDOM() {
+      const container = document.getElementById("pianoKeys");
+      container.innerHTML = "";
+      container.style.setProperty("--root-color", state.rootColor);
+      container.style.setProperty("--scale-color", state.scaleColor);
+      container.style.setProperty("--play-color", state.playColor);
+
+      const { start, count } = getKeyboardBounds();
+      const whiteNotes = [];
+      for (let i = 0; i < count; i++) {
+        const midi = start + i;
+        if (!BLACK_PCS.has(midi % 12)) whiteNotes.push(midi);
+      }
+
+      const scaleSetA = new Set(state.scaleAPcs.map(p => (p + state.root) % 12));
+      const scaleSetB = new Set(state.scaleBPcs.map(p => (p + state.root) % 12));
+
+      whiteNotes.forEach(midi => {
+        const pc = midi % 12;
+        const oct = Math.floor(midi / 12) - 1;
+        const el = document.createElement("div");
+        el.className = "key-white";
+        el.dataset.midi = midi;
+        if (pc === state.root) el.classList.add("is-root");
+        else if (scaleSetA.has(pc)) el.classList.add("in-scale");
+        if (state.compareOpen && scaleSetB.has(pc)) el.classList.add("in-compare");
+
+        el.innerHTML = `<span class="k-dot"></span><span class="k-label">${NOTE_SHARP[pc]}${pc === 0 ? oct : ""}</span>`;
+        bindVirtualKeyEvents(el, midi);
+        container.appendChild(el);
+      });
+
+      const whiteWidthPct = 100 / whiteNotes.length;
+      let whiteIndex = 0;
+      for (let i = 0; i < count; i++) {
+        const midi = start + i;
+        const pc = midi % 12;
+        if (!BLACK_PCS.has(pc)) {
+          whiteIndex++;
+          continue;
+        }
+        const el = document.createElement("div");
+        el.className = "key-black";
+        el.dataset.midi = midi;
+        el.style.width = `${whiteWidthPct * 0.64}%`;
+        el.style.left = `calc(${whiteIndex * whiteWidthPct}% - ${whiteWidthPct * 0.32}%)`;
+
+        if (pc === state.root) el.classList.add("is-root");
+        else if (scaleSetA.has(pc)) el.classList.add("in-scale");
+        if (state.compareOpen && scaleSetB.has(pc)) el.classList.add("in-compare");
+
+        el.innerHTML = `<span class="k-dot"></span><span class="k-label">${NOTE_FLAT[pc]}</span>`;
+        bindVirtualKeyEvents(el, midi);
+        container.appendChild(el);
+      }
+
+      renderPlayingState();
+    }
+
+    function bindVirtualKeyEvents(el, midi) {
+      const down = e => {
+        e.preventDefault();
+        startVoice(`mouse_${midi}`, midi, 0.82);
+        state.playingMidiNotes.add(midi);
+        renderPlayingState();
+        if (document.getElementById("chkFlashLive").checked) sendLiveNoteFlash(midi, true);
+      };
+      const up = () => {
+        stopVoice(`mouse_${midi}`);
+        state.playingMidiNotes.delete(midi);
+        renderPlayingState();
+        if (document.getElementById("chkFlashLive").checked) sendLiveNoteFlash(midi, false);
+      };
+      el.addEventListener("pointerdown", down);
+      el.addEventListener("pointerup", up);
+      el.addEventListener("pointercancel", up);
+      el.addEventListener("pointerleave", up);
+    }
+
+    function renderPlayingState() {
+      document.querySelectorAll("#pianoKeys [data-midi]").forEach(el => {
+        const m = parseInt(el.dataset.midi, 10);
+        el.classList.toggle("active-play", state.playingMidiNotes.has(m));
+      });
+      const readout = document.getElementById("activeNotesReadout");
+      if (state.playingMidiNotes.size === 0) {
+        readout.textContent = "Keys: —";
+      } else {
+        const list = [...state.playingMidiNotes].sort((a,b)=>a-b)
+          .map(m => `${NOTE_SHARP[m % 12]}${Math.floor(m / 12) - 1}`);
+        readout.textContent = `Keys: ${list.join("  ")}`;
+      }
+      renderCircle();
+    }
+
+    /* =========================================================================
+       8. SCALE PLAYBACK & LIVE-SWITCHING MELODY LOOP
+       ========================================================================= */
+    function clearScalePlayback() {
+      state.scalePlayTimers.forEach(clearTimeout);
+      state.scalePlayTimers = [];
+    }
+
+    function playScaleRun() {
+      clearScalePlayback();
+      const pcs = [...state.scaleAPcs].sort((a, b) => a - b);
+      const seq = [...pcs, 12, ...[...pcs].reverse()];
+      const stepMs = Math.round((60000 / state.bpm) * 0.48);
+
+      seq.forEach((rel, i) => {
+        const t = setTimeout(() => {
+          triggerTimedNote(60 + state.root + rel, stepMs * 0.9, 0.8);
+        }, i * stepMs);
+        state.scalePlayTimers.push(t);
+      });
+    }
+
+    const MELODY_PATTERN = [
+      { deg: 0, dur: 1 }, { deg: 2, dur: 0.5 }, { deg: 3, dur: 0.5 }, { deg: 4, dur: 1 }, { deg: 3, dur: 1 },
+      { deg: 2, dur: 0.5 }, { deg: 1, dur: 0.5 }, { deg: 0, dur: 1.5 }, { deg: -1, dur: 0.5 },
+      { deg: 4, dur: 1 }, { deg: 5, dur: 0.5 }, { deg: 4, dur: 0.5 }, { deg: 3, dur: 1 }, { deg: 2, dur: 0.5 }, { deg: 1, dur: 0.5 },
+      { deg: 0, dur: 2 }
+    ];
+
+    function toggleMelodyLoop() {
+      const btn = document.getElementById("btnMelodyLoop");
+      if (state.loopRunning) {
+        state.loopRunning = false;
+        clearTimeout(state.loopTimer);
+        btn.classList.remove("active");
+        btn.textContent = "∞ Melody Loop";
+        return;
+      }
+      state.loopRunning = true;
+      state.loopStep = 0;
+      btn.classList.add("active");
+      btn.textContent = "■ Stop Loop";
+      scheduleNextLoopStep();
+    }
+
+    function scheduleNextLoopStep() {
+      if (!state.loopRunning) return;
+      const item = MELODY_PATTERN[state.loopStep % MELODY_PATTERN.length];
+      const beatMs = 60000 / state.bpm;
+      const durMs = item.dur * beatMs;
+
+      const pcs = [...state.scaleAPcs].sort((a, b) => a - b);
+      if (pcs.length > 0) {
+        let deg = item.deg;
+        let octShift = 0;
+        while (deg < 0) { deg += pcs.length; octShift -= 12; }
+        while (deg >= pcs.length) { deg -= pcs.length; octShift += 12; }
+        const midi = 60 + state.root + pcs[deg] + octShift;
+        triggerTimedNote(midi, durMs * 0.88, 0.82);
+      }
+
+      state.loopStep++;
+      state.loopTimer = setTimeout(scheduleNextLoopStep, durMs);
+    }
+
+    /* =========================================================================
+       9. UI INITIALIZATION & EVENT WIRING
+       ========================================================================= */
+    function scaleOptionLabel(s) {
+      const match = findRoliFirmwareMatch(s.pcs, 0);
+      if (!match) return `${s.name}  [Custom]`;
+      return match.mode === "exact" ? `${s.name}  [ROLI 1:1]` : `${s.name}  [ROLI Keys]`;
+    }
+
+    function populateSelectors() {
+      const selA = document.getElementById("selScaleA");
+      const selB = document.getElementById("selScaleB");
+      const groups = [...new Set(SCALES.map(s => s.group))];
+
+      [selA, selB].forEach(sel => {
+        sel.innerHTML = "";
+        groups.forEach(g => {
+          const og = document.createElement("optgroup");
+          og.label = g;
+          SCALES.filter(s => s.group === g).forEach(s => {
+            og.appendChild(new Option(scaleOptionLabel(s), s.id));
+          });
+          sel.appendChild(og);
+        });
+      });
+      selA.value = state.scaleAId;
+      selB.value = state.scaleBId;
+
+      const selRoot = document.getElementById("selRoot");
+      NOTE_SHARP.forEach((n, i) => {
+        const label = NOTE_FLAT[i] !== n ? `${n} / ${NOTE_FLAT[i]}` : n;
+        selRoot.add(new Option(label, i));
+      });
+      selRoot.value = state.root;
+    }
+
+    function rotateMode(dir) {
+      const pcs = [...state.scaleAPcs].sort((a, b) => a - b);
+      if (pcs.length < 2) return;
+      const shift = dir > 0 ? pcs[1] : pcs[pcs.length - 1];
+      state.scaleAPcs = pcs.map(p => (p - shift + 12) % 12).sort((a, b) => a - b);
+      renderAll(true);
+    }
+
+    function renderAll(triggerHw = false, debounceMs = 40) {
+      renderCircle();
+      renderInspector();
+      buildPianoDOM();
+      if (triggerHw && document.getElementById("chkAutoSync").checked) {
+        scheduleHardwareSync(false, debounceMs);
+      }
+    }
+
+    // Wire controls
+    populateSelectors();
+
+    document.getElementById("selScaleA").addEventListener("change", e => {
+      state.scaleAId = e.target.value;
+      state.scaleAPcs = [...getScaleMeta(state.scaleAId).pcs];
+      renderAll(true, 30);
+    });
+
+    document.getElementById("selScaleB").addEventListener("change", e => {
+      state.scaleBId = e.target.value;
+      state.scaleBPcs = [...getScaleMeta(state.scaleBId).pcs];
+      renderAll(false);
+    });
+
+    document.getElementById("selRoot").addEventListener("change", e => {
+      state.root = parseInt(e.target.value, 10);
+      renderAll(true, 30);
+    });
+
+    document.getElementById("selLabelMode").addEventListener("change", e => {
+      state.labelMode = e.target.value;
+      renderCircle();
+    });
+
+    document.getElementById("selTimbre").addEventListener("change", e => state.timbre = e.target.value);
+    document.getElementById("inpBpm").addEventListener("change", e => {
+      state.bpm = Math.max(45, Math.min(180, parseInt(e.target.value, 10) || 108));
+    });
+
+    document.getElementById("btnPlayScale").addEventListener("click", playScaleRun);
+    document.getElementById("btnMelodyLoop").addEventListener("click", toggleMelodyLoop);
+    document.getElementById("btnRotL").addEventListener("click", () => rotateMode(-1));
+    document.getElementById("btnRotR").addEventListener("click", () => rotateMode(1));
+
+    document.getElementById("btnCompare").addEventListener("click", e => {
+      state.compareOpen = !state.compareOpen;
+      document.getElementById("compareBox").classList.toggle("open", state.compareOpen);
+      e.target.classList.toggle("amber-active", state.compareOpen);
+      renderAll(false);
+    });
+
+    document.getElementById("selKeyRange").addEventListener("change", e => {
+      state.keyCount = parseInt(e.target.value, 10);
+      buildPianoDOM();
+      updateFirmwareBanner();
+    });
+
+    // Debounce color picker input so dragging doesn't flood BLE-MIDI
+    document.getElementById("colRoot").addEventListener("input", e => {
+      state.rootColor = e.target.value;
+      renderAll(true, 140);
+    });
+    document.getElementById("colScale").addEventListener("input", e => {
+      state.scaleColor = e.target.value;
+      renderAll(true, 140);
+    });
+    document.getElementById("colPlay").addEventListener("input", e => {
+      state.playColor = e.target.value;
+      buildPianoDOM();
+    });
+
+    document.getElementById("selLightProto").addEventListener("change", e => {
+      const v = e.target.value;
+      const lbl = document.getElementById("lblDeviceTarget");
+      const inp = document.getElementById("inpDeviceTarget");
+      if (v === "roli_sysex") { lbl.textContent = "ROLI Topology Index (0 or 1)"; inp.value = "0"; }
+      else if (v === "blocksd_ws") { lbl.textContent = "blocksd WebSocket URL"; inp.value = "ws://127.0.0.1:8765"; }
+      else { lbl.textContent = "MIDI Output Channel (1–16)"; inp.value = "1"; }
+      updateFirmwareBanner();
+    });
+
+    document.getElementById("btnUsbMidi").addEventListener("click", () => connectUsbMidi(false));
+    document.getElementById("btnBleMidi").addEventListener("click", connectBleMidi);
+    document.getElementById("selMidiIn").addEventListener("change", bindSelectedMidiPorts);
+    document.getElementById("selMidiOut").addEventListener("change", bindSelectedMidiPorts);
+    document.getElementById("btnPushLights").addEventListener("click", () => syncHardwareLights(false));
+    document.getElementById("btnClearLights").addEventListener("click", () => syncHardwareLights(true));
+    document.getElementById("btnTestSysEx").addEventListener("click", () => syncHardwareLights(false));
+
+    // Computer keyboard play (C4–C5)
+    const KB_MAP = { a:60, w:61, s:62, e:63, d:64, f:65, t:66, g:67, y:68, h:69, u:70, j:71, k:72 };
+    const heldKeys = new Set();
+    window.addEventListener("keydown", e => {
+      if (e.target.tagName === "INPUT" || e.target.tagName === "SELECT") return;
+      const k = e.key.toLowerCase();
+      if (KB_MAP[k] && !heldKeys.has(k)) {
+        heldKeys.add(k);
+        const m = KB_MAP[k];
+        startVoice(`kb_${k}`, m, 0.8);
+        state.playingMidiNotes.add(m);
+        renderPlayingState();
+      }
+    });
+    window.addEventListener("keyup", e => {
+      const k = e.key.toLowerCase();
+      if (KB_MAP[k]) {
+        heldKeys.delete(k);
+        const m = KB_MAP[k];
+        stopVoice(`kb_${k}`);
+        state.playingMidiNotes.delete(m);
+        renderPlayingState();
+      }
+    });
+
+    // Initial draw + silent Web MIDI auto-connect (great for MIDIWeb Browser)
+    renderAll(false);
+    if (navigator.requestMIDIAccess) {
+      connectUsbMidi(true);
+    }
+  </script>
+</body>
+</html>
