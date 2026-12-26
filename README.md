@@ -1,4 +1,6 @@
-<img width="2666" height="1416" alt="image" src="https://github.com/user-attachments/assets/b969a61d-354e-42ff-9c7b-807a102988c8" /># Semitone Circle Studio
+<img width="2666" height="1416" alt="image" src="https://github.com/user-attachments/assets/b969a61d-354e-42ff-9c7b-807a102988c8" />
+
+# Semitone Circle Studio
 
 An interactive **12-tone pitch-class circle**, **ROLI Piano / LUMI key-light controller**, and **guided piano technique studio** built with zero-build native ES Modules and JSON data files for instant GitHub Pages deployment.
 
