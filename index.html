@@ -3,17 +3,17 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>ROLI Learn • Semitone Circle</title>
+  <title>Dhwani • Interactive Piano &amp; Scale Studio</title>
   <link rel="stylesheet" href="./css/styles.css" />
 </head>
 <body>
   <!-- ================= TOPBAR ================= -->
   <header class="topbar">
     <div class="brand">
-      <div class="brand-mark"><span>R</span></div>
+      <div class="brand-mark"><span>D</span></div>
       <div>
-        <h1>ROLI Learn</h1>
-        <small>Semitone Circle • Guided Practice</small>
+        <h1>Dhwani</h1>
+        <small>Interactive Piano &amp; Scale Studio</small>
       </div>
     </div>
 
@@ -30,7 +30,7 @@
           <span id="palDotScale" class="palette-dot" style="background:#00c2ff;"></span>
           <span id="palDotPlay" class="palette-dot" style="background:#ffffff;"></span>
         </span>
-        <span id="paletteBtnLabel" class="palette-name">ROLI Neon</span>
+        <span id="paletteBtnLabel" class="palette-name">Dhwani Neon</span>
         <span aria-hidden="true">🔀</span>
       </button>
       <label class="pill lum-control" title="Keyboard LED Luminosity — dims physical ROLI key LEDs for late-night playing (does not dim on-screen UI)">
@@ -39,7 +39,7 @@
         <span id="lblLuminosity" class="lum-val">100%</span>
       </label>
       <div id="liveChordPill" class="pill ivory-pill" title="Live detected chord from played notes">Chord: —</div>
-      <div id="hwStatus" class="pill clickable" title="Open ROLI Piano &amp; MIDI Settings"><span class="led"></span><span>No Hardware</span></div>
+      <div id="hwStatus" class="pill clickable" title="Open MIDI &amp; Key-Light Settings"><span class="led"></span><span>No Hardware</span></div>
       <button id="btnOpenSettings" class="btn-subtle">⚙ Settings</button>
     </div>
   </header>
@@ -50,7 +50,7 @@
       <div class="practice-layout">
         <!-- LEFT COLUMN: MAIN INTERACTIVE WORKSPACE -->
         <div class="practice-main">
-          <!-- Calm ROLI Control Bar -->
+          <!-- Lesson Control Bar -->
           <div class="card practice-bar">
         <div class="bar-cluster">
           <div class="seg-group" id="modeSeg" title="Exercise type">
@@ -158,12 +158,12 @@
           </div>
         </section>
 
-        <!-- RIGHT: ROLI Learn Guided Player (Cascade + Step Cards) -->
+        <!-- RIGHT: Dhwani Guided Player (Cascade + Step Cards) -->
         <section class="card tutor-card">
           <div class="card-head" style="margin-bottom:0;">
             <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
               <h2 class="card-title">Guided Practice</h2>
-              <div class="seg-group" id="viewModeSeg" title="ROLI Learn playing view">
+              <div class="seg-group" id="viewModeSeg" title="Playing view">
                 <button class="seg-btn active" data-nview="cascade">Cascade</button>
                 <button class="seg-btn" data-nview="steps">Step Cards</button>
               </div>
@@ -185,7 +185,7 @@
             <div class="stage-top">
               <div class="tutor-banner">
                 <span id="beatPulse" class="beat-pulse listening"></span>
-                <span id="tutorPrompt">Listening — play the first note on your ROLI Piano to record</span>
+                <span id="tutorPrompt">Listening — play the first note on your keyboard to record</span>
               </div>
               <div style="display:flex;gap:6px;">
                 <button id="btnRestartRun" class="btn-sm" title="Restart current exercise">↺ Restart</button>
@@ -193,8 +193,8 @@
               </div>
             </div>
 
-            <!-- ROLI Learn Cascade View (Vertical Falling Note Blocks) -->
-            <div id="cascadeStage" class="cascade-stage" aria-label="ROLI Learn Cascade View"></div>
+            <!-- Cascade View (Vertical Falling Note Blocks) -->
+            <div id="cascadeStage" class="cascade-stage" aria-label="Cascade View"></div>
 
             <!-- Compact Root-to-Root Ping-Pong Step Cards View -->
             <div id="stepRibbon" class="step-ribbon" style="display:none;" aria-label="Root-to-Root Step Cards View"></div>
@@ -213,17 +213,17 @@
         </section>
       </div>
 
-      <!-- FULL-WIDTH BRIGHTKEY™ ROLI PIANO -->
+      <!-- FULL-WIDTH ILLUMINATED KEYBOARD -->
       <section class="card piano-dock">
         <div class="card-head" style="margin-bottom:0;">
           <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-            <div class="piano-bezel-dots" title="ROLI Piano Hardware Indicators">
+            <div class="piano-bezel-dots" title="Hardware Indicators">
               <span class="bezel-dot power"></span>
               <span class="bezel-dot bt"></span>
               <span class="bezel-dot"></span>
               <span class="bezel-dot"></span>
             </div>
-            <h2 class="card-title">ROLI Piano • Brightkey™</h2>
+            <h2 class="card-title">Dhwani • Illuminated Keyboard</h2>
             <span id="activeNotesReadout" class="pill">Keys: —</span>
             <span id="nextTargetHint" class="pill warn" style="display:none;">Next: —</span>
           </div>
@@ -384,9 +384,9 @@
 
   <!-- ==================== SLIDE-OUT SETTINGS SIDE MENU ==================== -->
   <div id="drawerBackdrop" class="drawer-backdrop"></div>
-  <aside id="settingsDrawer" class="settings-drawer" aria-label="ROLI Piano and App Settings">
+  <aside id="settingsDrawer" class="settings-drawer" aria-label="Dhwani Studio and MIDI Hardware Settings">
     <div class="drawer-head">
-      <h2>⚙ Studio &amp; ROLI Settings</h2>
+      <h2>⚙ Dhwani &amp; Hardware Settings</h2>
       <button id="btnCloseSettings" class="btn-sm">✕ Close</button>
     </div>
 
@@ -455,7 +455,7 @@
         </div>
 
         <div class="check-row">
-          <label><input id="chkAutoSync" type="checkbox" checked /> Auto-sync scale, root &amp; colors to ROLI</label>
+          <label><input id="chkAutoSync" type="checkbox" checked /> Auto-sync scale, root &amp; colors to hardware</label>
           <label><input id="chkFlashLive" type="checkbox" checked /> Mirror demo/loop notes to MIDI Out</label>
           <label><input id="chkMpe" type="checkbox" checked /> MPE multi-channel pitch bend input</label>
         </div>
@@ -472,10 +472,10 @@
       <div class="drawer-section">
         <h3>Appearance, Audio &amp; Keyboard</h3>
         <div class="field">
-          <label for="selUiTheme">ROLI Learn Theme</label>
+          <label for="selUiTheme">Studio Theme</label>
           <select id="selUiTheme">
-            <option value="ebony">Ebony &amp; Ivory (2025+ ROLI Learn)</option>
-            <option value="classic-blue">ROLI Classic Blue</option>
+            <option value="ebony">Ebony &amp; Ivory (Obsidian)</option>
+            <option value="classic-blue">Midnight Blue</option>
           </select>
         </div>
         <div class="grid-2">

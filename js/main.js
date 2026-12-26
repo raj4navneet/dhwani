@@ -154,7 +154,7 @@ function computeDiatonicChords() {
   return chords;
 }
 
-/* ================= LESSON GUIDE & BRIGHTKEY PIANO RENDERERS ================= */
+/* ================= LESSON GUIDE & ILLUMINATED PIANO RENDERERS ================= */
 function renderInspector() {
   const pcs = getActiveRelPcs();
   const scMeta = getScaleMeta(state.scaleAId);
@@ -666,11 +666,12 @@ function populateSelectors() {
   selPal.value = state.paletteId;
 }
 
-const PALETTE_STORAGE_KEY = "semitone_circle_palette_v1";
+const PALETTE_STORAGE_KEY = "dhwani_palette_v1";
+const LEGACY_PALETTE_STORAGE_KEY = "semitone_circle_palette_v1";
 
 function getPaletteById(id) {
   return library.palettes.find(p => p.id === id) || library.palettes[0] || {
-    id: "roli_neon", name: "ROLI Neon", root: "#ff3b5c", scale: "#00c2ff", play: "#ffffff"
+    id: "roli_neon", name: "Dhwani Neon", root: "#ff3b5c", scale: "#00c2ff", play: "#ffffff"
   };
 }
 
@@ -689,7 +690,7 @@ function savePalettePreference() {
 
 function loadPalettePreference() {
   try {
-    const raw = localStorage.getItem(PALETTE_STORAGE_KEY);
+    const raw = localStorage.getItem(PALETTE_STORAGE_KEY) || localStorage.getItem(LEGACY_PALETTE_STORAGE_KEY);
     if (!raw) return applyPaletteById(state.paletteId, { syncHw: false });
     const saved = JSON.parse(raw);
     if (typeof saved.luminosity === "number" && Number.isFinite(saved.luminosity)) {

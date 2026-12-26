@@ -5,7 +5,7 @@ export const DEGREES    = ["1","♭2","2","♭3","3","4","♯4","5","♭6","6","
 export const CHINESE_PENT = { 0: "Gōng 宫", 2: "Shāng 商", 4: "Jué 角", 7: "Zhǐ 徵", 9: "Yǔ 羽" };
 export const BLACK_PCS  = new Set([1, 3, 6, 8, 10]);
 
-// ROLI Brightkey™ full-spectrum pitch-class colors (C..B)
+// Full-spectrum pitch-class colors (C..B)
 export const ROLI_RAINBOW = [
   "#ff3b5c", // C  - Ruby Red
   "#ff6438", // C# - Coral

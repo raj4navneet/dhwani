@@ -1,7 +1,7 @@
 @import url("https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap");
 
 :root {
-  /* ROLI Learn 2025/2026 Ebony & Ivory Palette */
+  /* Dhwani Ebony & Ivory Palette */
   --bg: #09090b;
   --bg-elevated: #0f0f12;
   --surface: #141418;
@@ -33,7 +33,7 @@
   --spectrum-line: linear-gradient(90deg, #ff3b5c 0%, #ff8a1f 18%, #ffd60a 36%, #2ed573 54%, #00c2ff 72%, #4f6bff 86%, #d946ef 100%);
 }
 
-/* Optional ROLI Classic Blue Theme (pre-Oct 2025 look) */
+/* Optional Midnight Blue Theme */
 html[data-theme="classic-blue"] {
   --bg: #080d1a;
   --bg-elevated: #0d1426;
@@ -439,7 +439,7 @@ button.btn-sm { padding: 5px 10px; font-size: 0.74rem; border-radius: 999px; }
 }
 .compare-row.open { display: flex; }
 
-/* ================= ROLI LEARN GUIDED STAGE (CASCADE + RAINBOW) ================= */
+/* ================= DHWANI GUIDED STAGE (CASCADE + STEP CARDS) ================= */
 .tutor-card { display: flex; flex-direction: column; justify-content: space-between; gap: 12px; }
 
 .kpi-strip { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
@@ -505,7 +505,7 @@ button.btn-sm { padding: 5px 10px; font-size: 0.74rem; border-radius: 999px; }
 .beat-pulse.tick { background: var(--ivory); box-shadow: 0 0 10px rgba(255, 255, 255, 0.8); transform: scale(1.35); }
 .beat-pulse.accent { background: var(--emerald); box-shadow: 0 0 12px var(--emerald); transform: scale(1.45); }
 
-/* ---- ROLI LEARN CASCADE VIEW (Vertical Approaching Highway) ---- */
+/* ---- CASCADE VIEW (Vertical Approaching Highway) ---- */
 .cascade-stage {
   position: relative;
   height: 215px;
@@ -690,7 +690,7 @@ button.btn-sm { padding: 5px 10px; font-size: 0.74rem; border-radius: 999px; }
 .autobpm-bar label { display: inline-flex; align-items: center; gap: 5px; color: var(--text); cursor: pointer; }
 .autobpm-bar input[type="number"] { width: 54px; padding: 3px 6px; font-size: 0.76rem; text-align: center; }
 
-/* ================= ILLUMINATED ROLI PIANO (BRIGHTKEY FRESNEL) ================= */
+/* ================= ILLUMINATED KEYBOARD (FRESNEL GLOW) ================= */
 .piano-dock {
   background: #0d0d10;
   border: 1px solid rgba(255, 255, 255, 0.1);
@@ -764,7 +764,7 @@ button.btn-sm { padding: 5px 10px; font-size: 0.74rem; border-radius: 999px; }
 .key-white .k-finger.rh { background: var(--ivory); color: #09090b; }
 .key-white .k-finger.lh { background: #8b5cf6; color: #fff; }
 
-/* Fresnel Brightkey™ inner diffused glow */
+/* Fresnel inner diffused key glow */
 .key-white.in-scale {
   background:
     radial-gradient(ellipse 90% 60% at 50% 80%, color-mix(in srgb, var(--key-glow) 85%, #ffffff) 0%, color-mix(in srgb, var(--key-glow) 55%, #121216) 72%, color-mix(in srgb, var(--key-glow) 30%, #121216) 100%);
@@ -1148,7 +1148,7 @@ button.btn-sm { padding: 5px 10px; font-size: 0.74rem; border-radius: 999px; }
 }
 .chord-chip:hover { border-color: var(--ivory); color: var(--ivory); }
 
-/* ================= BROWSE CATALOG (ROLI LEARN STYLE) ================= */
+/* ================= BROWSE CATALOG ================= */
 .lib-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
 .lib-search { flex: 1 1 240px; max-width: 440px; border-radius: 999px; padding: 8px 15px; }
 .cat-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }

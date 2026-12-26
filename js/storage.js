@@ -1,7 +1,8 @@
 import { state, showToast } from "./state.js";
 
-const STORAGE_KEY = "roli_semitone_circle_progress_v1";
-const IDB_NAME = "semitone_circle_fs_db";
+const STORAGE_KEY = "dhwani_progress_v1";
+const LEGACY_STORAGE_KEY = "roli_semitone_circle_progress_v1";
+const IDB_NAME = "dhwani_fs_db";
 const IDB_STORE = "handles";
 
 export function createEmptyProgress() {
@@ -18,7 +19,7 @@ export function createEmptyProgress() {
 
 export function loadBrowserProgress() {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_STORAGE_KEY);
     if (!raw) return createEmptyProgress();
     const parsed = JSON.parse(raw);
     return { ...createEmptyProgress(), ...parsed, records: parsed.records || {}, history: parsed.history || [] };
@@ -103,19 +104,19 @@ export function exportProgressDownload() {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = state.fileName || "semitone-circle-progress.json";
+  a.download = state.fileName || "dhwani-progress.json";
   document.body.appendChild(a);
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
-  showToast("Exported semitone-circle-progress.json");
+  showToast("Exported dhwani-progress.json");
 }
 
 export async function pickSaveFileLocation() {
   if (window.showSaveFilePicker) {
     try {
       const handle = await window.showSaveFilePicker({
-        suggestedName: "semitone-circle-progress.json",
+        suggestedName: "dhwani-progress.json",
         types: [{ description: "JSON Progress Data", accept: { "application/json": [".json"] } }]
       });
       state.fileHandle = handle;
