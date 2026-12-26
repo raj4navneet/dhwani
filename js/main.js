@@ -23,6 +23,7 @@ import {
   evaluateTutorInput, completeTutorRun, startStopTutor, stopTutor,
   toggleMetronome, playDemo, toggleMelodyLoop
 } from "./tutor.js";
+import { hydrateWikipediaBox } from "./wikipedia.js";
 
 /* ================= NOTE INPUT & TIMED PLAYBACK ================= */
 function onUserNoteOn(midi, velNorm, voiceId) {
@@ -161,10 +162,13 @@ function renderInspector() {
   const noteList = pcs.map(p => names[(state.root + p) % 12]).join(" – ");
   const badgeEl = document.getElementById("fingeringSourceBadge");
   const histEl  = document.getElementById("historyText");
+  let fallbackHistory = "";
+  let wikiSlug = "";
 
   if (state.practiceMode === "scale") {
     const f = generateScaleFingerings(pcs, state.root);
-    histEl.textContent = library.history.scales[state.scaleAId] || "Custom 12-tone pitch-class scale crafted on the interactive circle.";
+    fallbackHistory = library.history.scales[state.scaleAId] || "Custom 12-tone pitch-class scale crafted on the interactive circle.";
+    wikiSlug = library.wikipedia.scales?.[state.scaleAId] || "Scale_(music)";
     badgeEl.className = `source-badge ${f.tier}`;
     badgeEl.textContent = f.sourceLabel;
     document.getElementById("scaleDescription").innerHTML =
@@ -176,7 +180,8 @@ function renderInspector() {
     const ch = getChordMeta(state.chordAId);
     const rhF = getChordFingerings(ch.intervals.length, "rh", state.inversion);
     const lhF = getChordFingerings(ch.intervals.length, "lh", state.inversion);
-    histEl.textContent = library.history.chords[state.chordAId] || ch.desc;
+    fallbackHistory = library.history.chords[state.chordAId] || ch.desc;
+    wikiSlug = library.wikipedia.chords?.[state.chordAId] || "Chord_(music)";
     badgeEl.className = "source-badge verified";
     badgeEl.textContent = "✓ RCM / Alfred Inversion Standard";
     document.getElementById("scaleDescription").innerHTML =
@@ -187,7 +192,8 @@ function renderInspector() {
   } else {
     const arp = getArpMeta(state.arpId);
     const arpF = getArpFingeringsForKey(arp, pcs, state.root);
-    histEl.textContent = library.history.arpeggios[state.arpId] || arp.desc;
+    fallbackHistory = library.history.arpeggios[state.arpId] || arp.desc;
+    wikiSlug = library.wikipedia.arpeggios?.[state.arpId] || "Arpeggio";
     badgeEl.className = "source-badge verified";
     badgeEl.textContent = arpF.sourceLabel;
     document.getElementById("scaleDescription").innerHTML =
@@ -196,6 +202,15 @@ function renderInspector() {
     document.getElementById("lhFingerSeq").textContent = arpF.lhF.join(" – ");
     document.getElementById("techniqueTip").textContent = `Technique Tip: ${arpF.tip}`;
   }
+
+  hydrateWikipediaBox({
+    slug: wikiSlug,
+    fallbackText: fallbackHistory,
+    textEl: histEl,
+    linkEl: document.getElementById("wikiLink"),
+    titleEl: document.getElementById("wikiTitle"),
+    statusEl: document.getElementById("wikiStatus")
+  });
 
   const citeRow = document.getElementById("citationRow");
   citeRow.innerHTML = getCitationsForCurrentItem().map(c =>
@@ -777,11 +792,12 @@ function wireEvents() {
 async function boot() {
   state.progress = loadBrowserProgress();
 
-  const [scalesRes, chordsRes, arpsRes, histRes, citeRes] = await Promise.all([
+  const [scalesRes, chordsRes, arpsRes, histRes, wikiRes, citeRes] = await Promise.all([
     fetch("./data/scales.json").then(r => r.json()),
     fetch("./data/chords.json").then(r => r.json()),
     fetch("./data/arpeggios.json").then(r => r.json()),
     fetch("./data/history.json").then(r => r.json()),
+    fetch("./data/wikipedia.json").then(r => r.json()),
     fetch("./data/citations.json").then(r => r.json())
   ]);
 
@@ -790,6 +806,7 @@ async function boot() {
   library.chords = chordsRes;
   library.arpeggios = arpsRes;
   library.history = histRes;
+  library.wikipedia = wikiRes;
   library.citations = citeRes;
 
   initMidiCallbacks({ onNoteOn: onUserNoteOn, onNoteOff: onUserNoteOff });

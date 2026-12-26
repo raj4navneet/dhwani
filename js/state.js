@@ -27,6 +27,7 @@ export const library = {
   chords: [],
   arpeggios: [],
   history: { scales: {}, chords: {}, arpeggios: {} },
+  wikipedia: { scales: {}, chords: {}, arpeggios: {} },
   citations: {}
 };
 
