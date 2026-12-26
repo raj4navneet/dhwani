@@ -1,8 +1,8 @@
-<img width="2666" height="1416" alt="Dhwani Studio" src="https://github.com/user-attachments/assets/b969a61d-354e-42ff-9c7b-807a102988c8" />
+<img width="2666" height="1416" alt="Dhwani" src="https://github.com/user-attachments/assets/b969a61d-354e-42ff-9c7b-807a102988c8" />
 
 # Dhwani
 
-**Dhwani** (*ध्वनि* — sound, tone, resonance) is an interactive **piano practice studio**, **12-tone pitch-class circle**, and **RAM-only per-key RGB MIDI hardware controller** built with zero-build native ES Modules and JSON datasets for instant static hosting and GitHub Pages deployment.
+**Dhwani** (*ध्वनि* — sound, tone, resonance) is an interactive **piano practice workspace**, **12-tone pitch-class circle**, and **RAM-only per-key RGB MIDI hardware controller** built with zero-build native ES Modules and JSON datasets for instant static hosting and GitHub Pages deployment.
 
 Dhwani connects music theory geometry directly to your physical keyboard—letting you explore scales, chords, and arpeggios visually, hear them with built-in Web Audio synths, and practice with always-on recording, verified fingerings, live Wikipedia history, key-specific popular song references, and real-time per-key LED feedback.
 
@@ -10,7 +10,7 @@ Dhwani connects music theory geometry directly to your physical keyboard—letti
 
 ## Features
 
-### 1. Focused Obsidian Studio Interface
+### 1. Focused Obsidian Interface
 * **Ebony & Ivory Theme:** Deep matte obsidian surfaces with warm ivory controls so color is reserved strictly for notes and keys (with an optional **Midnight Blue** theme in **Settings**).
 * **Cascade & Compact Step Cards Views:** Switch between vertical approaching note pills (**Cascade**) and scrollbar-free root-to-root **Step Cards** that traverse up to the octave and bounce back down across the same cards with ascending and descending fingerings.
 * **Illuminated Virtual Piano:** 49-key (`C2–C6`) or 24-key (`C3–B4`) illuminated keyboard supporting **Rainbow**, **Scale & Root**, and **Ebony & Ivory** illumination modes, plus 16 curated color palettes with one-click **Shuffle** and a **hardware-only Luminosity slider** for late-night playing.
@@ -86,7 +86,7 @@ dhwani/
 Because Dhwani uses native ES Modules (`<script type="module">`), `fetch()`, Web MIDI, and Web Bluetooth, serve it over `http://localhost` or `https://` rather than opening `index.html` directly via `file://`.
 
 ```bash
-git clone https://github.com/raj4navneet/semitone_circle.git dhwani
+git clone https://github.com/raj4navneet/dhwani.git
 cd dhwani
 python3 -m http.server 8080
 ```
