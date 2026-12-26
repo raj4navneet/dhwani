@@ -1,7 +1,7 @@
 import {
   state, library, NOTE_SHARP, NOTE_FLAT, BLACK_PCS, ROLI_RAINBOW,
   getScaleMeta, getChordMeta, getArpMeta, getActiveRelPcs, getKeyboardBounds,
-  getPitchColor, showToast
+  getPitchColor, scaleHexLuminosity, showToast
 } from "./state.js";
 import {
   generateScaleFingerings, getChordFingerings, getArpFingeringsForKey, findRoliFirmwareMatch
@@ -277,7 +277,7 @@ function buildPianoDOM() {
   const container = document.getElementById("pianoKeys");
   container.innerHTML = "";
   container.dataset.keytheme = state.keyTheme;
-  container.style.setProperty("--play-color", state.playColor);
+  container.style.setProperty("--play-color", scaleHexLuminosity(state.playColor));
 
   const { start, count } = getKeyboardBounds();
   const whiteNotes = [];
@@ -604,7 +604,7 @@ const PALETTE_STORAGE_KEY = "semitone_circle_palette_v1";
 
 function getPaletteById(id) {
   return library.palettes.find(p => p.id === id) || library.palettes[0] || {
-    id: "roli_neon", name: "ROLI Neon", root: "#ff3b5c", scale: "#00c2ff", play: "#2ed573"
+    id: "roli_neon", name: "ROLI Neon", root: "#ff3b5c", scale: "#00c2ff", play: "#ffffff"
   };
 }
 
@@ -615,7 +615,8 @@ function savePalettePreference() {
       useCustomColors: state.useCustomColors,
       rootColor: state.rootColor,
       scaleColor: state.scaleColor,
-      playColor: state.playColor
+      playColor: state.playColor,
+      luminosity: state.luminosity
     }));
   } catch {}
 }
@@ -625,6 +626,9 @@ function loadPalettePreference() {
     const raw = localStorage.getItem(PALETTE_STORAGE_KEY);
     if (!raw) return applyPaletteById(state.paletteId, { syncHw: false });
     const saved = JSON.parse(raw);
+    if (typeof saved.luminosity === "number" && Number.isFinite(saved.luminosity)) {
+      state.luminosity = Math.max(10, Math.min(100, Math.round(saved.luminosity)));
+    }
     const pal = getPaletteById(saved.paletteId);
     state.paletteId = pal.id;
     if (saved.useCustomColors && saved.rootColor && saved.scaleColor && saved.playColor) {
@@ -646,9 +650,14 @@ function updatePaletteUI() {
   const dotRoot = document.getElementById("palDotRoot");
   const dotScale = document.getElementById("palDotScale");
   const dotPlay = document.getElementById("palDotPlay");
-  if (dotRoot) dotRoot.style.background = state.rootColor;
-  if (dotScale) dotScale.style.background = state.scaleColor;
-  if (dotPlay) dotPlay.style.background = state.playColor;
+  if (dotRoot) dotRoot.style.background = scaleHexLuminosity(state.rootColor);
+  if (dotScale) dotScale.style.background = scaleHexLuminosity(state.scaleColor);
+  if (dotPlay) dotPlay.style.background = scaleHexLuminosity(state.playColor);
+
+  const rngLum = document.getElementById("rngLuminosity");
+  const lblLum = document.getElementById("lblLuminosity");
+  if (rngLum) rngLum.value = String(state.luminosity);
+  if (lblLum) lblLum.textContent = `${state.luminosity}%`;
 
   const lbl = document.getElementById("paletteBtnLabel");
   if (lbl) lbl.textContent = state.useCustomColors ? "Custom" : pal.name;
@@ -749,6 +758,15 @@ function renderAll(triggerHw = false, debounceMs = 40) {
 function wireEvents() {
   document.querySelectorAll(".nav-tab").forEach(b => b.addEventListener("click", () => switchView(b.dataset.view)));
   document.getElementById("btnShufflePalette").addEventListener("click", shufflePalette);
+  document.getElementById("rngLuminosity").addEventListener("input", e => {
+    state.luminosity = Math.max(10, Math.min(100, parseInt(e.target.value, 10) || 100));
+    updatePaletteUI();
+    savePalettePreference();
+    buildPianoDOM();
+    renderCircle();
+    renderTutorStage();
+    if (document.getElementById("chkAutoSync").checked) scheduleHardwareSync(false, 110);
+  });
   document.getElementById("btnDrawerShufflePalette").addEventListener("click", shufflePalette);
   document.getElementById("selPalette").addEventListener("change", e => {
     applyPaletteById(e.target.value, { syncHw: true, switchToScaleTheme: true, toast: true });
@@ -786,6 +804,7 @@ function wireEvents() {
     buildPianoDOM();
     renderCircle();
     renderTutorStage();
+    if (document.getElementById("chkAutoSync").checked) scheduleHardwareSync(false, 40);
   }));
 
   document.getElementById("selScaleA").addEventListener("change", e => {
@@ -868,7 +887,7 @@ function wireEvents() {
     state.useCustomColors = true;
     updatePaletteUI();
     savePalettePreference();
-    document.getElementById("pianoKeys").style.setProperty("--play-color", state.playColor);
+    document.getElementById("pianoKeys").style.setProperty("--play-color", scaleHexLuminosity(state.playColor));
     renderPlayingState();
   });
   document.getElementById("selLightProto").addEventListener("change", e => {

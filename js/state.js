@@ -53,7 +53,8 @@ export const state = {
   useCustomColors: false,
   rootColor: "#ff3b5c",
   scaleColor: "#00c2ff",
-  playColor: "#2ed573",
+  playColor: "#ffffff",
+  luminosity: 100,
   keyTheme: "rainbow",     // "rainbow" | "scale" | "ebony"
   notationView: "cascade", // "cascade" | "rainbow"
   uiTheme: "ebony",        // "ebony" | "classic-blue"
@@ -113,11 +114,23 @@ export function getActiveRelPcs() {
   return [...state.scaleAPcs].sort((a, b) => a - b);
 }
 
+export function scaleHexLuminosity(hex, lumPct = state.luminosity) {
+  const clean = (hex || "#ffffff").replace("#", "");
+  if (clean.length !== 6) return hex;
+  const factor = Math.max(0.05, Math.min(1, lumPct / 100));
+  const r = Math.round(parseInt(clean.slice(0, 2), 16) * factor);
+  const g = Math.round(parseInt(clean.slice(2, 4), 16) * factor);
+  const b = Math.round(parseInt(clean.slice(4, 6), 16) * factor);
+  return `#${r.toString(16).padStart(2, "0")}${g.toString(16).padStart(2, "0")}${b.toString(16).padStart(2, "0")}`;
+}
+
 export function getPitchColor(absPc) {
   const pc = ((absPc % 12) + 12) % 12;
-  if (state.keyTheme === "rainbow") return ROLI_RAINBOW[pc];
-  if (state.keyTheme === "ebony") return pc === state.root ? "#ff3b5c" : "#faf8f4";
-  return pc === state.root ? state.rootColor : state.scaleColor;
+  let base;
+  if (state.keyTheme === "rainbow") base = ROLI_RAINBOW[pc];
+  else if (state.keyTheme === "ebony") base = pc === state.root ? "#ff3b5c" : "#faf8f4";
+  else base = pc === state.root ? state.rootColor : state.scaleColor;
+  return scaleHexLuminosity(base);
 }
 
 export function noteNameMidi(midi, useFlats = false) {

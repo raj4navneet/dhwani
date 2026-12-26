@@ -1,6 +1,6 @@
 import {
   state, NOTE_SHARP, NOTE_FLAT, SOLFEGE, DEGREES, CHINESE_PENT,
-  getScaleMeta, getActiveRelPcs, getPitchColor
+  getScaleMeta, getActiveRelPcs, getPitchColor, scaleHexLuminosity
 } from "./state.js";
 
 let circleCbs = {
@@ -78,7 +78,8 @@ export function renderCircle() {
   const halfBox = Math.max(228, outermostR + 18);
   svg.setAttribute("viewBox", `${-halfBox} ${-halfBox} ${halfBox * 2} ${halfBox * 2}`);
 
-  const polyStroke = state.keyTheme === "scale" ? state.scaleColor : "#faf8f4";
+  const polyStroke = state.keyTheme === "scale" ? scaleHexLuminosity(state.scaleColor) : scaleHexLuminosity("#faf8f4");
+  const playCol = scaleHexLuminosity(state.playColor);
 
   let html = `
     <defs>
@@ -159,7 +160,7 @@ export function renderCircle() {
     const rel = ((m - state.root) % 12 + 12) % 12;
     const oct = Math.floor(m / 12) - 1;
     const pt = polar(rel, octRadius(oct, R));
-    html += `<circle cx="${pt.x.toFixed(1)}" cy="${pt.y.toFixed(1)}" r="10.5" fill="rgba(46,213,115,0.22)" stroke="#2ed573" stroke-width="2.2" pointer-events="none" />`;
+    html += `<circle cx="${pt.x.toFixed(1)}" cy="${pt.y.toFixed(1)}" r="10.5" fill="rgba(255,255,255,0.2)" stroke="${playCol}" stroke-width="2.2" pointer-events="none" />`;
   });
 
   const activeRelPcs = new Set();
@@ -171,10 +172,10 @@ export function renderCircle() {
       return polar(rel, octRadius(oct, R));
     });
     if (spider) {
-      html += `<path d="${buildWebPath(rawLivePts, 0.24, false)}" fill="none" stroke="${state.playColor}" stroke-width="1.6" stroke-opacity="0.65" pointer-events="none" />`;
+      html += `<path d="${buildWebPath(rawLivePts, 0.24, false)}" fill="none" stroke="${playCol}" stroke-width="1.6" stroke-opacity="0.65" pointer-events="none" />`;
     } else {
       const livePts = rawLivePts.map(pt => `${pt.x.toFixed(1)},${pt.y.toFixed(1)}`).join(" ");
-      html += `<polyline points="${livePts}" fill="none" stroke="${state.playColor}" stroke-width="1.6" stroke-opacity="0.65" pointer-events="none" />`;
+      html += `<polyline points="${livePts}" fill="none" stroke="${playCol}" stroke-width="1.6" stroke-opacity="0.65" pointer-events="none" />`;
     }
   }
   sortedPlaying.forEach(m => {
@@ -183,8 +184,8 @@ export function renderCircle() {
     activeRelPcs.add(rel);
     const pt = polar(rel, octRadius(oct, R));
     html += `
-      <circle cx="${pt.x.toFixed(1)}" cy="${pt.y.toFixed(1)}" r="9" fill="none" stroke="${state.playColor}" stroke-width="1.8" opacity="0.78" pointer-events="none" />
-      <circle cx="${pt.x.toFixed(1)}" cy="${pt.y.toFixed(1)}" r="5.5" fill="${state.playColor}" stroke="#09090b" stroke-width="1.4" pointer-events="none" />
+      <circle cx="${pt.x.toFixed(1)}" cy="${pt.y.toFixed(1)}" r="9" fill="none" stroke="${playCol}" stroke-width="1.8" opacity="0.78" pointer-events="none" />
+      <circle cx="${pt.x.toFixed(1)}" cy="${pt.y.toFixed(1)}" r="5.5" fill="${playCol}" stroke="#09090b" stroke-width="1.4" pointer-events="none" />
     `;
   });
 
@@ -207,10 +208,10 @@ export function renderCircle() {
     }
 
     html += `<g class="node-group" data-pc="${i}" transform="translate(${pt.x.toFixed(1)}, ${pt.y.toFixed(1)})">`;
-    if (isSounding) html += `<circle r="${r + 7}" fill="none" stroke="${state.playColor}" stroke-width="2.2" opacity="0.9"/>`;
+    if (isSounding) html += `<circle r="${r + 7}" fill="none" stroke="${playCol}" stroke-width="2.2" opacity="0.9"/>`;
     if (inA && inB) html += `<circle r="${r + 4}" fill="none" stroke="#ffb020" stroke-width="2" stroke-dasharray="4 3"/>`;
     html += `
-      <circle class="node-ring" r="${r}" fill="${isSounding ? state.playColor : fill}" stroke="${stroke}" stroke-width="${isRoot ? 2.4 : inA ? 1.8 : 1.3}" />
+      <circle class="node-ring" r="${r}" fill="${isSounding ? playCol : fill}" stroke="${stroke}" stroke-width="${isRoot ? 2.4 : inA ? 1.8 : 1.3}" />
       <text y="4" text-anchor="middle" fill="${isSounding ? "#09090b" : textCol}" font-size="11" font-weight="800" pointer-events="none">${getNodeLabel(i)}</text>
     </g>`;
   }

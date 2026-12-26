@@ -1,4 +1,4 @@
-import { state, NOTE_SHARP, getChordMeta, getActiveRelPcs, getKeyboardBounds, showToast } from "./state.js";
+import { state, NOTE_SHARP, getChordMeta, getActiveRelPcs, getKeyboardBounds, scaleHexLuminosity, showToast } from "./state.js";
 import { findRoliFirmwareMatch, getChordVoicingNotes } from "./fingering.js";
 import { setChannelBend, releaseVoiceIds } from "./audio.js";
 
@@ -116,10 +116,19 @@ function getLiveFlashChannel(proto) {
 
 function getDesiredOverlayNotes() {
   const desired = new Set();
-  for (const m of customOverlayNotes) desired.add(m);
-  for (const m of activeHwTargets) desired.add(m);
+  if (activeHwTargets.size > 0) {
+    for (const m of activeHwTargets) desired.add(m);
+  } else {
+    for (const m of customOverlayNotes) desired.add(m);
+  }
   for (const m of hoverChordHwNotes) desired.add(m);
   return desired;
+}
+
+function getRoliColorModeId() {
+  if (state.keyTheme === "rainbow") return 0;
+  if (state.keyTheme === "ebony") return 2;
+  return 1; // "scale" -> Single Color Scale (uses ID 34 scale & ID 35 root)
 }
 
 function syncMidiOverlayNotes(forceReassert = false) {
@@ -181,18 +190,18 @@ export function updateFirmwareBanner() {
 
   if (proto !== "roli_sysex") {
     el.className = "fw-banner exact";
-    el.innerHTML = `<strong>${proto === "blocksd_ws" ? "blocksd Per-Key RGB" : "MIDI Note-On Mirror"}:</strong> Supports arbitrary scales, chords, and exact root LEDs.`;
+    el.innerHTML = `<strong>${proto === "blocksd_ws" ? "blocksd Per-Key RGB" : "MIDI Note-On Mirror"}:</strong> Supports dark non-chord keys, per-key theme RGB across all octaves, and white active/target highlights.`;
     return;
   }
   if (match && match.mode === "exact" && state.practiceMode !== "chord") {
     el.className = "fw-banner exact";
-    el.innerHTML = `<strong>✓ ROLI Native 1:1:</strong> Scale ID <code>${match.scaleId}</code> (${match.name}) + Key <code>${NOTE_SHARP[match.key]}</code> + Colors.`;
+    el.innerHTML = `<strong>✓ ROLI Native 1:1:</strong> Scale ID <code>${match.scaleId}</code> (${match.name}) + Key <code>${NOTE_SHARP[match.key]}</code> + Palette Colors.`;
   } else if (match && match.mode === "rotated" && state.practiceMode !== "chord") {
     el.className = "fw-banner rotated";
     el.innerHTML = `<strong>↻ ROLI Rotated Keys:</strong> Exact keys via <em>${match.name}</em> (ID <code>${match.scaleId}</code>) in Key <code>${NOTE_SHARP[match.key]}</code>. Root LED matched to Scale LED.`;
   } else {
     el.className = "fw-banner custom";
-    el.innerHTML = `<strong>✓ Live Note-On Mode:</strong> ${state.practiceMode === "chord" ? "Chord voicing" : "Custom note set"} illuminated directly per key via MIDI Note-On (zero firmware flashing).`;
+    el.innerHTML = `<strong>✓ Live Note-On Mode:</strong> Stock ROLI firmware lights arbitrary ${state.practiceMode === "chord" ? "chord" : "custom"} keys in white via MIDI Note-On. Use <code>blocksd WebSocket</code> for per-key theme RGB on chords.`;
   }
 }
 
@@ -207,15 +216,19 @@ function sendBlocksdFrame(clearOnly = false) {
   const { start, count } = getKeyboardBounds();
   const relPcs = getActiveRelPcs();
   const scaleSet = new Set(relPcs.map(p => (p + state.root) % 12));
+  const dimPlay  = scaleHexLuminosity(state.playColor);
+  const dimHover = scaleHexLuminosity("#8b5cf6");
+  const dimRoot  = scaleHexLuminosity(state.rootColor);
+  const dimScale = scaleHexLuminosity(state.scaleColor);
   const colors = [];
   for (let i = 0; i < count; i++) {
     const midi = start + i;
     const pc = midi % 12;
     if (clearOnly) colors.push("#000000");
-    else if (state.playingMidiNotes.has(midi) || activeHwTargets.has(midi)) colors.push(state.playColor);
-    else if (state.hoverChordMidis && state.hoverChordMidis.has(midi)) colors.push("#8b5cf6");
-    else if (pc === state.root) colors.push(state.rootColor);
-    else if (scaleSet.has(pc)) colors.push(state.scaleColor);
+    else if (state.playingMidiNotes.has(midi) || activeHwTargets.has(midi)) colors.push(dimPlay);
+    else if (state.hoverChordMidis && state.hoverChordMidis.has(midi)) colors.push(dimHover);
+    else if (pc === state.root) colors.push(dimRoot);
+    else if (scaleSet.has(pc)) colors.push(dimScale);
     else colors.push("#000000");
   }
   const frame = JSON.stringify({ type: "key_frame", key_count: count, colors });
@@ -249,8 +262,9 @@ export async function syncHardwareLights(clearOnly = false, manualTrigger = fals
 
   if (proto === "roli_sysex") {
     const devIdx = parseInt(targetVal, 10) || 0;
-    const rawScaleArgb = clearOnly ? 0xFF000000 : hexColorToARGB32(state.scaleColor);
-    const rawRootArgb  = clearOnly ? 0xFF000000 : hexColorToARGB32(state.rootColor);
+    const lum = Math.max(10, Math.min(100, Math.round(state.luminosity ?? 100)));
+    const rawScaleArgb = clearOnly ? 0xFF000000 : hexColorToARGB32(scaleHexLuminosity(state.scaleColor, lum));
+    const rawRootArgb  = clearOnly ? 0xFF000000 : hexColorToARGB32(scaleHexLuminosity(state.rootColor, lum));
     const match = state.practiceMode === "chord" ? null : findRoliFirmwareMatch(relPcs, state.root);
 
     if (clearOnly) {
@@ -271,6 +285,8 @@ export async function syncHardwareLights(clearOnly = false, manualTrigger = fals
       return;
     }
 
+    const pktBright = buildRoliSetConfigPacket(devIdx, 36, lum);
+
     if (match) {
       // Clear any chord/custom Note-On overlay before illuminating firmware scale
       customOverlayNotes.clear();
@@ -280,12 +296,15 @@ export async function syncHardwareLights(clearOnly = false, manualTrigger = fals
       const targetRootArgb = match.mode === "exact" ? rawRootArgb : rawScaleArgb;
       const effectiveRootArgb = nudgeArgbForRepaint(targetRootArgb, lastSentRootArgb);
 
+      const pktMode   = buildRoliSetConfigPacket(devIdx, 20, getRoliColorModeId());
       const pktScale  = buildRoliSetConfigPacket(devIdx, 22, match.scaleId);
       const pktKey    = buildRoliSetConfigPacket(devIdx, 27, match.key);
       const pktGlobal = buildRoliSetConfigPacket(devIdx, 34, scaleArgb);
       const pktRoot   = buildRoliSetConfigPacket(devIdx, 35, effectiveRootArgb);
 
-      logHex(`ROLI Sync [${match.mode}: ID22=${match.scaleId} ${match.name}, ID27=${NOTE_SHARP[match.key]}]`, pktScale);
+      logHex(`ROLI Sync [${match.mode}: ID20=${getRoliColorModeId()}, ID22=${match.scaleId} ${match.name}, ID27=${NOTE_SHARP[match.key]}, ID36=${lum}%]`, pktScale);
+      await sendRawMidi(pktMode);
+      await sleep(SYSEX_STEP_MS); if (mySeq !== state.syncSeq) return;
       await sendRawMidi(pktScale);
       await sleep(SYSEX_STEP_MS); if (mySeq !== state.syncSeq) return;
       await sendRawMidi(pktKey);
@@ -295,13 +314,15 @@ export async function syncHardwareLights(clearOnly = false, manualTrigger = fals
       await sleep(SYSEX_STEP_MS); if (mySeq !== state.syncSeq) return;
       await sendRawMidi(pktRoot);
       lastSentRootArgb = effectiveRootArgb;
+      await sleep(SYSEX_STEP_MS); if (mySeq !== state.syncSeq) return;
+      await sendRawMidi(pktBright);
 
       if (activeHwTargets.size > 0 || hoverChordHwNotes.size > 0) {
         await sleep(SYSEX_STEP_MS); if (mySeq !== state.syncSeq) return;
         syncMidiOverlayNotes(true);
       }
     } else {
-      // Chords mode or custom scale: dim firmware scale background & highlight exact notes via MIDI Note-On
+      // Chords mode or custom scale: dim firmware scale background, apply ID 36 brightness & highlight exact notes via MIDI Note-On
       const pktGlobal = buildRoliSetConfigPacket(devIdx, 34, 0xFF000000);
       const pktRoot   = buildRoliSetConfigPacket(devIdx, 35, 0xFF000000);
       await sendRawMidi(pktGlobal);
@@ -310,12 +331,14 @@ export async function syncHardwareLights(clearOnly = false, manualTrigger = fals
       await sendRawMidi(pktRoot);
       lastSentRootArgb = 0xFF000000;
       await sleep(SYSEX_STEP_MS); if (mySeq !== state.syncSeq) return;
+      await sendRawMidi(pktBright);
+      await sleep(SYSEX_STEP_MS); if (mySeq !== state.syncSeq) return;
 
       const midis = getCustomOverlayMidis();
       customOverlayNotes.clear();
       midis.forEach(m => customOverlayNotes.add(m));
       syncMidiOverlayNotes(true);
-      logHex("ROLI Chord/Custom", `Lit ${midis.length} keys via live Note-On (${midis.map(m => `${NOTE_SHARP[m % 12]}${Math.floor(m / 12) - 1}`).join(" ")})`);
+      logHex("ROLI Chord/Custom", `Lit ${midis.length} keys at ${lum}% via live Note-On (${midis.map(m => `${NOTE_SHARP[m % 12]}${Math.floor(m / 12) - 1}`).join(" ")})`);
     }
   } else if (proto === "blocksd_ws") {
     sendBlocksdFrame(clearOnly);

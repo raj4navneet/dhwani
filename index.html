@@ -28,11 +28,16 @@
         <span class="palette-dots">
           <span id="palDotRoot" class="palette-dot" style="background:#ff3b5c;"></span>
           <span id="palDotScale" class="palette-dot" style="background:#00c2ff;"></span>
-          <span id="palDotPlay" class="palette-dot" style="background:#2ed573;"></span>
+          <span id="palDotPlay" class="palette-dot" style="background:#ffffff;"></span>
         </span>
         <span id="paletteBtnLabel" class="palette-name">ROLI Neon</span>
         <span aria-hidden="true">🔀</span>
       </button>
+      <label class="pill lum-control" title="Luminosity — proportionally scale key &amp; LED brightness for late-night playing">
+        <span aria-hidden="true">☀</span>
+        <input id="rngLuminosity" type="range" min="10" max="100" step="5" value="100" aria-label="Luminosity" />
+        <span id="lblLuminosity" class="lum-val">100%</span>
+      </label>
       <div id="liveChordPill" class="pill ivory-pill" title="Live detected chord from played notes">Chord: —</div>
       <div id="hwStatus" class="pill clickable" title="Open ROLI Piano &amp; MIDI Settings"><span class="led"></span><span>No Hardware</span></div>
       <button id="btnOpenSettings" class="btn-subtle">⚙ Settings</button>
@@ -408,7 +413,7 @@
           <div class="color-row">
             <label class="color-pick">Root (ID 35) <input id="colRoot" type="color" value="#ff3b5c" /></label>
             <label class="color-pick">Scale (ID 34) <input id="colScale" type="color" value="#00c2ff" /></label>
-            <label class="color-pick">Preview Play <input id="colPlay" type="color" value="#2ed573" /></label>
+            <label class="color-pick">Preview Play <input id="colPlay" type="color" value="#ffffff" /></label>
           </div>
         </div>
 
