@@ -1,7 +1,7 @@
 import {
   state, library, NOTE_SHARP, NOTE_FLAT, BLACK_PCS, ROLI_RAINBOW,
   getScaleMeta, getChordMeta, getArpMeta, getActiveRelPcs, getKeyboardBounds,
-  getPitchColor, scaleHexLuminosity, showToast
+  getPitchColor, showToast
 } from "./state.js";
 import {
   generateScaleFingerings, getChordFingerings, getArpFingeringsForKey, findRoliFirmwareMatch
@@ -277,7 +277,7 @@ function buildPianoDOM() {
   const container = document.getElementById("pianoKeys");
   container.innerHTML = "";
   container.dataset.keytheme = state.keyTheme;
-  container.style.setProperty("--play-color", scaleHexLuminosity(state.playColor));
+  container.style.setProperty("--play-color", state.playColor);
 
   const { start, count } = getKeyboardBounds();
   const whiteNotes = [];
@@ -650,9 +650,9 @@ function updatePaletteUI() {
   const dotRoot = document.getElementById("palDotRoot");
   const dotScale = document.getElementById("palDotScale");
   const dotPlay = document.getElementById("palDotPlay");
-  if (dotRoot) dotRoot.style.background = scaleHexLuminosity(state.rootColor);
-  if (dotScale) dotScale.style.background = scaleHexLuminosity(state.scaleColor);
-  if (dotPlay) dotPlay.style.background = scaleHexLuminosity(state.playColor);
+  if (dotRoot) dotRoot.style.background = state.rootColor;
+  if (dotScale) dotScale.style.background = state.scaleColor;
+  if (dotPlay) dotPlay.style.background = state.playColor;
 
   const rngLum = document.getElementById("rngLuminosity");
   const lblLum = document.getElementById("lblLuminosity");
@@ -760,12 +760,12 @@ function wireEvents() {
   document.getElementById("btnShufflePalette").addEventListener("click", shufflePalette);
   document.getElementById("rngLuminosity").addEventListener("input", e => {
     state.luminosity = Math.max(10, Math.min(100, parseInt(e.target.value, 10) || 100));
-    updatePaletteUI();
+    const lblLum = document.getElementById("lblLuminosity");
+    if (lblLum) lblLum.textContent = `${state.luminosity}%`;
     savePalettePreference();
-    buildPianoDOM();
-    renderCircle();
-    renderTutorStage();
-    if (document.getElementById("chkAutoSync").checked) scheduleHardwareSync(false, 110);
+    if (state.midiOut || state.bleChar || document.getElementById("selLightProto")?.value === "blocksd_ws") {
+      scheduleHardwareSync(false, 40);
+    }
   });
   document.getElementById("btnDrawerShufflePalette").addEventListener("click", shufflePalette);
   document.getElementById("selPalette").addEventListener("change", e => {
@@ -887,7 +887,7 @@ function wireEvents() {
     state.useCustomColors = true;
     updatePaletteUI();
     savePalettePreference();
-    document.getElementById("pianoKeys").style.setProperty("--play-color", scaleHexLuminosity(state.playColor));
+    document.getElementById("pianoKeys").style.setProperty("--play-color", state.playColor);
     renderPlayingState();
     if (document.getElementById("chkAutoSync").checked) scheduleHardwareSync(false, 80);
   });

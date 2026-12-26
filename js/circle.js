@@ -1,6 +1,6 @@
 import {
   state, NOTE_SHARP, NOTE_FLAT, SOLFEGE, DEGREES, CHINESE_PENT,
-  getScaleMeta, getActiveRelPcs, getPitchColor, scaleHexLuminosity
+  getScaleMeta, getActiveRelPcs, getPitchColor
 } from "./state.js";
 
 let circleCbs = {
@@ -78,8 +78,8 @@ export function renderCircle() {
   const halfBox = Math.max(228, outermostR + 18);
   svg.setAttribute("viewBox", `${-halfBox} ${-halfBox} ${halfBox * 2} ${halfBox * 2}`);
 
-  const polyStroke = state.keyTheme === "scale" ? scaleHexLuminosity(state.scaleColor) : scaleHexLuminosity("#faf8f4");
-  const playCol = scaleHexLuminosity(state.playColor);
+  const polyStroke = state.keyTheme === "scale" ? state.scaleColor : "#faf8f4";
+  const playCol = state.playColor;
 
   let html = `
     <defs>

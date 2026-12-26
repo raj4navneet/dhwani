@@ -312,10 +312,11 @@ export function buildKeyLedProgram(keyCount = 49) {
   asm.push0();       // y = 0
   asm.dupOffset(2);  // x = key
 
+  // Native args for makeARGB(alpha, red, green, blue) are pushed right-to-left: B, G, R, A.
   const channels = [
-    [11, 5, 3, 3], // R (5 bits -> <<3)
-    [5,  6, 2, 4], // G (6 bits -> <<2)
-    [0,  5, 3, 5]  // B (5 bits -> <<3)
+    [0,  5, 3, 3], // B (bits 0..4   -> <<3)
+    [5,  6, 2, 4], // G (bits 5..10  -> <<2)
+    [11, 5, 3, 5]  // R (bits 11..15 -> <<3)
   ];
   for (const [bitOff, bitCnt, shift, stackOff] of channels) {
     asm.push8(bitCnt);

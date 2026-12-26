@@ -126,11 +126,9 @@ export function scaleHexLuminosity(hex, lumPct = state.luminosity) {
 
 export function getPitchColor(absPc) {
   const pc = ((absPc % 12) + 12) % 12;
-  let base;
-  if (state.keyTheme === "rainbow") base = ROLI_RAINBOW[pc];
-  else if (state.keyTheme === "ebony") base = pc === state.root ? "#ff3b5c" : "#faf8f4";
-  else base = pc === state.root ? state.rootColor : state.scaleColor;
-  return scaleHexLuminosity(base);
+  if (state.keyTheme === "rainbow") return ROLI_RAINBOW[pc];
+  if (state.keyTheme === "ebony") return pc === state.root ? "#ff3b5c" : "#faf8f4";
+  return pc === state.root ? state.rootColor : state.scaleColor;
 }
 
 export function noteNameMidi(midi, useFlats = false) {
