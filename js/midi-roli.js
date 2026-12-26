@@ -387,12 +387,14 @@ function getCustomOverlayMidis() {
   if (state.practiceMode === "chord") {
     const ch = getChordMeta(state.chordAId);
     const notes = [];
+    const lhOct = state.lhBaseOct ?? 48;
+    const rhOct = state.rhBaseOct ?? 60;
     if (state.hand === "lh") {
-      notes.push(...getChordVoicingNotes(ch, state.root, state.inversion, 48));
+      notes.push(...getChordVoicingNotes(ch, state.root, state.inversion, lhOct));
     } else if (state.hand === "both") {
-      notes.push(48 + state.root, ...getChordVoicingNotes(ch, state.root, state.inversion, 60));
+      notes.push(lhOct + state.root, ...getChordVoicingNotes(ch, state.root, state.inversion, rhOct));
     } else {
-      notes.push(...getChordVoicingNotes(ch, state.root, state.inversion, 60));
+      notes.push(...getChordVoicingNotes(ch, state.root, state.inversion, rhOct));
     }
     return [...new Set(notes)].filter(m => m >= 0 && m <= 127);
   }

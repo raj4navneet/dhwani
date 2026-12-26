@@ -28,7 +28,7 @@ export const library = {
   arpeggios: [],
   history: { scales: {}, chords: {}, arpeggios: {} },
   wikipedia: { scales: {}, chords: {}, arpeggios: {} },
-  songs: { scales: {}, chords: {}, arpeggios: {} },
+  songs: { byKey: {}, scales: {}, chords: {}, arpeggios: {} },
   palettes: [],
   citations: {}
 };
@@ -62,8 +62,10 @@ export const state = {
   hoverChordPcs: null,
   hoverChordMidis: null,
   playingMidiNotes: new Set(),
-  // Tutor (always listening)
+  // Tutor (always listening, dynamic edge/middle octave targeting)
   hand: "rh",
+  lhBaseOct: 48,
+  rhBaseOct: 60,
   tutorActive: true,
   tutorSteps: [],
   tutorIdx: 0,

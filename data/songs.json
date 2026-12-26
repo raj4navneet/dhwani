@@ -1,461 +1,725 @@
 {
+  "byKey": {
+    "scale:ionian:0": [
+      { "title": "Let It Be", "artist": "The Beatles", "note": "Iconic C major piano ballad (C–G–Am–F)" },
+      { "title": "Imagine", "artist": "John Lennon", "note": "Pure white-key C major piano ostinato" },
+      { "title": "Prelude in C Major (BWV 846)", "artist": "J. S. Bach", "note": "Timeless C major broken-chord meditation" }
+    ],
+    "scale:ionian:1": [
+      { "title": "Clair de Lune", "artist": "Claude Debussy", "note": "Impressionist D♭ major piano masterpiece" },
+      { "title": "Raindrop Prelude (Op. 28 No. 15)", "artist": "Frédéric Chopin", "note": "Lyrical D♭ major repeated-note nocturne" },
+      { "title": "Mr. Brightside", "artist": "The Killers", "note": "Driving D♭ major indie-rock anthem" }
+    ],
+    "scale:ionian:2": [
+      { "title": "Canon in D", "artist": "Johann Pachelbel", "note": "The most famous D major chord sequence in music" },
+      { "title": "Summer of '69", "artist": "Bryan Adams", "note": "Bright D major rock hook (D–A–Bm–G)" },
+      { "title": "Ode to Joy (Symphony No. 9)", "artist": "Ludwig van Beethoven", "note": "Stepwise D major finale theme" }
+    ],
+    "scale:ionian:3": [
+      { "title": "Nocturne in E♭ Major (Op. 9 No. 2)", "artist": "Frédéric Chopin", "note": "Expressive E♭ major bel canto piano classic" },
+      { "title": "Your Song", "artist": "Elton John", "note": "Warm E♭ major piano-driven ballad" },
+      { "title": "Fix You", "artist": "Coldplay", "note": "Uplifting E♭ major organ & piano build" }
+    ],
+    "scale:ionian:4": [
+      { "title": "Étude Op. 10 No. 3 ('Tristesse')", "artist": "Frédéric Chopin", "note": "Singing E major romantic piano melody" },
+      { "title": "Under the Bridge", "artist": "Red Hot Chili Peppers", "note": "Soulful E major verse & chorus progression" },
+      { "title": "September (Chorus Lift) / Isn't She Lovely", "artist": "Stevie Wonder", "note": "Joyful E major gospel-pop phrasing" }
+    ],
+    "scale:ionian:5": [
+      { "title": "Hey Jude", "artist": "The Beatles", "note": "Warm F major sing-along piano classic" },
+      { "title": "Yesterday", "artist": "The Beatles", "note": "Bittersweet F major melodic masterpiece" },
+      { "title": "Symphony No. 6 ('Pastoral')", "artist": "Ludwig van Beethoven", "note": "Serene F major nature-inspired theme" }
+    ],
+    "scale:ionian:6": [
+      { "title": "Barcarolle in F♯ Major (Op. 60)", "artist": "Frédéric Chopin", "note": "Shimmering F♯ major Venetian piano poem" },
+      { "title": "I Wanna Dance with Somebody", "artist": "Whitney Houston", "note": "High-energy G♭ / F♯ major pop anthem" },
+      { "title": "Black-Key Étude (Op. 10 No. 5)", "artist": "Frédéric Chopin", "note": "Virtuoso G♭ major right-hand black-key study" }
+    ],
+    "scale:ionian:7": [
+      { "title": "Blackbird", "artist": "The Beatles", "note": "Delicate G major fingerpicked counterpoint" },
+      { "title": "Minuet in G Major (BWV Anh. 114)", "artist": "Christian Petzold / Bach", "note": "Beloved G major beginner keyboard classic" },
+      { "title": "Wish You Were Here", "artist": "Pink Floyd", "note": "Acoustic G major rock ballad" }
+    ],
+    "scale:ionian:8": [
+      { "title": "Liebestraum No. 3 in A♭ Major", "artist": "Franz Liszt", "note": "Sweeping A♭ major romantic piano nocturne" },
+      { "title": "Ballade No. 3 in A♭ Major (Op. 47)", "artist": "Frédéric Chopin", "note": "Radiant A♭ major concert showpiece" },
+      { "title": "All of Me", "artist": "John Legend", "note": "Modern A♭ major / F minor piano ballad" }
+    ],
+    "scale:ionian:9": [
+      { "title": "Someone Like You", "artist": "Adele", "note": "Poignant A major broken-chord piano ballad" },
+      { "title": "Here Comes the Sun", "artist": "The Beatles", "note": "Sunlit A major acoustic melody" },
+      { "title": "Piano Sonata No. 11 in A Major (K. 331)", "artist": "W. A. Mozart", "note": "Graceful A major theme & variations" }
+    ],
+    "scale:ionian:10": [
+      { "title": "Bohemian Rhapsody", "artist": "Queen", "note": "Iconic B♭ major piano ballad & operatic centerpiece" },
+      { "title": "Don't Stop Me Now", "artist": "Queen", "note": "Exuberant F / B♭ major piano rock sprint" },
+      { "title": "Do-Re-Mi", "artist": "Rodgers & Hammerstein", "note": "Classic B♭ major solfège showcase" }
+    ],
+    "scale:ionian:11": [
+      { "title": "I'm Yours", "artist": "Jason Mraz", "note": "Breezy B major I–V–vi–IV pop groove" },
+      { "title": "Sir Duke", "artist": "Stevie Wonder", "note": "Joyful B major horn & keyboard celebration" },
+      { "title": "Nocturne in B Major (Op. 32 No. 1)", "artist": "Frédéric Chopin", "note": "Contemplative B major piano gem" }
+    ],
+
+    "scale:aeolian:0": [
+      { "title": "Symphony No. 5 in C Minor", "artist": "Ludwig van Beethoven", "note": "Dramatic C minor four-note fate motif" },
+      { "title": "Pathétique Sonata (Op. 13)", "artist": "Ludwig van Beethoven", "note": "Stormy C minor keyboard classic" },
+      { "title": "Rolling in the Deep", "artist": "Adele", "note": "Driving C minor soul-pop anthem" }
+    ],
+    "scale:aeolian:1": [
+      { "title": "Moonlight Sonata (Mvt. 1)", "artist": "Ludwig van Beethoven", "note": "Haunting C♯ minor triplet piano classic" },
+      { "title": "Fantaisie-Impromptu (Op. 66)", "artist": "Frédéric Chopin", "note": "Cascading C♯ minor piano showcase" },
+      { "title": "Nocturne in C♯ Minor (Op. posth.)", "artist": "Frédéric Chopin", "note": "Poignant C♯ minor singing melody" }
+    ],
+    "scale:aeolian:2": [
+      { "title": "Toccata and Fugue in D Minor (BWV 565)", "artist": "J. S. Bach", "note": "Monumental D minor baroque drama" },
+      { "title": "Another Brick in the Wall (Pt. 2)", "artist": "Pink Floyd", "note": "Hypnotic D minor groove" },
+      { "title": "Sultans of Swing", "artist": "Dire Straits", "note": "Crisp D minor guitar phrasing" }
+    ],
+    "scale:aeolian:3": [
+      { "title": "Take Five", "artist": "Dave Brubeck Quartet", "note": "Iconic 5/4 E♭ minor jazz-piano vamp" },
+      { "title": "Superstition", "artist": "Stevie Wonder", "note": "Funky E♭ minor clavinet classic" },
+      { "title": "Étude Op. 10 No. 6", "artist": "Frédéric Chopin", "note": "Brooding E♭ minor chromatic lyricism" }
+    ],
+    "scale:aeolian:4": [
+      { "title": "Nothing Else Matters", "artist": "Metallica", "note": "Open-string E minor ballad" },
+      { "title": "Prelude in E Minor (Op. 28 No. 4)", "artist": "Frédéric Chopin", "note": "Descending E minor harmonic sigh" },
+      { "title": "Zombie", "artist": "The Cranberries", "note": "Em–C–G–D natural minor anthem" }
+    ],
+    "scale:aeolian:5": [
+      { "title": "Appassionata Sonata (Op. 57)", "artist": "Ludwig van Beethoven", "note": "Tempestuous F minor piano masterwork" },
+      { "title": "Smells Like Teen Spirit", "artist": "Nirvana", "note": "Raw F minor four-chord grunge riff" },
+      { "title": "Hello", "artist": "Adele", "note": "Deep F minor piano ballad" }
+    ],
+    "scale:aeolian:6": [
+      { "title": "Billie Jean", "artist": "Michael Jackson", "note": "Unmistakable F♯ minor bassline & synth stabs" },
+      { "title": "River Flows in You", "artist": "Yiruma", "note": "Beloved F♯ minor / A major modern piano piece" },
+      { "title": "Nocturne in F♯ Minor (Op. 48 No. 2)", "artist": "Frédéric Chopin", "note": "Expressive F♯ minor narrative" }
+    ],
+    "scale:aeolian:7": [
+      { "title": "Symphony No. 40 in G Minor (K. 550)", "artist": "W. A. Mozart", "note": "Restless G minor classical masterpiece" },
+      { "title": "Ballade No. 1 in G Minor (Op. 23)", "artist": "Frédéric Chopin", "note": "Dramatic G minor concert cornerstone" },
+      { "title": "Shine On You Crazy Diamond", "artist": "Pink Floyd", "note": "Atmospheric G minor four-note motif" }
+    ],
+    "scale:aeolian:8": [
+      { "title": "La Campanella", "artist": "Franz Liszt", "note": "Dazzling G♯ minor bell-like piano leaps" },
+      { "title": "Prelude in G♯ Minor (Op. 32 No. 12)", "artist": "Sergei Rachmaninoff", "note": "Wintery Russian G♯ minor piano gem" },
+      { "title": "All Along the Watchtower (Hendrix)", "artist": "Jimi Hendrix", "note": "Tuned down to C♯m / A♭m power-trio feel" }
+    ],
+    "scale:aeolian:9": [
+      { "title": "Für Elise", "artist": "Ludwig van Beethoven", "note": "World-famous A minor piano bagatelle" },
+      { "title": "Losing My Religion", "artist": "R.E.M.", "note": "Pure A natural minor mandolin hook" },
+      { "title": "Stairway to Heaven", "artist": "Led Zeppelin", "note": "Classic A minor descending progression & solo" }
+    ],
+    "scale:aeolian:10": [
+      { "title": "Piano Sonata No. 2 ('Funeral March')", "artist": "Frédéric Chopin", "note": "Solemn B♭ minor romantic classic" },
+      { "title": "Nocturne in B♭ Minor (Op. 9 No. 1)", "artist": "Frédéric Chopin", "note": "Dreamy B♭ minor ornamental melody" },
+      { "title": "Bad Guy", "artist": "Billie Eilish", "note": "Minimalist G/B♭ minor bassline groove" }
+    ],
+    "scale:aeolian:11": [
+      { "title": "Hotel California", "artist": "Eagles", "note": "Iconic B minor descending guitar sequence" },
+      { "title": "Mass in B Minor (BWV 232)", "artist": "J. S. Bach", "note": "Pinnacle B minor choral masterpiece" },
+      { "title": "Piano Sonata No. 3 in B Minor (Op. 58)", "artist": "Frédéric Chopin", "note": "Heroic B minor late-romantic sonata" }
+    ],
+
+    "scale:dorian:0": [
+      { "title": "Eleanor Rigby (Dorian inflections) / Cantaloupe Island (C/Fm)", "artist": "Herbie Hancock", "note": "Modal jazz Dorian phrasing" },
+      { "title": "Another Brick in the Wall (Guitar Solo)", "artist": "Pink Floyd", "note": "Bright natural-6th Dorian tension" }
+    ],
+    "scale:dorian:2": [
+      { "title": "So What", "artist": "Miles Davis", "note": "Modal jazz landmark built directly on D Dorian" },
+      { "title": "Scarborough Fair", "artist": "Simon & Garfunkel", "note": "Classic D Dorian folk melody with bright B♮" },
+      { "title": "Another Brick in the Wall (Pt. 2)", "artist": "Pink Floyd", "note": "Dm–G Dorian groove" }
+    ],
+    "scale:dorian:3": [
+      { "title": "So What (Bridge)", "artist": "Miles Davis", "note": "Half-step modulation up into E♭ Dorian" },
+      { "title": "Impressions (Bridge)", "artist": "John Coltrane", "note": "Blistering E♭ Dorian modal improvisation" }
+    ],
+    "scale:dorian:4": [
+      { "title": "Breathe (In the Air)", "artist": "Pink Floyd", "note": "Hypnotic Em–A E Dorian floating groove" },
+      { "title": "Riders on the Storm", "artist": "The Doors", "note": "Rainy E Dorian Fender Rhodes classic" },
+      { "title": "Wicked Game (Verse)", "artist": "Chris Isaak", "note": "Haunting Bm/E Dorian shimmer" }
+    ],
+    "scale:dorian:5": [
+      { "title": "Cantaloupe Island", "artist": "Herbie Hancock", "note": "Grooving F Dorian modal jazz standard" },
+      { "title": "Mad World (F Dorian feel)", "artist": "Gary Jules", "note": "Bittersweet minor-to-major IV color" }
+    ],
+    "scale:dorian:7": [
+      { "title": "Evil Ways", "artist": "Santana", "note": "Classic Gm–C G Dorian Latin-rock vamp" },
+      { "title": "Moondance (Am/Gm live)", "artist": "Van Morrison", "note": "Swinging Dorian minor-IV bounce" }
+    ],
+    "scale:dorian:9": [
+      { "title": "Oye Como Va", "artist": "Santana", "note": "Unmistakable Am7–D9 A Dorian groove" },
+      { "title": "Moondance", "artist": "Van Morrison", "note": "Jazz-pop A Dorian walking bassline" },
+      { "title": "Light My Fire (Organ Solo)", "artist": "The Doors", "note": "Extended A Dorian keyboard jam" }
+    ],
+    "scale:dorian:11": [
+      { "title": "Get Lucky", "artist": "Daft Punk", "note": "Funky Bm–D–F♯m–E B Dorian disco loop" },
+      { "title": "Wicked Game", "artist": "Chris Isaak", "note": "Lush Bm–A–E B Dorian atmosphere" }
+    ],
+
+    "scale:mixolydian:0": [
+      { "title": "Norwegian Wood (Transposed) / Dark Star", "artist": "Grateful Dead", "note": "Floating ♭VII–I Mixolydian jam feel" },
+      { "title": "Tomorrow Never Knows", "artist": "The Beatles", "note": "Psychedelic C Mixolydian tape-loop drone" }
+    ],
+    "scale:mixolydian:2": [
+      { "title": "Sweet Child o' Mine", "artist": "Guns N' Roses", "note": "D Mixolydian D–C–G rock anthem" },
+      { "title": "Sweet Home Alabama", "artist": "Lynyrd Skynyrd", "note": "Iconic D–C–G D Mixolydian guitar hook" },
+      { "title": "Royals", "artist": "Lorde", "note": "Minimalist D Mixolydian pop melody" }
+    ],
+    "scale:mixolydian:3": [
+      { "title": "Clocks", "artist": "Coldplay", "note": "Hypnotic E♭ Mixolydian piano ostinato" },
+      { "title": "Express Yourself", "artist": "Charles Wright", "note": "Soulful E♭ Mixolydian funk groove" }
+    ],
+    "scale:mixolydian:4": [
+      { "title": "Norwegian Wood", "artist": "The Beatles", "note": "Signature E Mixolydian acoustic melody" },
+      { "title": "Hey Joe (Mixolydian Blues)", "artist": "Jimi Hendrix", "note": "E Mixolydian / blues rock phrasing" }
+    ],
+    "scale:mixolydian:7": [
+      { "title": "She Said She Said", "artist": "The Beatles", "note": "Driving G Mixolydian psychedelic rock" },
+      { "title": "Sympathy for the Devil (Solo)", "artist": "The Rolling Stones", "note": "Classic rock ♭7 Mixolydian tension" }
+    ],
+    "scale:mixolydian:9": [
+      { "title": "AC/DC — Back in Black / Highway to Hell", "artist": "AC/DC", "note": "Punchy A–G–D Mixolydian rock riffs" },
+      { "title": "Seven Bridges Road", "artist": "Eagles", "note": "Harmonized D/A Mixolydian folk-rock" }
+    ],
+
+    "scale:lydian:0": [
+      { "title": "Flying in a Blue Dream", "artist": "Joe Satriani", "note": "Floating C Lydian (F♯) showcase" },
+      { "title": "The Simpsons Theme", "artist": "Danny Elfman", "note": "Famous C–F♯–G opening tritone leap" }
+    ],
+    "scale:lydian:3": [
+      { "title": "E.T. Flying Theme", "artist": "John Williams", "note": "Soaring cinematic Lydian ♯4 wonder" },
+      { "title": "Yoda's Theme", "artist": "John Williams", "note": "Warm film-score Lydian harmonies" }
+    ],
+    "scale:lydian:5": [
+      { "title": "Dreams", "artist": "Fleetwood Mac", "note": "Hypnotic Fmaj7–G (F Lydian) two-chord groove" },
+      { "title": "Jane Says", "artist": "Jane's Addiction", "note": "Sunlit F–G F Lydian shimmer" }
+    ],
+    "scale:lydian:7": [
+      { "title": "Freewill", "artist": "Rush", "note": "Bright G Lydian progressive rock verse" },
+      { "title": "Man on the Moon (Verse)", "artist": "R.E.M.", "note": "Floating C/G Lydian lift" }
+    ],
+
+    "scale:blues_minor:0": [
+      { "title": "C Jam Blues", "artist": "Duke Ellington", "note": "Essential C blues 12-bar jazz standard" },
+      { "title": "All Blues (G/C phrasing)", "artist": "Miles Davis", "note": "Classic 6/8 jazz-blues expression" }
+    ],
+    "scale:blues_minor:2": [
+      { "title": "Sunshine of Your Love", "artist": "Cream", "note": "Iconic D blues descending 5–♭5–4 riff" },
+      { "title": "Blue Monk (B♭/D licks)", "artist": "Thelonious Monk", "note": "Playful jazz-blues chromaticism" }
+    ],
+    "scale:blues_minor:4": [
+      { "title": "Pride and Joy", "artist": "Stevie Ray Vaughan", "note": "Blistering E blues shuffle" },
+      { "title": "Roadhouse Blues", "artist": "The Doors", "note": "Gritty E minor blues rock groove" }
+    ],
+    "scale:blues_minor:7": [
+      { "title": "All Blues", "artist": "Miles Davis", "note": "Timeless G jazz-blues in 6/8" },
+      { "title": "Crossroads", "artist": "Cream / Robert Johnson", "note": "Classic A/G blues lead phrasing" }
+    ],
+    "scale:blues_minor:9": [
+      { "title": "Stormy Monday (A/G)", "artist": "T-Bone Walker", "note": "Expressive slow blues phrasing" },
+      { "title": "Red House", "artist": "Jimi Hendrix", "note": "Soulful blues guitar storytelling" }
+    ],
+    "scale:blues_minor:11": [
+      { "title": "The Thrill Is Gone", "artist": "B. B. King", "note": "Masterclass in B minor blues phrasing & vibrato" },
+      { "title": "Since I've Been Loving You (Cm/Bm)", "artist": "Led Zeppelin", "note": "Dramatic slow minor blues" }
+    ],
+
+    "chord:maj:0": [
+      { "title": "Imagine", "artist": "John Lennon", "note": "Pure C major triad piano opening" },
+      { "title": "Let It Be", "artist": "The Beatles", "note": "Warm C major home chord" }
+    ],
+    "chord:maj:2": [
+      { "title": "Canon in D", "artist": "Johann Pachelbel", "note": "Iconic D major opening cadence" },
+      { "title": "Summer of '69", "artist": "Bryan Adams", "note": "Driving D major guitar chord" }
+    ],
+    "chord:maj:5": [
+      { "title": "Hey Jude", "artist": "The Beatles", "note": "Rich F major tonic piano chord" },
+      { "title": "Yesterday", "artist": "The Beatles", "note": "Gentle F major opening resolution" }
+    ],
+    "chord:maj:7": [
+      { "title": "Blackbird", "artist": "The Beatles", "note": "Bright G major acoustic opening" },
+      { "title": "Wish You Were Here", "artist": "Pink Floyd", "note": "Resonant G major strumming" }
+    ],
+    "chord:maj:9": [
+      { "title": "Someone Like You", "artist": "Adele", "note": "Shimmering A major broken piano triad" },
+      { "title": "Here Comes the Sun", "artist": "The Beatles", "note": "Radiant A major opening chord" }
+    ],
+    "chord:min:0": [
+      { "title": "Rolling in the Deep", "artist": "Adele", "note": "Punchy C minor tonic groove" },
+      { "title": "Pathétique Sonata", "artist": "Ludwig van Beethoven", "note": "Thunderous C minor opening chord" }
+    ],
+    "chord:min:2": [
+      { "title": "Another Brick in the Wall (Pt. 2)", "artist": "Pink Floyd", "note": "Crisp D minor rhythmic comping" },
+      { "title": "Sultans of Swing", "artist": "Dire Straits", "note": "Clean D minor triad voicings" }
+    ],
+    "chord:min:4": [
+      { "title": "Nothing Else Matters", "artist": "Metallica", "note": "Resonant E minor open arpeggio" },
+      { "title": "Zombie", "artist": "The Cranberries", "note": "Heavy E minor opening chord" }
+    ],
+    "chord:min:9": [
+      { "title": "Für Elise", "artist": "Ludwig van Beethoven", "note": "Classic A minor triad arpeggio" },
+      { "title": "Stairway to Heaven", "artist": "Led Zeppelin", "note": "Famous A minor descending opening" }
+    ]
+  },
   "scales": {
     "ionian": [
-      { "title": "Let It Be", "artist": "The Beatles", "note": "Classic C major diatonic melody & I–V–vi–IV progression", "url": "https://en.wikipedia.org/wiki/Let_It_Be_(Beatles_song)" },
-      { "title": "Ode to Joy (Symphony No. 9)", "artist": "Ludwig van Beethoven", "note": "Stepwise major-scale theme", "url": "https://en.wikipedia.org/wiki/Symphony_No._9_(Beethoven)" },
-      { "title": "Do-Re-Mi", "artist": "Rodgers & Hammerstein", "note": "Iconic solfège showcase of the Ionian scale", "url": "https://en.wikipedia.org/wiki/Do-Re-Mi" }
+      { "title": "Let It Be", "artist": "The Beatles", "note": "Classic major-scale diatonic melody & I–V–vi–IV progression" },
+      { "title": "Ode to Joy (Symphony No. 9)", "artist": "Ludwig van Beethoven", "note": "Stepwise major-scale theme" },
+      { "title": "Do-Re-Mi", "artist": "Rodgers & Hammerstein", "note": "Iconic solfège showcase of the Ionian scale" }
     ],
     "dorian": [
-      { "title": "So What", "artist": "Miles Davis", "note": "Modal jazz landmark built on D & E♭ Dorian", "url": "https://en.wikipedia.org/wiki/So_What_(composition)" },
-      { "title": "Scarborough Fair", "artist": "Traditional / Simon & Garfunkel", "note": "Signature bright natural-6th folk melody", "url": "https://en.wikipedia.org/wiki/Scarborough_Fair_(ballad)" },
-      { "title": "Oye Como Va", "artist": "Santana", "note": "Grooving A Dorian i–IV vamp", "url": "https://en.wikipedia.org/wiki/Oye_C%C3%B3mo_Va" }
+      { "title": "So What", "artist": "Miles Davis", "note": "Modal jazz landmark built on Dorian mode" },
+      { "title": "Scarborough Fair", "artist": "Simon & Garfunkel", "note": "Signature bright natural-6th folk melody" },
+      { "title": "Oye Como Va", "artist": "Santana", "note": "Grooving Dorian i–IV vamp" }
     ],
     "phrygian": [
-      { "title": "White Rabbit", "artist": "Jefferson Airplane", "note": "Spanish-tinged bolero riff over Phrygian ♭2 tension", "url": "https://en.wikipedia.org/wiki/White_Rabbit_(song)" },
+      { "title": "White Rabbit", "artist": "Jefferson Airplane", "note": "Spanish-tinged bolero riff over Phrygian ♭2 tension" },
       { "title": "Soleares & Bulerías", "artist": "Traditional Flamenco", "note": "Andalusian cadence resolving down by half step to the tonic" },
-      { "title": "Wherever I May Roam", "artist": "Metallica", "note": "Dark E Phrygian opening riff", "url": "https://en.wikipedia.org/wiki/Wherever_I_May_Roam" }
+      { "title": "Wherever I May Roam", "artist": "Metallica", "note": "Dark Phrygian opening riff" }
     ],
     "lydian": [
-      { "title": "Flying in a Blue Dream", "artist": "Joe Satriani", "note": "Dreamy floating ♯4 Lydian showcase", "url": "https://en.wikipedia.org/wiki/Flying_in_a_Blue_Dream" },
-      { "title": "The Simpsons Theme", "artist": "Danny Elfman", "note": "Famous opening tritone leap (1–♯4–5)", "url": "https://en.wikipedia.org/wiki/The_Simpsons_Theme" },
-      { "title": "E.T. Flying Theme", "artist": "John Williams", "note": "Wonder-filled cinematic Lydian lift", "url": "https://en.wikipedia.org/wiki/E.T._the_Extra-Terrestrial_(soundtrack)" }
+      { "title": "Flying in a Blue Dream", "artist": "Joe Satriani", "note": "Dreamy floating ♯4 Lydian showcase" },
+      { "title": "The Simpsons Theme", "artist": "Danny Elfman", "note": "Famous opening tritone leap (1–♯4–5)" },
+      { "title": "E.T. Flying Theme", "artist": "John Williams", "note": "Wonder-filled cinematic Lydian lift" }
     ],
     "mixolydian": [
-      { "title": "Sweet Child o' Mine", "artist": "Guns N' Roses", "note": "D Mixolydian ♭VII–IV–I rock anthem", "url": "https://en.wikipedia.org/wiki/Sweet_Child_o%27_Mine" },
-      { "title": "Norwegian Wood", "artist": "The Beatles", "note": "E Mixolydian acoustic folk melody", "url": "https://en.wikipedia.org/wiki/Norwegian_Wood_(This_Bird_Has_Flown)" },
-      { "title": "Clocks", "artist": "Coldplay", "note": "E♭ Mixolydian piano ostinato", "url": "https://en.wikipedia.org/wiki/Clocks_(song)" }
+      { "title": "Sweet Child o' Mine", "artist": "Guns N' Roses", "note": "Mixolydian ♭VII–IV–I rock anthem" },
+      { "title": "Norwegian Wood", "artist": "The Beatles", "note": "Acoustic Mixolydian folk melody" },
+      { "title": "Clocks", "artist": "Coldplay", "note": "Mixolydian piano ostinato" }
     ],
     "aeolian": [
-      { "title": "Losing My Religion", "artist": "R.E.M.", "note": "Pure A natural minor mandolin hook", "url": "https://en.wikipedia.org/wiki/Losing_My_Religion" },
-      { "title": "All Along the Watchtower", "artist": "Bob Dylan / Jimi Hendrix", "note": "Classic i–♭VII–♭VI–♭VII Aeolian loop", "url": "https://en.wikipedia.org/wiki/All_Along_the_Watchtower" },
-      { "title": "Stairway to Heaven (Solo)", "artist": "Led Zeppelin", "note": "A natural minor phrasing & cadence", "url": "https://en.wikipedia.org/wiki/Stairway_to_Heaven" }
+      { "title": "Losing My Religion", "artist": "R.E.M.", "note": "Pure natural minor mandolin hook" },
+      { "title": "All Along the Watchtower", "artist": "Bob Dylan / Jimi Hendrix", "note": "Classic i–♭VII–♭VI–♭VII Aeolian loop" },
+      { "title": "Stairway to Heaven", "artist": "Led Zeppelin", "note": "Natural minor phrasing & cadence" }
     ],
     "locrian": [
-      { "title": "Army of Me", "artist": "Björk", "note": "Gritty C Locrian bassline featuring ♭2 and ♭5", "url": "https://en.wikipedia.org/wiki/Army_of_Me_(Bj%C3%B6rk_song)" },
+      { "title": "Army of Me", "artist": "Björk", "note": "Gritty Locrian bassline featuring ♭2 and ♭5" },
       { "title": "Dust to Dust", "artist": "John Kirkpatrick", "note": "Rare English folk song written fully in Locrian" },
-      { "title": "Juicebox", "artist": "The Strokes", "note": "Angular Locrian-inflected bass riff", "url": "https://en.wikipedia.org/wiki/Juicebox_(song)" }
+      { "title": "Juicebox", "artist": "The Strokes", "note": "Angular Locrian-inflected bass riff" }
     ],
     "harmonic_minor": [
-      { "title": "Moonlight Sonata, Mvt. 3", "artist": "Ludwig van Beethoven", "note": "Dramatic raised-7th arpeggios & runs", "url": "https://en.wikipedia.org/wiki/Piano_Sonata_No._14_(Beethoven)" },
-      { "title": "Smooth", "artist": "Santana feat. Rob Thomas", "note": "A harmonic minor Latin-rock lead lines", "url": "https://en.wikipedia.org/wiki/Smooth_(Santana_song)" },
-      { "title": "Toccata and Fugue in D Minor", "artist": "J. S. Bach", "note": "Iconic baroque raised leading-tone tension", "url": "https://en.wikipedia.org/wiki/Toccata_and_Fugue_in_D_minor,_BWV_565" }
+      { "title": "Moonlight Sonata, Mvt. 3", "artist": "Ludwig van Beethoven", "note": "Dramatic raised-7th arpeggios & runs" },
+      { "title": "Smooth", "artist": "Santana feat. Rob Thomas", "note": "Harmonic minor Latin-rock lead lines" },
+      { "title": "Toccata and Fugue in D Minor", "artist": "J. S. Bach", "note": "Iconic baroque raised leading-tone tension" }
     ],
     "melodic_minor": [
-      { "title": "Yesterday", "artist": "The Beatles", "note": "Classic ascending melodic-minor voice leading", "url": "https://en.wikipedia.org/wiki/Yesterday_(Beatles_song)" },
-      { "title": "Solar", "artist": "Miles Davis", "note": "Jazz minor phrasing over C minor tonic", "url": "https://en.wikipedia.org/wiki/Solar_(composition)" },
-      { "title": "Bourrée in E Minor (BWV 996)", "artist": "J. S. Bach", "note": "Textbook classical ascending/descending melodic minor", "url": "https://en.wikipedia.org/wiki/Suite_in_E_minor,_BWV_996" }
+      { "title": "Yesterday", "artist": "The Beatles", "note": "Classic ascending melodic-minor voice leading" },
+      { "title": "Solar", "artist": "Miles Davis", "note": "Jazz minor phrasing over minor tonic" },
+      { "title": "Bourrée in E Minor (BWV 996)", "artist": "J. S. Bach", "note": "Textbook classical ascending/descending melodic minor" }
     ],
     "dorian_b2": [
-      { "title": "Nardis", "artist": "Miles Davis / Bill Evans", "note": "Phrygian ♮6 / Dorian ♭2 colors over E minor", "url": "https://en.wikipedia.org/wiki/Nardis_(composition)" },
-      { "title": "Flamenco Sketches", "artist": "Miles Davis", "note": "Modal jazz exploration of ♭2 + ♮6 intervals", "url": "https://en.wikipedia.org/wiki/Flamenco_Sketches" }
+      { "title": "Nardis", "artist": "Miles Davis / Bill Evans", "note": "Phrygian ♮6 / Dorian ♭2 modal colors" },
+      { "title": "Flamenco Sketches", "artist": "Miles Davis", "note": "Modal jazz exploration of ♭2 + ♮6 intervals" }
     ],
     "lydian_aug": [
-      { "title": "Inner Urge", "artist": "Joe Henderson", "note": "Signature Lydian Augmented lines over F♯maj7♯5", "url": "https://en.wikipedia.org/wiki/Inner_Urge" },
+      { "title": "Inner Urge", "artist": "Joe Henderson", "note": "Signature Lydian Augmented lines over maj7♯5" },
       { "title": "Black Narcissus", "artist": "Joe Henderson", "note": "Floating ♯4 + ♯5 modern jazz harmony" }
     ],
     "lydian_dom": [
-      { "title": "The Simpsons Theme (Bridge)", "artist": "Danny Elfman", "note": "Quirky acoustic/overtone ♯4 + ♭7 sound", "url": "https://en.wikipedia.org/wiki/The_Simpsons_Theme" },
-      { "title": "Take the 'A' Train", "artist": "Billy Strayhorn / Duke Ellington", "note": "Iconic II7♯11 Lydian Dominant color in bar 3", "url": "https://en.wikipedia.org/wiki/Take_the_%22A%22_Train" },
-      { "title": "Desafinado", "artist": "Antônio Carlos Jobim", "note": "Bossa nova dominant ♯11 phrasing", "url": "https://en.wikipedia.org/wiki/Desafinado" }
+      { "title": "The Simpsons Theme (Bridge)", "artist": "Danny Elfman", "note": "Quirky acoustic/overtone ♯4 + ♭7 sound" },
+      { "title": "Take the 'A' Train", "artist": "Billy Strayhorn / Duke Ellington", "note": "Iconic II7♯11 Lydian Dominant color in bar 3" },
+      { "title": "Desafinado", "artist": "Antônio Carlos Jobim", "note": "Bossa nova dominant ♯11 phrasing" }
     ],
     "mixolydian_b6": [
-      { "title": "In My Life (Bridge)", "artist": "The Beatles", "note": "Bittersweet major-to-minor iv modal mixture", "url": "https://en.wikipedia.org/wiki/In_My_Life" },
-      { "title": "Symphony No. 4 (Hindu / Aeolian Dominant themes)", "artist": "Gustav Mahler", "note": "Romantic major-3rd with melancholic ♭6 inflection" }
+      { "title": "In My Life (Bridge)", "artist": "The Beatles", "note": "Bittersweet major-to-minor iv modal mixture" },
+      { "title": "Symphony No. 4 (Aeolian Dominant themes)", "artist": "Gustav Mahler", "note": "Romantic major-3rd with melancholic ♭6 inflection" }
     ],
     "locrian_n2": [
-      { "title": "Autumn Leaves", "artist": "Joseph Kosma / Jazz Standard", "note": "Primary scale over the iiø7 chord in minor ii–V–i", "url": "https://en.wikipedia.org/wiki/Autumn_Leaves_(1945_song)" },
-      { "title": "Blue Bossa", "artist": "Kenny Dorham", "note": "Used over Dø7 leading to G7alt in the C minor section", "url": "https://en.wikipedia.org/wiki/Blue_Bossa" }
+      { "title": "Autumn Leaves", "artist": "Joseph Kosma / Jazz Standard", "note": "Primary scale over the iiø7 chord in minor ii–V–i" },
+      { "title": "Blue Bossa", "artist": "Kenny Dorham", "note": "Used over the half-diminished iiø7 chord" }
     ],
     "altered": [
-      { "title": "Stella by Starlight", "artist": "Victor Young / Jazz Standard", "note": "Altered dominant tension resolving into tonic", "url": "https://en.wikipedia.org/wiki/Stella_by_Starlight" },
-      { "title": "All the Things You Are", "artist": "Jerome Kern / Charlie Parker", "note": "Bebop altered-scale V7 lines", "url": "https://en.wikipedia.org/wiki/All_the_Things_You_Are" }
+      { "title": "Stella by Starlight", "artist": "Victor Young / Jazz Standard", "note": "Altered dominant tension resolving into tonic" },
+      { "title": "All the Things You Are", "artist": "Jerome Kern / Charlie Parker", "note": "Bebop altered-scale V7 lines" }
     ],
     "harmonic_major": [
-      { "title": "Prelude in C Major, Op. 28 No. 1 (borrowed ♭6 colors)", "artist": "Frédéric Chopin", "note": "Romantic major-third + ♭6 pathos" },
-      { "title": "My Romance (Jazz Reharms)", "artist": "Bill Evans", "note": "Major 7th to minor iv6 harmonic major cadence", "url": "https://en.wikipedia.org/wiki/My_Romance" }
+      { "title": "Prelude Op. 28 No. 1 (borrowed ♭6 colors)", "artist": "Frédéric Chopin", "note": "Romantic major-third + ♭6 pathos" },
+      { "title": "My Romance (Jazz Reharms)", "artist": "Bill Evans", "note": "Major 7th to minor iv6 harmonic major cadence" }
     ],
     "double_harmonic": [
-      { "title": "Misirlou", "artist": "Traditional / Dick Dale", "note": "Famous surf-rock anthem built on Double Harmonic Major", "url": "https://en.wikipedia.org/wiki/Misirlou" },
-      { "title": "Raga Bhairav Alap", "artist": "Hindustani Classical", "note": "Identical 1–♭2–3–4–5–♭6–7 pitch structure", "url": "https://en.wikipedia.org/wiki/Bhairav_(raga)" }
+      { "title": "Misirlou", "artist": "Dick Dale", "note": "Famous surf-rock anthem built on Double Harmonic Major" },
+      { "title": "Raga Bhairav Alap", "artist": "Hindustani Classical", "note": "Identical 1–♭2–3–4–5–♭6–7 pitch structure" }
     ],
     "hungarian_minor": [
-      { "title": "Hungarian Rhapsody No. 2", "artist": "Franz Liszt", "note": "Dramatic augmented-second Gypsy minor themes", "url": "https://en.wikipedia.org/wiki/Hungarian_Rhapsody_No._2" },
-      { "title": "Csárdás", "artist": "Vittorio Monti", "note": "Passionate ♯4 + ♮7 Hungarian minor violin showpiece", "url": "https://en.wikipedia.org/wiki/Cs%C3%A1rd%C3%A1s_(Monti)" }
+      { "title": "Hungarian Rhapsody No. 2", "artist": "Franz Liszt", "note": "Dramatic augmented-second Gypsy minor themes" },
+      { "title": "Csárdás", "artist": "Vittorio Monti", "note": "Passionate ♯4 + ♮7 Hungarian minor violin showpiece" }
     ],
     "hungarian_major": [
-      { "title": "Mikrokosmos", "artist": "Béla Bartók", "note": "Modernist folk-derived ♯2 + ♯4 + ♭7 scale colors", "url": "https://en.wikipedia.org/wiki/Mikrokosmos_(Bart%C3%B3k)" },
+      { "title": "Mikrokosmos", "artist": "Béla Bartók", "note": "Modernist folk-derived ♯2 + ♯4 + ♭7 scale colors" },
       { "title": "String Quartet No. 4", "artist": "Béla Bartók", "note": "Eastern European modal symmetry" }
     ],
     "neapolitan_minor": [
-      { "title": "Piano Sonata No. 14 'Moonlight', Mvt. 1", "artist": "Ludwig van Beethoven", "note": "Famous Neapolitan ♭II6 chord harmony", "url": "https://en.wikipedia.org/wiki/Piano_Sonata_No._14_(Beethoven)" },
-      { "title": "Appassionata Sonata, Op. 57", "artist": "Ludwig van Beethoven", "note": "Stormy ♭2 to leading-tone dramatic tension", "url": "https://en.wikipedia.org/wiki/Piano_Sonata_No._23_(Beethoven)" }
+      { "title": "Moonlight Sonata, Mvt. 1", "artist": "Ludwig van Beethoven", "note": "Famous Neapolitan ♭II6 chord harmony" },
+      { "title": "Appassionata Sonata, Op. 57", "artist": "Ludwig van Beethoven", "note": "Stormy ♭2 to leading-tone dramatic tension" }
     ],
     "neapolitan_major": [
-      { "title": "Symphony No. 1 & Piano Preludes", "artist": "Alexander Scriabin", "note": "Luminous ♭2 paired with major 6th & 7th" },
-      { "title": "Romantic Italian Opera Recitatives", "artist": "Giuseppe Verdi", "note": "Neapolitan ♭II voice leading into bright resolutions" }
+      { "title": "Piano Preludes (Op. 11)", "artist": "Alexander Scriabin", "note": "Luminous ♭2 paired with major 6th & 7th" },
+      { "title": "Italian Opera Recitatives", "artist": "Giuseppe Verdi", "note": "Neapolitan ♭II voice leading into bright resolutions" }
     ],
     "enigmatic": [
-      { "title": "Ave Maria (Quattro pezzi sacri)", "artist": "Giuseppe Verdi", "note": "Composed directly on Adolfo Crescentini's Enigmatic scale", "url": "https://en.wikipedia.org/wiki/Four_Sacred_Pieces" },
-      { "title": "Enigmatic Variations (Modern Film Cues)", "artist": "Contemporary Scoring", "note": "Surreal, ungrounded suspense harmony" }
+      { "title": "Ave Maria (Quattro pezzi sacri)", "artist": "Giuseppe Verdi", "note": "Composed directly on Adolfo Crescentini's Enigmatic scale" },
+      { "title": "Enigmatic Scale Film Suspense", "artist": "Modern Cinema Scoring", "note": "Surreal, ungrounded suspense harmony" }
     ],
     "major_pent": [
-      { "title": "Amazing Grace", "artist": "John Newton / Traditional", "note": "Pure 5-note major pentatonic hymn", "url": "https://en.wikipedia.org/wiki/Amazing_Grace" },
-      { "title": "My Girl", "artist": "The Temptations", "note": "Unmistakable C major pentatonic opening guitar line", "url": "https://en.wikipedia.org/wiki/My_Girl_(The_Temptations_song)" },
-      { "title": "Auld Lang Syne", "artist": "Traditional Scottish", "note": "Timeless pentatonic folk melody", "url": "https://en.wikipedia.org/wiki/Auld_Lang_Syne" }
+      { "title": "Amazing Grace", "artist": "Traditional Hymn", "note": "Pure 5-note major pentatonic melody" },
+      { "title": "My Girl", "artist": "The Temptations", "note": "Unmistakable major pentatonic opening guitar line" },
+      { "title": "Auld Lang Syne", "artist": "Traditional Scottish", "note": "Timeless pentatonic folk melody" }
     ],
     "minor_pent": [
-      { "title": "Stairway to Heaven (Intro/Solo)", "artist": "Led Zeppelin", "note": "Iconic A minor pentatonic rock vocabulary", "url": "https://en.wikipedia.org/wiki/Stairway_to_Heaven" },
-      { "title": "Play That Funky Music", "artist": "Wild Cherry", "note": "Tight E minor pentatonic funk groove", "url": "https://en.wikipedia.org/wiki/Play_That_Funky_Music" },
-      { "title": "Summertime", "artist": "George Gershwin", "note": "Lullaby melody rooted in minor pentatonic", "url": "https://en.wikipedia.org/wiki/Summertime_(George_Gershwin_song)" }
+      { "title": "Stairway to Heaven (Solo)", "artist": "Led Zeppelin", "note": "Iconic minor pentatonic rock vocabulary" },
+      { "title": "Play That Funky Music", "artist": "Wild Cherry", "note": "Tight minor pentatonic funk groove" },
+      { "title": "Summertime", "artist": "George Gershwin", "note": "Lullaby melody rooted in minor pentatonic" }
     ],
     "blues_minor": [
-      { "title": "The Thrill Is Gone", "artist": "B. B. King", "note": "Expressive minor blues phrasing with the ♭5 blue note", "url": "https://en.wikipedia.org/wiki/The_Thrill_Is_Gone" },
-      { "title": "Sunshine of Your Love", "artist": "Cream", "note": "D blues-scale descending 5–♭5–4 riff", "url": "https://en.wikipedia.org/wiki/Sunshine_of_Your_Love" },
-      { "title": "C Jam Blues", "artist": "Duke Ellington", "note": "Essential jazz-blues 12-bar riff", "url": "https://en.wikipedia.org/wiki/C_Jam_Blues" }
+      { "title": "The Thrill Is Gone", "artist": "B. B. King", "note": "Expressive minor blues phrasing with the ♭5 blue note" },
+      { "title": "Sunshine of Your Love", "artist": "Cream", "note": "Classic blues-scale descending 5–♭5–4 riff" },
+      { "title": "C Jam Blues", "artist": "Duke Ellington", "note": "Essential jazz-blues 12-bar riff" }
     ],
     "blues_major": [
-      { "title": "Jessica", "artist": "The Allman Brothers Band", "note": "Joyful A major blues / country-rock lead melody", "url": "https://en.wikipedia.org/wiki/Jessica_(instrumental)" },
-      { "title": "Honky Tonk Train Blues", "artist": "Meade Lux Lewis", "note": "Classic boogie-woogie piano ♭3→♮3 slide", "url": "https://en.wikipedia.org/wiki/Honky_Tonk_Train_Blues" }
+      { "title": "Jessica", "artist": "The Allman Brothers Band", "note": "Joyful major blues / country-rock lead melody" },
+      { "title": "Honky Tonk Train Blues", "artist": "Meade Lux Lewis", "note": "Classic boogie-woogie piano ♭3→♮3 slide" }
     ],
     "pent_neutral": [
       { "title": "Celtic Reels & Bagpipe Tunes", "artist": "Traditional Scottish / Irish", "note": "Open sus4-friendly 1–2–4–5–♭7 drone melody" },
-      { "title": "Maiden Voyage (Suspended Modal Colors)", "artist": "Herbie Hancock", "note": "Ambiguous, third-less modern jazz sound", "url": "https://en.wikipedia.org/wiki/Maiden_Voyage_(composition)" }
+      { "title": "Maiden Voyage", "artist": "Herbie Hancock", "note": "Ambiguous, third-less suspended modal jazz sound" }
     ],
     "man_gong": [
-      { "title": "Traditional Guqin & Guzheng Repertoire", "artist": "Classical Chinese Music", "note": "Yǔ (羽) mode pentatonic phrasing" },
-      { "title": "Mo Li Hua (Jasmine Flower) Variations", "artist": "Traditional Chinese", "note": "Expressive pentatonic folk tradition", "url": "https://en.wikipedia.org/wiki/Mo_Li_Hua" }
+      { "title": "Guqin & Guzheng Repertoire", "artist": "Classical Chinese Music", "note": "Yǔ (羽) mode pentatonic phrasing" },
+      { "title": "Mo Li Hua (Jasmine Flower)", "artist": "Traditional Chinese", "note": "Expressive pentatonic folk tradition" }
     ],
     "ritusen": [
-      { "title": "Gagaku Court Music (Ritsu Mode)", "artist": "Traditional Japanese", "note": "Ancient imperial court pentatonic tuning", "url": "https://en.wikipedia.org/wiki/Gagaku" },
-      { "title": "Auld Lang Syne (Gaelic Pentatonic parallel)", "artist": "Scottish Folk", "note": "Open 1–2–4–5–6 interval warmth" }
+      { "title": "Gagaku Court Music (Ritsu Mode)", "artist": "Traditional Japanese", "note": "Ancient imperial court pentatonic tuning" },
+      { "title": "Auld Lang Syne (Gaelic Pentatonic)", "artist": "Scottish Folk", "note": "Open 1–2–4–5–6 interval warmth" }
     ],
     "blues_9": [
-      { "title": "Route 66", "artist": "Bobby Troup / Nat King Cole", "note": "Combines major & minor 3rds and ♭5/♭7 gospel-blues licks", "url": "https://en.wikipedia.org/wiki/(Get_Your_Kicks_on)_Route_66" },
-      { "title": "Georgia on My Mind", "artist": "Ray Charles", "note": "Soulful blend of major/minor blues inflections", "url": "https://en.wikipedia.org/wiki/Georgia_on_My_Mind" }
+      { "title": "Route 66", "artist": "Nat King Cole", "note": "Combines major & minor 3rds and ♭5/♭7 gospel-blues licks" },
+      { "title": "Georgia on My Mind", "artist": "Ray Charles", "note": "Soulful blend of major/minor blues inflections" }
     ],
     "dom_pent": [
-      { "title": "Watermelon Man", "artist": "Herbie Hancock", "note": "Funky dominant-7th 1–2–3–5–♭7 groove", "url": "https://en.wikipedia.org/wiki/Watermelon_Man_(composition)" },
-      { "title": "Superstition (Horn & Clavinet Fills)", "artist": "Stevie Wonder", "note": "Punchy dominant pentatonic soul riffs", "url": "https://en.wikipedia.org/wiki/Superstition_(song)" }
+      { "title": "Watermelon Man", "artist": "Herbie Hancock", "note": "Funky dominant-7th 1–2–3–5–♭7 groove" },
+      { "title": "Superstition (Horn Fills)", "artist": "Stevie Wonder", "note": "Punchy dominant pentatonic soul riffs" }
     ],
     "hijaz": [
-      { "title": "Hava Nagila", "artist": "Traditional Klezmer / Israeli", "note": "Celebratory Phrygian Dominant / Freygish melody", "url": "https://en.wikipedia.org/wiki/Hava_Nagila" },
-      { "title": "Malagueña", "artist": "Ernesto Lecuona", "note": "Dramatic Spanish Phrygian Dominant showcase", "url": "https://en.wikipedia.org/wiki/Malague%C3%B1a_(song)" },
+      { "title": "Hava Nagila", "artist": "Traditional Klezmer", "note": "Celebratory Phrygian Dominant / Freygish melody" },
+      { "title": "Malagueña", "artist": "Ernesto Lecuona", "note": "Dramatic Spanish Phrygian Dominant showcase" },
       { "title": "Lamma Bada Yatathanna", "artist": "Traditional Muwashshah", "note": "Classic Arabic Hijaz-family phrasing" }
     ],
     "hijaz_kar": [
       { "title": "Maqam Hijaz Kar Taqsim", "artist": "Classical Arabic / Ottoman", "note": "Symmetrical double augmented-second improvisations" },
-      { "title": "Misirlou (Classical Maqam Roots)", "artist": "Eastern Mediterranean Folk", "note": "Shares the iconic 1–♭2–3–4–5–♭6–7 intervals", "url": "https://en.wikipedia.org/wiki/Misirlou" }
+      { "title": "Misirlou", "artist": "Eastern Mediterranean Folk", "note": "Shares the iconic 1–♭2–3–4–5–♭6–7 intervals" }
     ],
     "nahawand": [
-      { "title": "Alf Leila wa Leila (1001 Nights)", "artist": "Umm Kulthum", "note": "Iconic Maqam Nahawand orchestral introduction", "url": "https://en.wikipedia.org/wiki/Umm_Kulthum" },
+      { "title": "Alf Leila wa Leila (1001 Nights)", "artist": "Umm Kulthum", "note": "Iconic Maqam Nahawand orchestral introduction" },
       { "title": "Lamma Bada Yatathanna", "artist": "Andalusian-Arabic Classic", "note": "Lyrical Nahawand melody in 10/8 Sama'i rhythm" }
     ],
     "miyako": [
-      { "title": "Sakura Sakura", "artist": "Traditional Japanese", "note": "World-famous cherry-blossom melody in Miyako-bushi / In scale", "url": "https://en.wikipedia.org/wiki/Sakura_Sakura" },
-      { "title": "Koto Solo Repertoire (Rokudan no Shirabe)", "artist": "Yatsuhashi Kengyō", "note": "Classical Edo-period koto tuning", "url": "https://en.wikipedia.org/wiki/Rokudan_no_shirabe" }
+      { "title": "Sakura Sakura", "artist": "Traditional Japanese", "note": "World-famous cherry-blossom melody in Miyako-bushi / In scale" },
+      { "title": "Rokudan no Shirabe", "artist": "Yatsuhashi Kengyō", "note": "Classical Edo-period koto tuning" }
     ],
     "hirajoshi": [
-      { "title": "Haru no Umi (The Sea in Spring)", "artist": "Michio Miyagi", "note": "Evocative koto & shakuhachi pentatonic writing", "url": "https://en.wikipedia.org/wiki/Haru_no_Umi" },
-      { "title": "Japanese Koto Folk Etudes", "artist": "Traditional", "note": "Haunting minor-2nd & major-3rd leaps favored by Marty Friedman & modern fusion" }
+      { "title": "Haru no Umi (The Sea in Spring)", "artist": "Michio Miyagi", "note": "Evocative koto & shakuhachi pentatonic writing" },
+      { "title": "Japanese Koto Pentatonic Etudes", "artist": "Marty Friedman / Traditional", "note": "Haunting minor-2nd & major-3rd leaps" }
     ],
     "iwato": [
-      { "title": "Dark Koto & Shakuhachi Meditations", "artist": "Traditional Japanese", "note": "Stark 1–♭2–4–♭5–♭7 tritone atmosphere" },
-      { "title": "Ghost in the Shell (Ambient Cues)", "artist": "Kenji Kawai", "note": "Sparse Japanese modal tension", "url": "https://en.wikipedia.org/wiki/Kenji_Kawai" }
+      { "title": "Shakuhachi Zen Meditations", "artist": "Traditional Japanese", "note": "Stark 1–♭2–4–♭5–♭7 tritone atmosphere" },
+      { "title": "Ghost in the Shell (Making of Cyborg)", "artist": "Kenji Kawai", "note": "Sparse Japanese modal tension" }
     ],
     "kumoi": [
       { "title": "Kumoi-jōshi Koto Pieces", "artist": "Traditional Japanese", "note": "Serene 1–2–♭3–5–6 pentatonic elegance" },
-      { "title": "Studio Ghibli Piano Themes (Modal Passages)", "artist": "Joe Hisaishi", "note": "Wistful Japanese pentatonic lyricism", "url": "https://en.wikipedia.org/wiki/Joe_Hisaishi" }
+      { "title": "Studio Ghibli Piano Themes", "artist": "Joe Hisaishi", "note": "Wistful Japanese pentatonic lyricism" }
     ],
     "japanese_fw": [
-      { "title": "Sōran Bushi", "artist": "Traditional Hokkaido Folk", "note": "Energetic Yo-scale fishing shanty", "url": "https://en.wikipedia.org/wiki/S%C5%8Dran_Bushi" },
-      { "title": "Okami & Zelda Soundtracks", "artist": "Video Game Scores", "note": "Bright heroic Japanese pentatonic motifs" }
+      { "title": "Sōran Bushi", "artist": "Traditional Hokkaido Folk", "note": "Energetic Yo-scale fishing shanty" },
+      { "title": "Ōkami Soundtrack", "artist": "Masami Ueda", "note": "Bright heroic Japanese pentatonic motifs" }
     ],
     "ryukyu": [
-      { "title": "Asadoya Yunta", "artist": "Traditional Okinawan", "note": "Signature Ryūkyū 1–3–4–5–7 sanshin melody", "url": "https://en.wikipedia.org/wiki/Asadoya_Yunta" },
-      { "title": "Shima Uta", "artist": "The Boom", "note": "Famous Okinawan pop anthem in the Ryūkyū scale", "url": "https://en.wikipedia.org/wiki/Shima_Uta" }
+      { "title": "Asadoya Yunta", "artist": "Traditional Okinawan", "note": "Signature Ryūkyū 1–3–4–5–7 sanshin melody" },
+      { "title": "Shima Uta", "artist": "The Boom", "note": "Famous Okinawan pop anthem in the Ryūkyū scale" }
     ],
     "pelog": [
-      { "title": "Pagodes (Estampes)", "artist": "Claude Debussy", "note": "Inspired by Javanese Gamelan Pélog & Sléndro scales at the 1889 Paris Exposition", "url": "https://en.wikipedia.org/wiki/Estampes" },
-      { "title": "Javanese & Balinese Gamelan", "artist": "Traditional Indonesian", "note": "Shimmering metallophone Pélog ensembles", "url": "https://en.wikipedia.org/wiki/Pelog" }
+      { "title": "Pagodes (Estampes)", "artist": "Claude Debussy", "note": "Inspired by Javanese Gamelan Pélog & Sléndro scales" },
+      { "title": "Javanese & Balinese Gamelan", "artist": "Traditional Indonesian", "note": "Shimmering metallophone Pélog ensembles" }
     ],
     "thaat_bhairav": [
-      { "title": "Raga Bhairav (Morning Bandish)", "artist": "Pandit Ravi Shankar / Ustad Bismillah Khan", "note": "Devotional dawn raga with komal Re & komal Dha", "url": "https://en.wikipedia.org/wiki/Bhairav_(raga)" },
-      { "title": "Mohe Bhool Gaye Sanwariya (Baiju Bawra)", "artist": "Naushad / Lata Mangeshkar", "note": "Classic Indian cinema melody in Raga Bhairav" }
+      { "title": "Raga Bhairav (Morning Bandish)", "artist": "Pandit Ravi Shankar", "note": "Devotional dawn raga with komal Re & komal Dha" },
+      { "title": "Mohe Bhool Gaye Sanwariya", "artist": "Naushad / Lata Mangeshkar", "note": "Classic Indian cinema melody in Raga Bhairav" }
     ],
     "thaat_kalyan": [
-      { "title": "Raga Yaman (Evening Alap & Gat)", "artist": "Pandit Hariprasad Chaurasia", "note": "Serene evening raga with tivra Ma (♯4)", "url": "https://en.wikipedia.org/wiki/Yaman_(raga)" },
+      { "title": "Raga Yaman (Evening Alap)", "artist": "Pandit Hariprasad Chaurasia", "note": "Serene evening raga with tivra Ma (♯4)" },
       { "title": "Chandan Sa Badan", "artist": "Kalyanji–Anandji / Mukesh", "note": "Beloved Bollywood melody rooted in Raga Yaman" }
     ],
     "thaat_poorvi": [
-      { "title": "Raga Poorvi (Sunset Rendition)", "artist": "Ustad Amir Khan", "note": "Contemplative twilight raga combining ♭2, ♯4, and ♭6", "url": "https://en.wikipedia.org/wiki/Poorvi_(thaat)" },
+      { "title": "Raga Poorvi (Sunset Rendition)", "artist": "Ustad Amir Khan", "note": "Contemplative twilight raga combining ♭2, ♯4, and ♭6" },
       { "title": "Raga Shree", "artist": "Hindustani Classical", "note": "Profound sandhiprakash (dusk) raga in Poorvi thaat" }
     ],
     "thaat_marwa": [
-      { "title": "Raga Marwa (Dusk Bandish)", "artist": "Ustad Amir Khan", "note": "Restless sunset beauty omitting the 5th and leaning on ♭2 & ♮6", "url": "https://en.wikipedia.org/wiki/Marva_(raga)" },
+      { "title": "Raga Marwa (Dusk Bandish)", "artist": "Ustad Amir Khan", "note": "Restless sunset beauty leaning on ♭2 & ♮6" },
       { "title": "Raga Puriya", "artist": "Hindustani Classical", "note": "Deep meditative evening raga of Marwa thaat" }
     ],
     "thaat_todi": [
-      { "title": "Raga Miyan ki Todi", "artist": "Ustad Vilayat Khan", "note": "Regal late-morning raga with ♭2, ♭3, ♯4, and ♭6", "url": "https://en.wikipedia.org/wiki/Todi_(raga)" },
+      { "title": "Raga Miyan ki Todi", "artist": "Ustad Vilayat Khan", "note": "Regal late-morning raga with ♭2, ♭3, ♯4, and ♭6" },
       { "title": "Insan Bano (Baiju Bawra)", "artist": "Naushad / Mohammed Rafi", "note": "Iconic film song based on Raga Todi" }
     ],
     "spanish_8": [
-      { "title": "Concierto de Aranjuez (Adagio)", "artist": "Joaquín Rodrigo", "note": "Blends minor & major 3rds in lush Spanish phrasing", "url": "https://en.wikipedia.org/wiki/Concierto_de_Aranjuez" },
-      { "title": "Spain", "artist": "Chick Corea", "note": "Flamenco-jazz phrasing mixing Phrygian & Phrygian Dominant", "url": "https://en.wikipedia.org/wiki/Spain_(instrumental)" }
+      { "title": "Concierto de Aranjuez (Adagio)", "artist": "Joaquín Rodrigo", "note": "Blends minor & major 3rds in lush Spanish phrasing" },
+      { "title": "Spain", "artist": "Chick Corea", "note": "Flamenco-jazz phrasing mixing Phrygian & Phrygian Dominant" }
     ],
     "ukrainian_dorian": [
-      { "title": "Odessa Bulgarish", "artist": "Traditional Klezmer", "note": "Lively Mi Sheberakh / Ukrainian Dorian dance tune", "url": "https://en.wikipedia.org/wiki/Ukrainian_Dorian_scale" },
+      { "title": "Odessa Bulgarish", "artist": "Traditional Klezmer", "note": "Lively Mi Sheberakh / Ukrainian Dorian dance tune" },
       { "title": "Carpathian Folk Songs", "artist": "Traditional Eastern European", "note": "Distinctive ♭3–♯4 augmented second over minor" }
     ],
     "persian": [
-      { "title": "Dastgah Chahargah", "artist": "Classical Persian Radif", "note": "Expressive chromatic ♭2, ♭5, and ♭6 tension", "url": "https://en.wikipedia.org/wiki/Persian_scale" },
-      { "title": "Middle Eastern Film Scores", "artist": "Modern Cinema", "note": "Used for mysterious desert & dramatic intrigue motifs" }
+      { "title": "Dastgah Chahargah", "artist": "Classical Persian Radif", "note": "Expressive chromatic ♭2, ♭5, and ♭6 tension" },
+      { "title": "Middle Eastern Film Scores", "artist": "Modern Cinema", "note": "Used for mysterious dramatic intrigue motifs" }
     ],
     "arabic_b": [
-      { "title": "Major Locrian Jazz Etudes", "artist": "Nicolas Slonimsky (Thesaurus of Scales)", "note": "Bright major bottom tetrachord colliding with dark ♭5–♭6–♭7", "url": "https://en.wikipedia.org/wiki/Major_Locrian_scale" },
-      { "title": "Contemporary Fusion Solos", "artist": "Allan Holdsworth", "note": "Asymmetrical modern dominant-♭5 lines" }
+      { "title": "Thesaurus of Scales (Major Locrian)", "artist": "Nicolas Slonimsky", "note": "Bright major bottom tetrachord colliding with dark ♭5–♭6–♭7" },
+      { "title": "Fusion Improvisation Studies", "artist": "Allan Holdsworth", "note": "Asymmetrical modern dominant-♭5 lines" }
     ],
     "whole_tone": [
-      { "title": "Voiles (Préludes, Book I No. 2)", "artist": "Claude Debussy", "note": "Impressionist masterpiece written almost entirely in the whole-tone scale", "url": "https://en.wikipedia.org/wiki/Voiles_(Debussy)" },
-      { "title": "You Are the Sunshine of My Life (Intro)", "artist": "Stevie Wonder", "note": "Dreamy Rhodes whole-tone opening lick", "url": "https://en.wikipedia.org/wiki/You_Are_the_Sunshine_of_My_Life" },
-      { "title": "Wayne's World Dream Transition", "artist": "Film & TV Trope", "note": "Classic harp whole-tone glissando into flashbacks" }
+      { "title": "Voiles (Préludes, Book I No. 2)", "artist": "Claude Debussy", "note": "Impressionist masterpiece written almost entirely in the whole-tone scale" },
+      { "title": "You Are the Sunshine of My Life (Intro)", "artist": "Stevie Wonder", "note": "Dreamy Rhodes whole-tone opening lick" },
+      { "title": "Dream Sequence Harp Glissando", "artist": "Classic Film & TV Trope", "note": "Floating tonal ambiguity into flashbacks" }
     ],
     "octatonic_hw": [
-      { "title": "The Firebird & Petrushka", "artist": "Igor Stravinsky", "note": "Signature symmetrical diminished-scale orchestral color", "url": "https://en.wikipedia.org/wiki/Petrushka_(ballet)" },
-      { "title": "Speak No Evil", "artist": "Wayne Shorter", "note": "Half-whole diminished lines over dominant 7♭9 chords", "url": "https://en.wikipedia.org/wiki/Speak_No_Evil_(album)" }
+      { "title": "The Firebird & Petrushka", "artist": "Igor Stravinsky", "note": "Signature symmetrical diminished-scale orchestral color" },
+      { "title": "Speak No Evil", "artist": "Wayne Shorter", "note": "Half-whole diminished lines over dominant 7♭9 chords" }
     ],
     "octatonic_wh": [
-      { "title": "Dim7 Passing Runs in Bebop", "artist": "Art Tatum & Oscar Peterson", "note": "Dazzling symmetrical piano runs over diminished 7th chords" },
-      { "title": "Scheherazade", "artist": "Nikolai Rimsky-Korsakov", "note": "Early Russian orchestral use of the whole-half octatonic scale", "url": "https://en.wikipedia.org/wiki/Scheherazade_(Rimsky-Korsakov)" }
+      { "title": "Scheherazade", "artist": "Nikolai Rimsky-Korsakov", "note": "Early Russian orchestral use of the whole-half octatonic scale" },
+      { "title": "Tea for Two (Dim7 Piano Runs)", "artist": "Art Tatum", "note": "Dazzling symmetrical runs over diminished 7th chords" }
     ],
     "augmented": [
-      { "title": "Giant Steps (Coltrane Substitutions)", "artist": "John Coltrane", "note": "Symmetrical major-3rd tonal centers mirrored by the Augmented scale", "url": "https://en.wikipedia.org/wiki/Giant_Steps" },
-      { "title": "Faust Symphony (Opening)", "artist": "Franz Liszt", "note": "Pioneering augmented-triad symmetrical harmony", "url": "https://en.wikipedia.org/wiki/Faust_Symphony" }
+      { "title": "Giant Steps", "artist": "John Coltrane", "note": "Symmetrical major-3rd tonal centers mirrored by the Augmented scale" },
+      { "title": "Faust Symphony (Opening)", "artist": "Franz Liszt", "note": "Pioneering augmented-triad symmetrical harmony" }
     ],
     "bebop_dom": [
-      { "title": "Confirmation", "artist": "Charlie Parker", "note": "Passing ♮7 keeps chord tones landing squarely on downbeats", "url": "https://en.wikipedia.org/wiki/Confirmation_(composition)" },
-      { "title": "Donna Lee", "artist": "Miles Davis / Charlie Parker", "note": "Essential bebop eighth-note dominant lines", "url": "https://en.wikipedia.org/wiki/Donna_Lee" }
+      { "title": "Confirmation", "artist": "Charlie Parker", "note": "Passing ♮7 keeps chord tones landing squarely on downbeats" },
+      { "title": "Donna Lee", "artist": "Miles Davis / Charlie Parker", "note": "Essential bebop eighth-note dominant lines" }
     ],
     "bebop_maj": [
-      { "title": "Joy Spring", "artist": "Clifford Brown", "note": "Smooth passing ♯5/♭6 over major 6th & major 7th chords", "url": "https://en.wikipedia.org/wiki/Joy_Spring" },
-      { "title": "Barry Harris 6th-Diminished Piano Voicings", "artist": "Barry Harris", "note": "Alternating Maj6 and Dim7 block chords from the Bebop Major scale" }
+      { "title": "Joy Spring", "artist": "Clifford Brown", "note": "Smooth passing ♯5/♭6 over major 6th & major 7th chords" },
+      { "title": "6th-Diminished Piano Voicings", "artist": "Barry Harris", "note": "Alternating Maj6 and Dim7 block chords from Bebop Major" }
     ],
     "bebop_dorian": [
-      { "title": "Impressions", "artist": "John Coltrane", "note": "Fluid chromatic passing tone between ♭3 and 4 over Dorian vamps", "url": "https://en.wikipedia.org/wiki/Impressions_(John_Coltrane_album)" },
-      { "title": "Freddie Freeloader", "artist": "Miles Davis", "note": "Swinging minor-blues & Dorian eighth-note lines", "url": "https://en.wikipedia.org/wiki/Freddie_Freeloader" }
+      { "title": "Impressions", "artist": "John Coltrane", "note": "Fluid chromatic passing tone between ♭3 and 4 over Dorian vamps" },
+      { "title": "Freddie Freeloader", "artist": "Miles Davis", "note": "Swinging minor-blues & Dorian eighth-note lines" }
     ],
     "prometheus": [
-      { "title": "Prometheus: The Poem of Fire, Op. 60", "artist": "Alexander Scriabin", "note": "Built entirely from Scriabin's quartal Mystic Chord scale", "url": "https://en.wikipedia.org/wiki/Prometheus:_The_Poem_of_Fire" },
-      { "title": "Piano Sonata No. 5, Op. 53", "artist": "Alexander Scriabin", "note": "Ecstatic luminous quartal harmonies", "url": "https://en.wikipedia.org/wiki/Piano_Sonata_No._5_(Scriabin)" }
+      { "title": "Prometheus: The Poem of Fire, Op. 60", "artist": "Alexander Scriabin", "note": "Built entirely from Scriabin's quartal Mystic Chord scale" },
+      { "title": "Piano Sonata No. 5, Op. 53", "artist": "Alexander Scriabin", "note": "Ecstatic luminous quartal harmonies" }
     ],
     "chromatic": [
-      { "title": "Flight of the Bumblebee", "artist": "Nikolai Rimsky-Korsakov", "note": "Blistering continuous 12-tone chromatic runs", "url": "https://en.wikipedia.org/wiki/Flight_of_the_Bumblebee" },
-      { "title": "Für Elise (Middle Cadenza)", "artist": "Ludwig van Beethoven", "note": "Iconic descending chromatic waterfall back to the main theme", "url": "https://en.wikipedia.org/wiki/F%C3%BCr_Elise" },
-      { "title": "Chromatic Fantasia and Fugue", "artist": "J. S. Bach", "note": "Baroque keyboard tour de force", "url": "https://en.wikipedia.org/wiki/Chromatic_Fantasia_and_Fugue" }
+      { "title": "Flight of the Bumblebee", "artist": "Nikolai Rimsky-Korsakov", "note": "Blistering continuous 12-tone chromatic runs" },
+      { "title": "Für Elise (Middle Cadenza)", "artist": "Ludwig van Beethoven", "note": "Iconic descending chromatic waterfall back to the main theme" },
+      { "title": "Chromatic Fantasia and Fugue", "artist": "J. S. Bach", "note": "Baroque keyboard tour de force" }
     ]
   },
   "chords": {
     "maj": [
-      { "title": "Imagine", "artist": "John Lennon", "note": "Pure, warm C major triad piano accompaniment", "url": "https://en.wikipedia.org/wiki/Imagine_(John_Lennon_song)" },
-      { "title": "Prelude in C Major (BWV 846)", "artist": "J. S. Bach", "note": "Luminous broken major triad opening", "url": "https://en.wikipedia.org/wiki/Prelude_and_Fugue_in_C_major,_BWV_846" }
+      { "title": "Imagine", "artist": "John Lennon", "note": "Warm major triad piano accompaniment" },
+      { "title": "Prelude in C Major (BWV 846)", "artist": "J. S. Bach", "note": "Luminous broken major triad opening" }
     ],
     "min": [
-      { "title": "Mad World", "artist": "Tears for Fears / Gary Jules", "note": "Sparse, haunting minor triad piano pulse", "url": "https://en.wikipedia.org/wiki/Mad_World" },
-      { "title": "Für Elise", "artist": "Ludwig van Beethoven", "note": "Classic A minor triad arpeggio framing", "url": "https://en.wikipedia.org/wiki/F%C3%BCr_Elise" }
+      { "title": "Mad World", "artist": "Gary Jules", "note": "Sparse, haunting minor triad piano pulse" },
+      { "title": "Für Elise", "artist": "Ludwig van Beethoven", "note": "Classic minor triad arpeggio framing" }
     ],
     "dim": [
-      { "title": "Blueberry Hill / Classic Jazz Turnarounds", "artist": "Standard Harmony", "note": "Crisp chromatic passing tension between I and ii" },
-      { "title": "God Only Knows", "artist": "The Beach Boys", "note": "Bittersweet diminished passing chords", "url": "https://en.wikipedia.org/wiki/God_Only_Knows" }
+      { "title": "God Only Knows", "artist": "The Beach Boys", "note": "Bittersweet diminished passing chords" },
+      { "title": "Michelle", "artist": "The Beatles", "note": "Chromatic diminished voice leading" }
     ],
     "aug": [
-      { "title": "Oh! Darling", "artist": "The Beatles", "note": "Unmistakable E+ augmented triad opening hit", "url": "https://en.wikipedia.org/wiki/Oh!_Darling" },
-      { "title": "Being for the Benefit of Mr. Kite!", "artist": "The Beatles", "note": "Surreal carnival augmented harmony", "url": "https://en.wikipedia.org/wiki/Being_for_the_Benefit_of_Mr._Kite!" }
+      { "title": "Oh! Darling", "artist": "The Beatles", "note": "Unmistakable augmented triad opening hit" },
+      { "title": "Being for the Benefit of Mr. Kite!", "artist": "The Beatles", "note": "Surreal carnival augmented harmony" }
     ],
     "sus2": [
-      { "title": "Every Breath You Take", "artist": "The Police", "note": "Shimmering add9/sus2 open-fifth guitar arpeggios", "url": "https://en.wikipedia.org/wiki/Every_Breath_You_Take" },
-      { "title": "Purple Rain (Intro)", "artist": "Prince", "note": "Expansive sus2 atmospheric opening chords", "url": "https://en.wikipedia.org/wiki/Purple_Rain_(song)" }
+      { "title": "Every Breath You Take", "artist": "The Police", "note": "Shimmering sus2/add9 open-fifth arpeggios" },
+      { "title": "Purple Rain (Intro)", "artist": "Prince", "note": "Expansive sus2 atmospheric opening chords" }
     ],
     "sus4": [
-      { "title": "Pinball Wizard", "artist": "The Who", "note": "Driving acoustic sus4 → major triad resolution", "url": "https://en.wikipedia.org/wiki/Pinball_Wizard" },
-      { "title": "Free Fallin'", "artist": "Tom Petty", "note": "Iconic F → Fsus4 → Fsus2 pop hook", "url": "https://en.wikipedia.org/wiki/Free_Fallin%27" }
+      { "title": "Pinball Wizard", "artist": "The Who", "note": "Driving acoustic sus4 → major triad resolution" },
+      { "title": "Free Fallin'", "artist": "Tom Petty", "note": "Iconic major → sus4 → sus2 pop hook" }
     ],
     "pow5": [
-      { "title": "Smoke on the Water", "artist": "Deep Purple", "note": "Rock's most famous open-5th power-chord riff", "url": "https://en.wikipedia.org/wiki/Smoke_on_the_Water" },
-      { "title": "Smells Like Teen Spirit", "artist": "Nirvana", "note": "Driving four-chord power-chord anthem", "url": "https://en.wikipedia.org/wiki/Smells_Like_Teen_Spirit" }
+      { "title": "Smoke on the Water", "artist": "Deep Purple", "note": "Rock's most famous open-5th power-chord riff" },
+      { "title": "Smells Like Teen Spirit", "artist": "Nirvana", "note": "Driving four-chord power-chord anthem" }
     ],
     "maj6": [
-      { "title": "She Loves You (Ending)", "artist": "The Beatles", "note": "Famous joyful G6 final chord", "url": "https://en.wikipedia.org/wiki/She_Loves_You" },
-      { "title": "Fool on the Hill", "artist": "The Beatles", "note": "Nostalgic D6 piano opening", "url": "https://en.wikipedia.org/wiki/The_Fool_on_the_Hill" }
+      { "title": "She Loves You (Ending)", "artist": "The Beatles", "note": "Famous joyful major-6th final chord" },
+      { "title": "The Fool on the Hill", "artist": "The Beatles", "note": "Nostalgic major-6th piano opening" }
     ],
     "min6": [
-      { "title": "Minor Swing", "artist": "Django Reinhardt", "note": "Signature Gypsy-jazz Am6 & Dm6 groove", "url": "https://en.wikipedia.org/wiki/Minor_Swing" },
-      { "title": "In My Life (Chorus)", "artist": "The Beatles", "note": "Tender iv6 minor-plagal cadence", "url": "https://en.wikipedia.org/wiki/In_My_Life" }
+      { "title": "Minor Swing", "artist": "Django Reinhardt", "note": "Signature Gypsy-jazz minor-6th groove" },
+      { "title": "In My Life (Chorus)", "artist": "The Beatles", "note": "Tender iv6 minor-plagal cadence" }
     ],
     "maj7": [
-      { "title": "Gymnopédie No. 1", "artist": "Erik Satie", "note": "Hypnotic alternating Gmaj7 and Dmaj7 waltz", "url": "https://en.wikipedia.org/wiki/Gymnop%C3%A9dies" },
-      { "title": "The Girl from Ipanema", "artist": "Antônio Carlos Jobim", "note": "Bossa nova opening Fmaj7 warmth", "url": "https://en.wikipedia.org/wiki/The_Girl_from_Ipanema" },
-      { "title": "Just the Two of Us", "artist": "Grover Washington Jr. & Bill Withers", "note": "Lush R&B maj7 foundation", "url": "https://en.wikipedia.org/wiki/Just_the_Two_of_Us_(Grover_Washington_Jr._song)" }
+      { "title": "Gymnopédie No. 1", "artist": "Erik Satie", "note": "Hypnotic alternating major-7th waltz" },
+      { "title": "The Girl from Ipanema", "artist": "Antônio Carlos Jobim", "note": "Bossa nova opening major-7th warmth" },
+      { "title": "Just the Two of Us", "artist": "Grover Washington Jr. & Bill Withers", "note": "Lush R&B maj7 foundation" }
     ],
     "dom7": [
-      { "title": "I Got You (I Feel Good)", "artist": "James Brown", "note": "Punchy funk-blues D7 / G7 / A7 groove", "url": "https://en.wikipedia.org/wiki/I_Got_You_(I_Feel_Good)" },
-      { "title": "Johnny B. Goode", "artist": "Chuck Berry", "note": "Rock-and-roll 12-bar dominant 7th blueprint", "url": "https://en.wikipedia.org/wiki/Johnny_B._Goode" }
+      { "title": "I Got You (I Feel Good)", "artist": "James Brown", "note": "Punchy funk-blues dominant-7th groove" },
+      { "title": "Johnny B. Goode", "artist": "Chuck Berry", "note": "Rock-and-roll 12-bar dominant-7th blueprint" }
     ],
     "min7": [
-      { "title": "Chameleon", "artist": "Herbie Hancock", "note": "Classic funk-jazz B♭m7 → E♭7 vamp", "url": "https://en.wikipedia.org/wiki/Chameleon_(composition)" },
-      { "title": "Ain't No Sunshine", "artist": "Bill Withers", "note": "Soulful Am7–Em7–Gm7 pocket", "url": "https://en.wikipedia.org/wiki/Ain%27t_No_Sunshine" }
+      { "title": "Chameleon", "artist": "Herbie Hancock", "note": "Classic funk-jazz minor-7th vamp" },
+      { "title": "Ain't No Sunshine", "artist": "Bill Withers", "note": "Soulful minor-7th pocket" }
     ],
     "minmaj7": [
-      { "title": "James Bond Theme (Final Chord)", "artist": "Monty Norman / John Barry", "note": "Iconic Em(maj9) spy-thriller sting", "url": "https://en.wikipedia.org/wiki/James_Bond_Theme" },
-      { "title": "Stairway to Heaven (Bar 2)", "artist": "Led Zeppelin", "note": "Descending chromatic bassline creating Am(maj7)", "url": "https://en.wikipedia.org/wiki/Stairway_to_Heaven" }
+      { "title": "James Bond Theme (Final Chord)", "artist": "Monty Norman / John Barry", "note": "Iconic minor-major-7th spy-thriller sting" },
+      { "title": "Stairway to Heaven (Bar 2)", "artist": "Led Zeppelin", "note": "Descending chromatic bassline creating min(maj7)" }
     ],
     "m7b5": [
-      { "title": "Autumn Leaves", "artist": "Joseph Kosma", "note": "Essential half-diminished iiø7 in minor keys", "url": "https://en.wikipedia.org/wiki/Autumn_Leaves_(1945_song)" },
-      { "title": "Tristan und Isolde (Prelude)", "artist": "Richard Wagner", "note": "Famous 'Tristan chord' (F–B–D♯–G♯, enharmonic Fø7)", "url": "https://en.wikipedia.org/wiki/Tristan_chord" }
+      { "title": "Autumn Leaves", "artist": "Joseph Kosma", "note": "Essential half-diminished iiø7 in minor keys" },
+      { "title": "Tristan und Isolde (Prelude)", "artist": "Richard Wagner", "note": "Famous 'Tristan chord' (enharmonic half-diminished 7th)" }
     ],
     "dim7": [
-      { "title": "Michelle", "artist": "The Beatles", "note": "Smooth chromatic dim7 voice leading", "url": "https://en.wikipedia.org/wiki/Michelle_(song)" },
-      { "title": "Pathétique Sonata, Op. 13 (Opening)", "artist": "Ludwig van Beethoven", "note": "Thunderous dramatic diminished 7th chords", "url": "https://en.wikipedia.org/wiki/Piano_Sonata_No._8_(Beethoven)" }
+      { "title": "Michelle", "artist": "The Beatles", "note": "Smooth chromatic dim7 voice leading" },
+      { "title": "Pathétique Sonata, Op. 13 (Opening)", "artist": "Ludwig van Beethoven", "note": "Thunderous dramatic diminished 7th chords" }
     ],
     "7sus4": [
-      { "title": "Maiden Voyage", "artist": "Herbie Hancock", "note": "Entire jazz standard built on floating 7sus4 chords", "url": "https://en.wikipedia.org/wiki/Maiden_Voyage_(composition)" },
-      { "title": "A Hard Day's Night (Opening Chord)", "artist": "The Beatles", "note": "Famous resonant G7sus4/D-family ring", "url": "https://en.wikipedia.org/wiki/A_Hard_Day%27s_Night_(song)" }
+      { "title": "Maiden Voyage", "artist": "Herbie Hancock", "note": "Entire jazz standard built on floating 7sus4 chords" },
+      { "title": "A Hard Day's Night (Opening Chord)", "artist": "The Beatles", "note": "Famous resonant suspended dominant ring" }
     ],
     "aug7": [
-      { "title": "Stormy Weather (Turnaround)", "artist": "Harold Arlen", "note": "Lush golden-age jazz V7♯5 pull into the tonic", "url": "https://en.wikipedia.org/wiki/Stormy_Weather_(song)" },
-      { "title": "Misty (Pickup Resolution)", "artist": "Erroll Garner", "note": "Classic dreamy B♭7♯5 → E♭maj7", "url": "https://en.wikipedia.org/wiki/Misty_(song)" }
+      { "title": "Stormy Weather (Turnaround)", "artist": "Harold Arlen", "note": "Lush golden-age jazz V7♯5 pull into the tonic" },
+      { "title": "Misty (Pickup Resolution)", "artist": "Erroll Garner", "note": "Classic dreamy V7♯5 → Imaj7" }
     ],
     "augmaj7": [
-      { "title": "Black Orpheus (Jazz Reharms)", "artist": "Luiz Bonfá", "note": "Cinematic Lydian-Augmented maj7♯5 color", "url": "https://en.wikipedia.org/wiki/Manh%C3%A3_de_Carnaval" },
-      { "title": "Modern Neo-Soul & Film Cadences", "artist": "Bill Evans / Ryuichi Sakamoto", "note": "Bittersweet floating major-7th tension" }
+      { "title": "Black Orpheus (Manhã de Carnaval)", "artist": "Luiz Bonfá", "note": "Cinematic Lydian-Augmented maj7♯5 color" },
+      { "title": "Merry Christmas, Mr. Lawrence", "artist": "Ryuichi Sakamoto", "note": "Bittersweet floating extended major-7th tension" }
     ],
     "add9": [
-      { "title": "Message in a Bottle", "artist": "The Police", "note": "Iconic stretched add9 guitar arpeggios", "url": "https://en.wikipedia.org/wiki/Message_in_a_Bottle_(The_Police_song)" },
-      { "title": "Someone Like You", "artist": "Adele", "note": "Poignant Aadd9 broken piano accompaniment", "url": "https://en.wikipedia.org/wiki/Someone_Like_You_(Adele_song)" }
+      { "title": "Message in a Bottle", "artist": "The Police", "note": "Iconic stretched add9 guitar arpeggios" },
+      { "title": "Someone Like You", "artist": "Adele", "note": "Poignant add9 broken piano accompaniment" }
     ],
     "madd9": [
-      { "title": "Babe I'm Gonna Leave You", "artist": "Led Zeppelin", "note": "Expressive Am(add9) acoustic phrasing", "url": "https://en.wikipedia.org/wiki/Babe_I%27m_Gonna_Leave_You" },
-      { "title": "Comptine d'un autre été (Amélie)", "artist": "Yann Tiersen", "note": "Poetic Em(add9) piano lyricism", "url": "https://en.wikipedia.org/wiki/Comptine_d%27un_autre_%C3%A9t%C3%A9,_l%27apr%C3%A8s-midi" }
+      { "title": "Babe I'm Gonna Leave You", "artist": "Led Zeppelin", "note": "Expressive minor-add9 acoustic phrasing" },
+      { "title": "Comptine d'un autre été (Amélie)", "artist": "Yann Tiersen", "note": "Poetic minor-add9 piano lyricism" }
     ],
     "69": [
-      { "title": "I've Got You Under My Skin", "artist": "Cole Porter / Frank Sinatra", "note": "Quintessential big-band tonic 6/9 ending chord", "url": "https://en.wikipedia.org/wiki/I%27ve_Got_You_Under_My_Skin" },
-      { "title": "Wave", "artist": "Antônio Carlos Jobim", "note": "Breezy Brazilian 6/9 piano & guitar voicings", "url": "https://en.wikipedia.org/wiki/Wave_(Ant%C3%B4nio_Carlos_Jobim_song)" }
+      { "title": "I've Got You Under My Skin", "artist": "Frank Sinatra", "note": "Quintessential big-band tonic 6/9 ending chord" },
+      { "title": "Wave", "artist": "Antônio Carlos Jobim", "note": "Breezy Brazilian 6/9 piano & guitar voicings" }
     ],
     "maj9": [
-      { "title": "Isn't She Lovely", "artist": "Stevie Wonder", "note": "Radiant Rhodes maj9 gospel-pop sheen", "url": "https://en.wikipedia.org/wiki/Isn%27t_She_Lovely" },
-      { "title": "Waltz for Debby", "artist": "Bill Evans", "note": "Shimmering jazz-piano maj9 voicings", "url": "https://en.wikipedia.org/wiki/Waltz_for_Debby_(composition)" }
+      { "title": "Isn't She Lovely", "artist": "Stevie Wonder", "note": "Radiant Rhodes maj9 gospel-pop sheen" },
+      { "title": "Waltz for Debby", "artist": "Bill Evans", "note": "Shimmering jazz-piano maj9 voicings" }
     ],
     "dom9": [
-      { "title": "Sex Machine (Get Up)", "artist": "James Brown", "note": "The ultimate funk 9th-chord stab", "url": "https://en.wikipedia.org/wiki/Get_Up_(I_Feel_Like_Being_a)_Sex_Machine" },
-      { "title": "Stormy Monday", "artist": "T-Bone Walker", "note": "Smooth jazz-blues dominant 9th slides", "url": "https://en.wikipedia.org/wiki/Call_It_Stormy_Monday_(But_Tuesday_Is_Just_as_Bad)" }
+      { "title": "Sex Machine (Get Up)", "artist": "James Brown", "note": "The ultimate funk 9th-chord stab" },
+      { "title": "Stormy Monday", "artist": "T-Bone Walker", "note": "Smooth jazz-blues dominant 9th slides" }
     ],
     "min9": [
-      { "title": "Riders on the Storm", "artist": "The Doors", "note": "Hypnotic Em9 Fender Rhodes groove", "url": "https://en.wikipedia.org/wiki/Riders_on_the_Storm" },
-      { "title": "Use Me", "artist": "Bill Withers", "note": "Slinky Em9 clavinet funk classic", "url": "https://en.wikipedia.org/wiki/Use_Me_(Bill_Withers_song)" }
+      { "title": "Riders on the Storm", "artist": "The Doors", "note": "Hypnotic minor-9th Fender Rhodes groove" },
+      { "title": "Use Me", "artist": "Bill Withers", "note": "Slinky minor-9th clavinet funk classic" }
     ],
     "min11": [
-      { "title": "On Green Dolphin Street (Modern Voicings)", "artist": "Miles Davis / Bill Evans", "note": "Open quartal minor-11th piano stacks", "url": "https://en.wikipedia.org/wiki/On_Green_Dolphin_Street_(song)" },
-      { "title": "Red Clay", "artist": "Freddie Hubbard", "note": "Modal jazz-funk C♯m11 vamp", "url": "https://en.wikipedia.org/wiki/Red_Clay" }
+      { "title": "On Green Dolphin Street", "artist": "Miles Davis / Bill Evans", "note": "Open quartal minor-11th piano stacks" },
+      { "title": "Red Clay", "artist": "Freddie Hubbard", "note": "Modal jazz-funk minor-11th vamp" }
     ],
     "dom11": [
-      { "title": "A Hard Day's Night", "artist": "The Beatles", "note": "Bright suspended dominant-11th pop ring", "url": "https://en.wikipedia.org/wiki/A_Hard_Day%27s_Night_(song)" },
-      { "title": "Golden Lady", "artist": "Stevie Wonder", "note": "Warm gospel-soul 11th chord resolutions", "url": "https://en.wikipedia.org/wiki/Golden_Lady" }
+      { "title": "A Hard Day's Night", "artist": "The Beatles", "note": "Bright suspended dominant-11th pop ring" },
+      { "title": "Golden Lady", "artist": "Stevie Wonder", "note": "Warm gospel-soul 11th chord resolutions" }
     ],
     "dom13": [
-      { "title": "Satin Doll", "artist": "Duke Ellington", "note": "Classic swing-piano dominant 13th punch", "url": "https://en.wikipedia.org/wiki/Satin_Doll" },
-      { "title": "Misty", "artist": "Erroll Garner", "note": "Velvety 13th chord dominant voicings", "url": "https://en.wikipedia.org/wiki/Misty_(song)" }
+      { "title": "Satin Doll", "artist": "Duke Ellington", "note": "Classic swing-piano dominant 13th punch" },
+      { "title": "Misty", "artist": "Erroll Garner", "note": "Velvety 13th chord dominant voicings" }
     ],
     "maj13": [
-      { "title": "Lover Man / Jazz Ballads", "artist": "Bill Evans", "note": "Lush sunlit maj13 piano colors" },
-      { "title": "Steely Dan — Aja", "artist": "Steely Dan", "note": "Sophisticated jazz-rock extended major voicings", "url": "https://en.wikipedia.org/wiki/Aja_(song)" }
+      { "title": "Aja", "artist": "Steely Dan", "note": "Sophisticated jazz-rock extended major-13th voicings" },
+      { "title": "Peace Piece / Jazz Ballads", "artist": "Bill Evans", "note": "Lush sunlit maj13 piano colors" }
     ],
     "7b9": [
-      { "title": "Blue Bossa", "artist": "Kenny Dorham", "note": "Dramatic G7♭9 pulling into C minor", "url": "https://en.wikipedia.org/wiki/Blue_Bossa" },
-      { "title": "Fly Me to the Moon", "artist": "Bart Howard", "note": "Classic E7♭9 → Am7 turnaround", "url": "https://en.wikipedia.org/wiki/Fly_Me_to_the_Moon" }
+      { "title": "Blue Bossa", "artist": "Kenny Dorham", "note": "Dramatic V7♭9 pulling into minor tonic" },
+      { "title": "Fly Me to the Moon", "artist": "Bart Howard", "note": "Classic 7♭9 → minor turnaround" }
     ],
     "7s9": [
-      { "title": "Purple Haze", "artist": "Jimi Hendrix", "note": "So famous it's nicknamed the 'Hendrix Chord' (E7♯9)", "url": "https://en.wikipedia.org/wiki/Purple_Haze" },
-      { "title": "Taxman", "artist": "The Beatles", "note": "Biting D7♯9 opening rock groove", "url": "https://en.wikipedia.org/wiki/Taxman" }
+      { "title": "Purple Haze", "artist": "Jimi Hendrix", "note": "So famous it's nicknamed the 'Hendrix Chord' (7♯9)" },
+      { "title": "Taxman", "artist": "The Beatles", "note": "Biting 7♯9 opening rock groove" }
     ],
     "7s11": [
-      { "title": "Take the 'A' Train", "artist": "Billy Strayhorn", "note": "Signature D7♯11 bright jazz tension", "url": "https://en.wikipedia.org/wiki/Take_the_%22A%22_Train" },
-      { "title": "The Girl from Ipanema (Bars 3–4)", "artist": "Antônio Carlos Jobim", "note": "Sun-drenched G7♯11 bossa nova lift", "url": "https://en.wikipedia.org/wiki/The_Girl_from_Ipanema" }
+      { "title": "Take the 'A' Train", "artist": "Billy Strayhorn", "note": "Signature II7♯11 bright jazz tension" },
+      { "title": "The Girl from Ipanema (Bars 3–4)", "artist": "Antônio Carlos Jobim", "note": "Sun-drenched dominant ♯11 bossa nova lift" }
     ],
     "7b5": [
-      { "title": "One Note Samba", "artist": "Antônio Carlos Jobim", "note": "Smooth chromatic dominant-♭5 bossa descent", "url": "https://en.wikipedia.org/wiki/One_Note_Samba" },
-      { "title": "Well, You Needn't", "artist": "Thelonious Monk", "note": "Angular Monk dominant ♭5 voicings", "url": "https://en.wikipedia.org/wiki/Well,_You_Needn%27t" }
+      { "title": "One Note Samba", "artist": "Antônio Carlos Jobim", "note": "Smooth chromatic dominant-♭5 bossa descent" },
+      { "title": "Well, You Needn't", "artist": "Thelonious Monk", "note": "Angular Monk dominant ♭5 voicings" }
     ],
     "7alt": [
-      { "title": "Round Midnight", "artist": "Thelonious Monk", "note": "Rich altered dominants resolving into E♭ minor", "url": "https://en.wikipedia.org/wiki/%27Round_Midnight_(song)" },
-      { "title": "Stella by Starlight", "artist": "Jazz Standard", "note": "Maximum V7alt jazz tension before resolution", "url": "https://en.wikipedia.org/wiki/Stella_by_Starlight" }
+      { "title": "'Round Midnight", "artist": "Thelonious Monk", "note": "Rich altered dominants resolving into minor" },
+      { "title": "Stella by Starlight", "artist": "Jazz Standard", "note": "Maximum V7alt jazz tension before resolution" }
     ],
     "sowhat": [
-      { "title": "So What", "artist": "Miles Davis (Bill Evans on piano)", "note": "The exact 5-note quartal voicing (4th–4th–4th–M3) that named this chord", "url": "https://en.wikipedia.org/wiki/So_What_chord" },
-      { "title": "Impressions", "artist": "John Coltrane / McCoy Tyner", "note": "Modal quartal piano comping inspired by So What", "url": "https://en.wikipedia.org/wiki/Impressions_(John_Coltrane_album)" }
+      { "title": "So What", "artist": "Miles Davis (Bill Evans)", "note": "The exact 5-note quartal voicing (4th–4th–4th–M3) that named this chord" },
+      { "title": "Impressions", "artist": "John Coltrane / McCoy Tyner", "note": "Modal quartal piano comping inspired by So What" }
     ],
     "rootless_a": [
-      { "title": "Autumn Leaves (Bill Evans Trio)", "artist": "Bill Evans", "note": "Left-hand Type A (3–5–7–9) rootless jazz piano comping", "url": "https://en.wikipedia.org/wiki/Bill_Evans" },
+      { "title": "Autumn Leaves (Bill Evans Trio)", "artist": "Bill Evans", "note": "Left-hand Type A (3–5–7–9) rootless jazz piano comping" },
       { "title": "All the Things You Are", "artist": "Wynton Kelly / Red Garland", "note": "Effortless voice-led ii–V–I piano comping" }
     ],
     "rootless_b": [
-      { "title": "Waltz for Debby", "artist": "Bill Evans", "note": "Left-hand Type B (7–9–3–5) smooth chord connections", "url": "https://en.wikipedia.org/wiki/Waltz_for_Debby_(composition)" },
-      { "title": "Someday My Prince Will Come", "artist": "Miles Davis / Wynton Kelly", "note": "Seamless alternating Type A & Type B voicings", "url": "https://en.wikipedia.org/wiki/Some_Day_My_Prince_Will_Come" }
+      { "title": "Waltz for Debby", "artist": "Bill Evans", "note": "Left-hand Type B (7–9–3–5) smooth chord connections" },
+      { "title": "Someday My Prince Will Come", "artist": "Miles Davis / Wynton Kelly", "note": "Seamless alternating Type A & Type B voicings" }
     ]
   },
   "arpeggios": {
     "triad_up": [
-      { "title": "Prelude in C Major (BWV 846)", "artist": "J. S. Bach", "note": "Pure ascending broken-chord meditation", "url": "https://en.wikipedia.org/wiki/Prelude_and_Fugue_in_C_major,_BWV_846" },
-      { "title": "Moonlight Sonata, Mvt. 1", "artist": "Ludwig van Beethoven", "note": "Iconic triplet ascending triad ostinato", "url": "https://en.wikipedia.org/wiki/Piano_Sonata_No._14_(Beethoven)" }
+      { "title": "Prelude in C Major (BWV 846)", "artist": "J. S. Bach", "note": "Pure ascending broken-chord meditation" },
+      { "title": "Moonlight Sonata, Mvt. 1", "artist": "Ludwig van Beethoven", "note": "Iconic triplet ascending triad ostinato" }
     ],
     "triad_updown": [
-      { "title": "Clocks", "artist": "Coldplay", "note": "Hypnotic up-and-down triad piano riff", "url": "https://en.wikipedia.org/wiki/Clocks_(song)" },
-      { "title": "Étude Op. 25, No. 1 ('Aeolian Harp')", "artist": "Frédéric Chopin", "note": "Shimmering up-and-down arpeggio waves", "url": "https://en.wikipedia.org/wiki/%C3%89tude_Op._25,_No._1_(Chopin)" }
+      { "title": "Clocks", "artist": "Coldplay", "note": "Hypnotic up-and-down triad piano riff" },
+      { "title": "Étude Op. 25, No. 1 ('Aeolian Harp')", "artist": "Frédéric Chopin", "note": "Shimmering up-and-down arpeggio waves" }
     ],
     "triad_2oct": [
-      { "title": "Moonlight Sonata, Mvt. 3", "artist": "Ludwig van Beethoven", "note": "Blazing multi-octave broken chords", "url": "https://en.wikipedia.org/wiki/Piano_Sonata_No._14_(Beethoven)" },
-      { "title": "Liebestraum No. 3", "artist": "Franz Liszt", "note": "Sweeping romantic two-octave arpeggios", "url": "https://en.wikipedia.org/wiki/Liebestr%C3%A4ume" }
+      { "title": "Moonlight Sonata, Mvt. 3", "artist": "Ludwig van Beethoven", "note": "Blazing multi-octave broken chords" },
+      { "title": "Liebestraum No. 3", "artist": "Franz Liszt", "note": "Sweeping romantic two-octave arpeggios" }
     ],
     "alberti": [
-      { "title": "Piano Sonata No. 16 in C Major (K. 545)", "artist": "Wolfgang Amadeus Mozart", "note": "The most famous Alberti bass (1–5–3–5) in classical music", "url": "https://en.wikipedia.org/wiki/Piano_Sonata_No._16_(Mozart)" },
-      { "title": "Sonatina in C Major, Op. 36 No. 1", "artist": "Muzio Clementi", "note": "Textbook classical left-hand Alberti accompaniment", "url": "https://en.wikipedia.org/wiki/Alberti_bass" }
+      { "title": "Piano Sonata No. 16 in C Major (K. 545)", "artist": "W. A. Mozart", "note": "The most famous Alberti bass (1–5–3–5) in classical music" },
+      { "title": "Sonatina in C Major, Op. 36 No. 1", "artist": "Muzio Clementi", "note": "Textbook classical left-hand Alberti accompaniment" }
     ],
     "ballad_spread": [
-      { "title": "Someone Like You", "artist": "Adele", "note": "1–5–8–10 open left-hand pop ballad spread", "url": "https://en.wikipedia.org/wiki/Someone_Like_You_(Adele_song)" },
-      { "title": "River Flows in You", "artist": "Yiruma", "note": "Expressive wide contemporary piano arpeggios", "url": "https://en.wikipedia.org/wiki/River_Flows_in_You" }
+      { "title": "Someone Like You", "artist": "Adele", "note": "1–5–8–10 open left-hand pop ballad spread" },
+      { "title": "River Flows in You", "artist": "Yiruma", "note": "Expressive wide contemporary piano arpeggios" }
     ],
     "waltz_arp": [
-      { "title": "Waltz in A Minor (B. 150)", "artist": "Frédéric Chopin", "note": "Graceful 3/4 bass-chord-chord waltz pulse", "url": "https://en.wikipedia.org/wiki/Waltzes_(Chopin)" },
-      { "title": "Gymnopédie No. 1", "artist": "Erik Satie", "note": "Floating 3/4 root-to-chord accompaniment", "url": "https://en.wikipedia.org/wiki/Gymnop%C3%A9dies" }
+      { "title": "Waltz in A Minor (B. 150)", "artist": "Frédéric Chopin", "note": "Graceful 3/4 bass-chord-chord waltz pulse" },
+      { "title": "Gymnopédie No. 1", "artist": "Erik Satie", "note": "Floating 3/4 root-to-chord accompaniment" }
     ],
     "seventh_sweep": [
-      { "title": "Clair de Lune", "artist": "Claude Debussy", "note": "Flowing impressionist 7th-chord arpeggios", "url": "https://en.wikipedia.org/wiki/Suite_bergamasque" },
-      { "title": "Giant Steps (Jazz Improv Drills)", "artist": "John Coltrane", "note": "1–3–5–7 digital patterns outlining rapid chord changes", "url": "https://en.wikipedia.org/wiki/Giant_Steps" }
+      { "title": "Clair de Lune", "artist": "Claude Debussy", "note": "Flowing impressionist 7th-chord arpeggios" },
+      { "title": "Giant Steps (Jazz Improv Drills)", "artist": "John Coltrane", "note": "1–3–5–7 digital patterns outlining rapid chord changes" }
     ],
     "jazz_9th": [
-      { "title": "Misty (Piano Intro)", "artist": "Erroll Garner", "note": "Sweeping 1–3–5–7–9 romantic jazz flourishes", "url": "https://en.wikipedia.org/wiki/Misty_(song)" },
+      { "title": "Misty (Piano Intro)", "artist": "Erroll Garner", "note": "Sweeping 1–3–5–7–9 romantic jazz flourishes" },
       { "title": "Prelude to a Kiss", "artist": "Duke Ellington / Bill Evans", "note": "Color-rich 9th arpeggio extensions" }
     ],
     "diatonic_3rds": [
-      { "title": "Étude Op. 25, No. 6", "artist": "Frédéric Chopin", "note": "Virtuoso chromatic & diatonic thirds study", "url": "https://en.wikipedia.org/wiki/%C3%89tude_Op._25,_No._6_(Chopin)" },
-      { "title": "School of Velocity, Op. 299", "artist": "Carl Czerny", "note": "Classic broken-thirds agility exercises", "url": "https://en.wikipedia.org/wiki/Carl_Czerny" }
+      { "title": "Étude Op. 25, No. 6", "artist": "Frédéric Chopin", "note": "Virtuoso chromatic & diatonic thirds study" },
+      { "title": "School of Velocity, Op. 299", "artist": "Carl Czerny", "note": "Classic broken-thirds agility exercises" }
     ],
     "diatonic_4ths": [
-      { "title": "Passion Dance", "artist": "McCoy Tyner", "note": "Explosive pentatonic & diatonic 4ths modal jazz runs", "url": "https://en.wikipedia.org/wiki/The_Real_McCoy_(album)" },
+      { "title": "Passion Dance", "artist": "McCoy Tyner", "note": "Explosive pentatonic & diatonic 4ths modal jazz runs" },
       { "title": "So What (Solo Phrasing)", "artist": "Bill Evans / Herbie Hancock", "note": "Modern quartal melodic sequences" }
     ],
     "pendulum": [
-      { "title": "Metamorphosis One", "artist": "Philip Glass", "note": "Hypnotic minimalist rocking ostinato", "url": "https://en.wikipedia.org/wiki/Solo_Piano_(Philip_Glass_album)" },
-      { "title": "Nuvole Bianche", "artist": "Ludovico Einaudi", "note": "Meditative repeating pendulum piano figures", "url": "https://en.wikipedia.org/wiki/Nuvole_Bianche" }
+      { "title": "Metamorphosis One", "artist": "Philip Glass", "note": "Hypnotic minimalist rocking ostinato" },
+      { "title": "Nuvole Bianche", "artist": "Ludovico Einaudi", "note": "Meditative repeating pendulum piano figures" }
     ],
     "oct_bounce": [
-      { "title": "The Entertainer", "artist": "Scott Joplin", "note": "Classic ragtime / stride bass-to-chord bounce", "url": "https://en.wikipedia.org/wiki/The_Entertainer" },
-      { "title": "Handful of Keys", "artist": "Fats Waller", "note": "Iconic Harlem stride piano left-hand leaps", "url": "https://en.wikipedia.org/wiki/Stride_(music)" }
+      { "title": "The Entertainer", "artist": "Scott Joplin", "note": "Classic ragtime / stride bass-to-chord bounce" },
+      { "title": "Handful of Keys", "artist": "Fats Waller", "note": "Iconic Harlem stride piano left-hand leaps" }
     ],
     "hanon_1": [
-      { "title": "The Virtuoso Pianist, Exercise No. 1", "artist": "Charles-Louis Hanon", "note": "The world's most practiced 5-finger independence drill", "url": "https://en.wikipedia.org/wiki/The_Virtuoso_Pianist_in_60_Exercises" },
-      { "title": "Invention No. 1 in C Major (BWV 772)", "artist": "J. S. Bach", "note": "Applies 5-finger sequential motifs musically", "url": "https://en.wikipedia.org/wiki/Inventions_and_Sinfonias_(Bach)" }
+      { "title": "The Virtuoso Pianist, Exercise No. 1", "artist": "Charles-Louis Hanon", "note": "The world's most practiced 5-finger independence drill" },
+      { "title": "Invention No. 1 in C Major (BWV 772)", "artist": "J. S. Bach", "note": "Applies 5-finger sequential motifs musically" }
     ],
     "turn_ornament": [
-      { "title": "Piano Sonata in C Major (K. 330)", "artist": "Wolfgang Amadeus Mozart", "note": "Delicate classical grupetto / turn ornaments", "url": "https://en.wikipedia.org/wiki/Ornament_(music)" },
-      { "title": "Nocturne in E♭ Major, Op. 9 No. 2", "artist": "Frédéric Chopin", "note": "Lyrical expressive melodic turns", "url": "https://en.wikipedia.org/wiki/Nocturnes,_Op._9_(Chopin)" }
+      { "title": "Piano Sonata in C Major (K. 330)", "artist": "W. A. Mozart", "note": "Delicate classical grupetto / turn ornaments" },
+      { "title": "Nocturne in E♭ Major, Op. 9 No. 2", "artist": "Frédéric Chopin", "note": "Lyrical expressive melodic turns" }
     ]
   }
 }

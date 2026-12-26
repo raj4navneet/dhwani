@@ -96,6 +96,8 @@ export function buildTutorSteps() {
   const sc = getScaleMeta(state.scaleAId);
   const pcs = [...state.scaleAPcs].sort((a, b) => a - b);
   const useFlats = sc.useFlats;
+  const lhBase = state.keyCount === 49 ? (state.lhBaseOct ?? 48) : 48;
+  const rhBase = state.keyCount === 49 ? (state.rhBaseOct ?? 60) : 60;
 
   if (state.practiceMode === "scale") {
     const fData = generateScaleFingerings(pcs, state.root);
@@ -106,8 +108,8 @@ export function buildTutorSteps() {
     const lhFull = [...fData.lh, ...fData.lh.slice(0, -1).reverse()];
 
     fullRel.forEach((rel, idx) => {
-      const rhMidi = 60 + state.root + rel;
-      const lhMidi = 48 + state.root + rel;
+      const rhMidi = rhBase + state.root + rel;
+      const lhMidi = lhBase + state.root + rel;
       const fingers = [];
       const notes = [];
       if (state.hand === "rh" || state.hand === "both") {
@@ -135,15 +137,15 @@ export function buildTutorSteps() {
     const invLabels = ["Root Pos", "1st Inv", "2nd Inv", "3rd Inv"];
 
     invOrder.forEach(inv => {
-      const rhNotes = getChordVoicingNotes(ch, state.root, inv, 60);
-      const lhNotes = getChordVoicingNotes(ch, state.root, inv, 48);
+      const rhNotes = getChordVoicingNotes(ch, state.root, inv, rhBase);
+      const lhNotes = getChordVoicingNotes(ch, state.root, inv, lhBase);
       const rhF = getChordFingerings(rhNotes.length, "rh", inv);
       const lhF = getChordFingerings(lhNotes.length, "lh", inv);
       const notes = [];
       const fingers = [];
 
       if (state.hand === "lh" || state.hand === "both") {
-        const lhPlay = state.hand === "both" ? [48 + state.root] : lhNotes;
+        const lhPlay = state.hand === "both" ? [lhBase + state.root] : lhNotes;
         const lhPlayF = state.hand === "both" ? [5] : lhF;
         lhPlay.forEach((m, i) => { notes.push(m); fingers.push({ midi: m, f: lhPlayF[i] || 5, hand: "lh" }); });
       }
@@ -161,8 +163,8 @@ export function buildTutorSteps() {
     const arp = getArpMeta(state.arpId);
     const arpF = getArpFingeringsForKey(arp, pcs, state.root);
     arp.degrees.forEach((deg, idx) => {
-      const rhMidi = scaleDegreeToMidi(pcs, state.root, deg, 60);
-      const lhMidi = scaleDegreeToMidi(pcs, state.root, deg, 48);
+      const rhMidi = scaleDegreeToMidi(pcs, state.root, deg, rhBase);
+      const lhMidi = scaleDegreeToMidi(pcs, state.root, deg, lhBase);
       const notes = [];
       const fingers = [];
       if (state.hand === "lh" || state.hand === "both") {
@@ -494,7 +496,54 @@ function matchesChordOrGroup(reqNotes, heldSet) {
   return false;
 }
 
+export function maybeSwitchDynamicOctave(playedMidi) {
+  if (state.keyCount !== 49) return false;
+  if (((playedMidi % 12) + 12) % 12 !== state.root) return false;
+
+  const curStep = state.tutorSteps[state.tutorIdx];
+  // Never steal a root press that is the exact currently-expected note (e.g., octave turnaround peak)
+  if (state.tutorIdx > 0 && curStep && curStep.notes.includes(playedMidi)) return false;
+  // Mid-run (past step 1), only allow switching if the pressed root isn't part of the current run's notes
+  if (state.tutorIdx > 1 && state.tutorSteps.some(s => s.notes.includes(playedMidi))) return false;
+
+  const pressedBase = playedMidi - state.root;
+  let changed = false;
+  let toastMsg = "";
+
+  if (state.hand === "lh" || state.hand === "both") {
+    if (pressedBase === 36 && state.lhBaseOct !== 36) {
+      state.lhBaseOct = 36;
+      changed = true;
+      toastMsg = `LH → Edge Octave (${noteNameMidi(playedMidi)})`;
+    } else if (pressedBase === 48 && state.lhBaseOct !== 48) {
+      state.lhBaseOct = 48;
+      changed = true;
+      toastMsg = `LH → Middle Octave (${noteNameMidi(playedMidi)})`;
+    }
+  }
+
+  if (state.hand === "rh" || state.hand === "both") {
+    if (pressedBase === 72 && state.rhBaseOct !== 72) {
+      state.rhBaseOct = 72;
+      changed = true;
+      toastMsg = `RH → Edge Octave (${noteNameMidi(playedMidi)})`;
+    } else if (pressedBase === 60 && state.rhBaseOct !== 60) {
+      state.rhBaseOct = 60;
+      changed = true;
+      toastMsg = `RH → Middle Octave (${noteNameMidi(playedMidi)})`;
+    }
+  }
+
+  if (changed) {
+    buildTutorSteps();
+    tutorCbs.onVisualRefresh();
+    if (toastMsg) showToast(toastMsg);
+  }
+  return changed;
+}
+
 export function evaluateTutorInput(playedMidi) {
+  maybeSwitchDynamicOctave(playedMidi);
   if (state.tutorIdx >= state.tutorSteps.length) return;
 
   const step = state.tutorSteps[state.tutorIdx];

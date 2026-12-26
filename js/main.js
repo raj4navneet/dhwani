@@ -213,12 +213,36 @@ function renderInspector() {
   });
 
   const songsListEl = document.getElementById("popularSongsList");
+  const songsHintEl = document.getElementById("songsContextHint");
   if (songsListEl) {
-    const songs = state.practiceMode === "scale"
+    const activeId = state.practiceMode === "scale"
+      ? state.scaleAId
+      : state.practiceMode === "chord"
+        ? state.chordAId
+        : state.arpId;
+    const keyLookup = `${state.practiceMode}:${activeId}:${state.root}`;
+    const exactKeySongs = library.songs.byKey?.[keyLookup];
+    const fallbackSongs = state.practiceMode === "scale"
       ? (library.songs.scales?.[state.scaleAId] || [])
       : state.practiceMode === "chord"
         ? (library.songs.chords?.[state.chordAId] || [])
         : (library.songs.arpeggios?.[state.arpId] || []);
+    const songs = (Array.isArray(exactKeySongs) && exactKeySongs.length > 0) ? exactKeySongs : fallbackSongs;
+    const rootDisplay = names[state.root];
+
+    if (songsHintEl) {
+      if (exactKeySongs && exactKeySongs.length > 0) {
+        const modeWord = state.practiceMode === "scale"
+          ? scMeta.name.split(" (")[0]
+          : state.practiceMode === "chord"
+            ? getChordMeta(state.chordAId).symbol || "Major"
+            : getArpMeta(state.arpId).name;
+        songsHintEl.textContent = `In ${rootDisplay} ${modeWord} • Google ↗`;
+      } else {
+        songsHintEl.textContent = `Examples • Google ↗`;
+      }
+    }
+
     songsListEl.innerHTML = "";
     if (songs.length === 0) {
       const li = document.createElement("li");
@@ -228,20 +252,16 @@ function renderInspector() {
     } else {
       songs.forEach(s => {
         const li = document.createElement("li");
-        if (s.url) {
-          const a = document.createElement("a");
-          a.className = "song-link";
-          a.href = s.url;
-          a.target = "_blank";
-          a.rel = "noopener noreferrer";
-          a.textContent = s.title;
-          li.appendChild(a);
-        } else {
-          const span = document.createElement("span");
-          span.className = "song-title";
-          span.textContent = s.title;
-          li.appendChild(span);
-        }
+        const query = s.searchQuery || `${s.title}${s.artist ? ` ${s.artist}` : ""} song`;
+        const a = document.createElement("a");
+        a.className = "song-link";
+        a.href = `https://www.google.com/search?q=${encodeURIComponent(query)}`;
+        a.target = "_blank";
+        a.rel = "noopener noreferrer";
+        a.title = `Search Google for "${s.title}"`;
+        a.textContent = s.title;
+        li.appendChild(a);
+
         if (s.artist) {
           const artist = document.createElement("span");
           artist.className = "song-artist";
@@ -861,7 +881,12 @@ function wireEvents() {
     state.scaleBPcs = [...getScaleMeta(state.scaleBId).pcs];
     renderAll(false);
   });
-  document.getElementById("selRoot").addEventListener("change", e => { state.root = parseInt(e.target.value, 10); renderAll(true, 30); });
+  document.getElementById("selRoot").addEventListener("change", e => {
+    state.root = parseInt(e.target.value, 10);
+    state.lhBaseOct = 48;
+    state.rhBaseOct = 60;
+    renderAll(true, 30);
+  });
   document.getElementById("selLabelMode").addEventListener("change", e => { state.labelMode = e.target.value; renderCircle(); });
   document.getElementById("inpBpm").addEventListener("change", e => {
     state.bpm = Math.max(40, Math.min(200, parseInt(e.target.value, 10) || 84));
@@ -904,6 +929,11 @@ function wireEvents() {
   document.getElementById("selTimbre").addEventListener("change", e => { state.timbre = e.target.value; });
   document.getElementById("selKeyRange").addEventListener("change", e => {
     state.keyCount = parseInt(e.target.value, 10);
+    if (state.keyCount !== 49) {
+      state.lhBaseOct = 48;
+      state.rhBaseOct = 60;
+    }
+    buildTutorSteps();
     buildPianoDOM();
     updateFirmwareBanner();
     if (document.getElementById("chkAutoSync").checked) scheduleHardwareSync(false, 60);
