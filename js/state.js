@@ -53,6 +53,7 @@ export const state = {
   notationView: "cascade", // "cascade" | "rainbow"
   uiTheme: "ebony",        // "ebony" | "classic-blue"
   hoverChordPcs: null,
+  hoverChordMidis: null,
   playingMidiNotes: new Set(),
   // Tutor
   hand: "rh",

@@ -12,7 +12,8 @@ import { saveBrowserProgress, writeProgressToLinkedFile } from "./storage.js";
 let tutorCbs = {
   onTriggerTimedNote: () => {},
   onVisualRefresh: () => {},
-  onProgressUpdated: () => {}
+  onProgressUpdated: () => {},
+  onTargetNotesChanged: () => {}
 };
 
 export function initTutorCallbacks(cbs) {
@@ -303,6 +304,7 @@ export function applyKeyFingersAndTarget() {
   const showF = document.getElementById("chkShowFingers").checked;
   const curStep = (state.tutorActive && state.tutorIdx < state.tutorSteps.length) ? state.tutorSteps[state.tutorIdx] : null;
   const targetSet = new Set(curStep ? curStep.notes : []);
+  tutorCbs.onTargetNotesChanged([...targetSet]);
 
   const fingerMap = new Map();
   if (curStep) {

@@ -14,7 +14,7 @@ import {
 } from "./storage.js";
 import {
   initMidiCallbacks, updateFirmwareBanner, scheduleHardwareSync, syncHardwareLights,
-  sendLiveNoteFlash, connectUsbMidi, connectBleMidi, bindSelectedMidiPorts
+  sendLiveNoteFlash, setHardwareTargetNotes, connectUsbMidi, connectBleMidi, bindSelectedMidiPorts
 } from "./midi-roli.js";
 import { initCircleCallbacks, renderCircle } from "./circle.js";
 import {
@@ -232,13 +232,20 @@ function renderInspector() {
       const btn = document.createElement("button");
       btn.className = "chord-chip";
       btn.textContent = ch.name;
-      btn.addEventListener("mouseenter", () => { state.hoverChordPcs = ch.pcs; renderCircle(); });
-      btn.addEventListener("mouseleave", () => { state.hoverChordPcs = null; renderCircle(); });
+      const chordMidis = ch.pcs.map(p => (48 + state.root) + p + (p < ch.rootPc ? 12 : 0));
+      btn.addEventListener("mouseenter", () => {
+        state.hoverChordPcs = ch.pcs;
+        state.hoverChordMidis = new Set(chordMidis);
+        renderPlayingState();
+      });
+      btn.addEventListener("mouseleave", () => {
+        state.hoverChordPcs = null;
+        state.hoverChordMidis = null;
+        renderPlayingState();
+      });
       btn.addEventListener("click", () => {
-        const base = 48 + state.root;
-        ch.pcs.forEach((p, idx) => {
-          const midi = base + p + (p < ch.rootPc ? 12 : 0);
-          setTimeout(() => triggerTimedNote(midi, 620, 0.72), idx * 22);
+        chordMidis.forEach((midi, idx) => {
+          setTimeout(() => triggerTimedNote(midi, 900, 0.76), idx * 25);
         });
       });
       chordRow.appendChild(btn);
@@ -252,6 +259,7 @@ function buildPianoDOM() {
   const container = document.getElementById("pianoKeys");
   container.innerHTML = "";
   container.dataset.keytheme = state.keyTheme;
+  container.style.setProperty("--play-color", state.playColor);
 
   const { start, count } = getKeyboardBounds();
   const whiteNotes = [];
@@ -331,6 +339,7 @@ function renderPlayingState() {
   document.querySelectorAll("#pianoKeys [data-midi]").forEach(el => {
     const m = parseInt(el.dataset.midi, 10);
     el.classList.toggle("active-play", state.playingMidiNotes.has(m));
+    el.classList.toggle("chord-preview", Boolean(state.hoverChordMidis && state.hoverChordMidis.has(m)));
   });
   const readout = document.getElementById("activeNotesReadout");
   if (state.playingMidiNotes.size === 0) {
@@ -699,7 +708,11 @@ function wireEvents() {
   });
   document.getElementById("colRoot").addEventListener("input", e => { state.rootColor = e.target.value; renderAll(true, 140); });
   document.getElementById("colScale").addEventListener("input", e => { state.scaleColor = e.target.value; renderAll(true, 140); });
-  document.getElementById("colPlay").addEventListener("input", e => { state.playColor = e.target.value; buildPianoDOM(); });
+  document.getElementById("colPlay").addEventListener("input", e => {
+    state.playColor = e.target.value;
+    document.getElementById("pianoKeys").style.setProperty("--play-color", state.playColor);
+    renderPlayingState();
+  });
   document.getElementById("selLightProto").addEventListener("change", e => {
     const v = e.target.value;
     const lbl = document.getElementById("lblDeviceTarget");
@@ -801,7 +814,8 @@ async function boot() {
   initTutorCallbacks({
     onTriggerTimedNote: triggerTimedNote,
     onVisualRefresh: renderCircle,
-    onProgressUpdated: () => { renderProgressView(); renderLibrary(); }
+    onProgressUpdated: () => { renderProgressView(); renderLibrary(); },
+    onTargetNotesChanged: notes => { if (document.getElementById("chkFlashLive").checked) setHardwareTargetNotes(notes); }
   });
 
   populateSelectors();

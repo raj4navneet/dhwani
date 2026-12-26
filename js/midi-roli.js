@@ -122,6 +122,39 @@ export function scheduleHardwareSync(clearOnly = false, delayMs = 90) {
   state.syncDebounceTimer = setTimeout(() => syncHardwareLights(clearOnly), delayMs);
 }
 
+const activeHwTargets = new Set();
+
+function sendBlocksdFrame(clearOnly = false) {
+  const targetVal = document.getElementById("inpDeviceTarget").value.trim();
+  const wsUrl = targetVal.startsWith("ws") ? targetVal : "ws://127.0.0.1:8765";
+  const { start, count } = getKeyboardBounds();
+  const relPcs = getActiveRelPcs();
+  const scaleSet = new Set(relPcs.map(p => (p + state.root) % 12));
+  const colors = [];
+  for (let i = 0; i < count; i++) {
+    const midi = start + i;
+    const pc = midi % 12;
+    if (clearOnly) colors.push("#000000");
+    else if (state.playingMidiNotes.has(midi) || activeHwTargets.has(midi)) colors.push(state.playColor);
+    else if (pc === state.root) colors.push(state.rootColor);
+    else if (scaleSet.has(pc)) colors.push(state.scaleColor);
+    else colors.push("#000000");
+  }
+  const frame = JSON.stringify({ type: "key_frame", key_count: count, colors });
+  try {
+    if (!state.blocksdWs || state.blocksdWs.readyState > 1) {
+      state.blocksdWs = new WebSocket(wsUrl);
+      state.blocksdWs.onopen = () => { state.blocksdWs.send(frame); logHex("blocksd WS TX", `Sent ${count}-key frame`); };
+      state.blocksdWs.onerror = () => logHex("blocksd WS ERR", `Could not reach ${wsUrl}`);
+    } else if (state.blocksdWs.readyState === 0) {
+      state.blocksdWs.onopen = () => { state.blocksdWs.send(frame); logHex("blocksd WS TX", `Sent ${count}-key frame`); };
+    } else {
+      state.blocksdWs.send(frame);
+      logHex("blocksd WS TX", `Sent ${count}-key frame`);
+    }
+  } catch (err) { logHex("blocksd WS ERR", err.message); }
+}
+
 export async function syncHardwareLights(clearOnly = false) {
   const mySeq = ++state.syncSeq;
   const proto = document.getElementById("selLightProto").value;
@@ -168,26 +201,7 @@ export async function syncHardwareLights(clearOnly = false) {
       await sendRawMidi(buildRoliSetConfigPacket(devIdx, 35, rootArgb));
     }
   } else if (proto === "blocksd_ws") {
-    const wsUrl = targetVal.startsWith("ws") ? targetVal : "ws://127.0.0.1:8765";
-    const colors = [];
-    for (let i = 0; i < count; i++) {
-      const pc = (start + i) % 12;
-      if (clearOnly) colors.push("#000000");
-      else if (pc === state.root) colors.push(state.rootColor);
-      else if (scaleSet.has(pc)) colors.push(state.scaleColor);
-      else colors.push("#000000");
-    }
-    const frame = JSON.stringify({ type: "key_frame", key_count: count, colors });
-    try {
-      if (!state.blocksdWs || state.blocksdWs.readyState !== 1) {
-        state.blocksdWs = new WebSocket(wsUrl);
-        state.blocksdWs.onopen = () => { state.blocksdWs.send(frame); logHex("blocksd WS TX", `Sent ${count}-key frame`); };
-        state.blocksdWs.onerror = () => logHex("blocksd WS ERR", `Could not reach ${wsUrl}`);
-      } else {
-        state.blocksdWs.send(frame);
-        logHex("blocksd WS TX", `Sent ${count}-key frame`);
-      }
-    } catch (err) { logHex("blocksd WS ERR", err.message); }
+    sendBlocksdFrame(clearOnly);
   } else if (proto === "midi_note") {
     const ch = Math.max(0, Math.min(15, (parseInt(targetVal, 10) || 1) - 1));
     for (let i = 0; i < count; i++) {
@@ -204,9 +218,32 @@ export async function syncHardwareLights(clearOnly = false) {
 }
 
 export function sendLiveNoteFlash(midi, isOn) {
-  if (document.getElementById("selLightProto").value === "midi_note") {
-    const ch = Math.max(0, Math.min(15, (parseInt(document.getElementById("inpDeviceTarget").value, 10) || 1) - 1));
-    sendRawMidi([isOn ? (0x90 | ch) : (0x80 | ch), midi, isOn ? 110 : 0]);
+  const proto = document.getElementById("selLightProto").value;
+  if (proto === "blocksd_ws") {
+    sendBlocksdFrame(false);
+    return;
+  }
+  if (proto === "midi_note" || proto === "roli_sysex") {
+    const ch = proto === "midi_note"
+      ? Math.max(0, Math.min(15, (parseInt(document.getElementById("inpDeviceTarget").value, 10) || 1) - 1))
+      : 0;
+    sendRawMidi([isOn ? (0x90 | ch) : (0x80 | ch), midi, isOn ? 115 : 0]);
+  }
+}
+
+export function setHardwareTargetNotes(targetMidis = []) {
+  const next = new Set(targetMidis);
+  for (const m of [...activeHwTargets]) {
+    if (!next.has(m)) {
+      activeHwTargets.delete(m);
+      sendLiveNoteFlash(m, false);
+    }
+  }
+  for (const m of next) {
+    if (!activeHwTargets.has(m)) {
+      activeHwTargets.add(m);
+      sendLiveNoteFlash(m, true);
+    }
   }
 }
 
