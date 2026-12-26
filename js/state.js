@@ -5,6 +5,22 @@ export const DEGREES    = ["1","♭2","2","♭3","3","4","♯4","5","♭6","6","
 export const CHINESE_PENT = { 0: "Gōng 宫", 2: "Shāng 商", 4: "Jué 角", 7: "Zhǐ 徵", 9: "Yǔ 羽" };
 export const BLACK_PCS  = new Set([1, 3, 6, 8, 10]);
 
+// ROLI Brightkey™ full-spectrum pitch-class colors (C..B)
+export const ROLI_RAINBOW = [
+  "#ff3b5c", // C  - Ruby Red
+  "#ff6438", // C# - Coral
+  "#ff8a1f", // D  - Orange
+  "#ffb320", // D# - Gold
+  "#ffd60a", // E  - Yellow
+  "#2ed573", // F  - Emerald
+  "#00d2a8", // F# - Mint
+  "#00c2ff", // G  - Sky Cyan
+  "#2f8bff", // G# - Azure
+  "#4f6bff", // A  - Cobalt Blue
+  "#8b5cf6", // A# - Indigo
+  "#d946ef"  // B  - Electric Violet
+];
+
 export const library = {
   roliFirmwareScales: [],
   scales: [],
@@ -30,14 +46,17 @@ export const state = {
   timbre: "piano",
   bpm: 84,
   keyCount: 49,
-  rootColor: "#f43f5e",
-  scaleColor: "#22d3ee",
+  rootColor: "#ff3b5c",
+  scaleColor: "#00c2ff",
   playColor: "#ffffff",
+  keyTheme: "rainbow",     // "rainbow" | "scale" | "ebony"
+  notationView: "cascade", // "cascade" | "rainbow"
+  uiTheme: "ebony",        // "ebony" | "classic-blue"
   hoverChordPcs: null,
   playingMidiNotes: new Set(),
   // Tutor
-  hand: "rh",       // "rh" | "lh" | "both"
-  tutorMode: "wait",// "wait" | "timed" | "free"
+  hand: "rh",
+  tutorMode: "wait",
   tutorActive: false,
   tutorSteps: [],
   tutorIdx: 0,
@@ -51,7 +70,7 @@ export const state = {
   loopTimer: null,
   loopStep: 0,
   demoTimers: [],
-  // Library view
+  // Browse view
   libType: "scale",
   libCat: "All",
   libQuery: "",
@@ -86,6 +105,13 @@ export function getActiveRelPcs() {
     return [...new Set(ch.intervals.map(iv => iv % 12))].sort((a, b) => a - b);
   }
   return [...state.scaleAPcs].sort((a, b) => a - b);
+}
+
+export function getPitchColor(absPc) {
+  const pc = ((absPc % 12) + 12) % 12;
+  if (state.keyTheme === "rainbow") return ROLI_RAINBOW[pc];
+  if (state.keyTheme === "ebony") return pc === state.root ? "#ff3b5c" : "#faf8f4";
+  return pc === state.root ? state.rootColor : state.scaleColor;
 }
 
 export function noteNameMidi(midi, useFlats = false) {

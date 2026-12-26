@@ -1,6 +1,6 @@
 import {
   state, NOTE_SHARP, NOTE_FLAT, SOLFEGE, DEGREES, CHINESE_PENT,
-  getScaleMeta, getActiveRelPcs
+  getScaleMeta, getActiveRelPcs, getPitchColor
 } from "./state.js";
 
 let circleCbs = {
@@ -63,14 +63,16 @@ export function renderCircle() {
   const halfBox = Math.max(228, outermostR + 18);
   svg.setAttribute("viewBox", `${-halfBox} ${-halfBox} ${halfBox * 2} ${halfBox * 2}`);
 
+  const polyStroke = state.keyTheme === "scale" ? state.scaleColor : "#faf8f4";
+
   let html = `
     <defs>
-      <filter id="glowCyan" x="-30%" y="-30%" width="160%" height="160%">
-        <feGaussianBlur stdDeviation="4" result="blur"/>
+      <filter id="glowSoft" x="-30%" y="-30%" width="160%" height="160%">
+        <feGaussianBlur stdDeviation="3.2" result="blur"/>
         <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
       </filter>
     </defs>
-    <circle cx="0" cy="0" r="${R}" fill="rgba(12,17,30,0.52)" stroke="#26324d" stroke-width="2" />
+    <circle cx="0" cy="0" r="${R}" fill="#0c0c0f" stroke="rgba(255,255,255,0.12)" stroke-width="1.8" />
   `;
 
   const innerR = octRadius(-1, R);
@@ -78,7 +80,7 @@ export function renderCircle() {
     const p1 = polar(i, innerR);
     const p2 = polar(i, outermostR);
     const inScale = setA.has(i);
-    html += `<line x1="${p1.x.toFixed(1)}" y1="${p1.y.toFixed(1)}" x2="${p2.x.toFixed(1)}" y2="${p2.y.toFixed(1)}" stroke="${inScale ? "#2d3b59" : "#182032"}" stroke-width="${inScale ? 1.2 : 0.9}" />`;
+    html += `<line x1="${p1.x.toFixed(1)}" y1="${p1.y.toFixed(1)}" x2="${p2.x.toFixed(1)}" y2="${p2.y.toFixed(1)}" stroke="${inScale ? "rgba(255,255,255,0.14)" : "rgba(255,255,255,0.045)"}" stroke-width="${inScale ? 1.15 : 0.85}" />`;
   }
 
   for (let oct = -1; oct <= maxOct; oct++) {
@@ -86,41 +88,43 @@ export function renderCircle() {
     const isActiveOct = activeOcts.has(oct);
     const isExtended = oct >= 6;
     const isRef = oct === 4;
-    const strokeCol = isActiveOct ? state.scaleColor : isExtended ? "rgba(34,211,238,0.55)" : isRef ? "#3b4c70" : "#212b42";
+    const strokeCol = isActiveOct
+      ? "#faf8f4"
+      : isExtended ? "rgba(250,248,244,0.45)" : isRef ? "rgba(255,255,255,0.22)" : "rgba(255,255,255,0.08)";
     const dash = isExtended ? 'stroke-dasharray="5 4"' : "";
 
-    html += `<circle cx="0" cy="0" r="${rOct}" fill="none" stroke="${strokeCol}" stroke-width="${isActiveOct ? 1.8 : isRef ? 1.3 : 1}" ${dash} />`;
+    html += `<circle cx="0" cy="0" r="${rOct}" fill="none" stroke="${strokeCol}" stroke-width="${isActiveOct ? 1.7 : isRef ? 1.2 : 0.9}" ${dash} />`;
     const lblPt = polar(0.5, rOct);
-    html += `<text x="${lblPt.x.toFixed(1)}" y="${(lblPt.y + 3).toFixed(1)}" text-anchor="middle" fill="${isActiveOct ? "#fff" : isExtended ? state.scaleColor : "#64748b"}" font-size="8.5" font-weight="${isActiveOct || isRef ? 700 : 600}" pointer-events="none">C${oct}</text>`;
+    html += `<text x="${lblPt.x.toFixed(1)}" y="${(lblPt.y + 3).toFixed(1)}" text-anchor="middle" fill="${isActiveOct ? "#ffffff" : isExtended ? "#faf8f4" : "#71717a"}" font-size="8.5" font-weight="${isActiveOct || isRef ? 700 : 600}" pointer-events="none">C${oct}</text>`;
 
     for (const relPc of pcsA) {
       const absPc = (state.root + relPc) % 12;
       const midi = (oct + 1) * 12 + absPc;
       if (midi < 0 || midi > 127) continue;
       const dotPt = polar(relPc, rOct);
-      const dotCol = relPc === 0 ? state.rootColor : state.scaleColor;
-      html += `<circle class="ring-dot" data-midi="${midi}" cx="${dotPt.x.toFixed(1)}" cy="${dotPt.y.toFixed(1)}" r="${relPc === 0 ? 3.4 : 2.5}" fill="${dotCol}" opacity="${isActiveOct ? 0.8 : 0.35}" />`;
+      const dotCol = getPitchColor(absPc);
+      html += `<circle class="ring-dot" data-midi="${midi}" cx="${dotPt.x.toFixed(1)}" cy="${dotPt.y.toFixed(1)}" r="${relPc === 0 ? 3.4 : 2.5}" fill="${dotCol}" opacity="${isActiveOct ? 0.85 : 0.42}" />`;
     }
   }
 
   if (state.compareOpen && pcsB.length >= 2) {
     const ptsB = pcsB.map(p => { const pt = polar(p, R); return `${pt.x.toFixed(1)},${pt.y.toFixed(1)}`; }).join(" ");
-    html += `<polygon points="${ptsB}" fill="rgba(245,158,11,0.09)" stroke="#f59e0b" stroke-width="2.2" stroke-dasharray="7 5" stroke-linejoin="round" pointer-events="none" />`;
+    html += `<polygon points="${ptsB}" fill="rgba(255,176,32,0.08)" stroke="#ffb020" stroke-width="2" stroke-dasharray="7 5" stroke-linejoin="round" pointer-events="none" />`;
   }
   if (pcsA.length >= 2) {
     const ptsA = pcsA.map(p => { const pt = polar(p, R); return `${pt.x.toFixed(1)},${pt.y.toFixed(1)}`; }).join(" ");
-    html += `<polygon points="${ptsA}" fill="rgba(34,211,238,0.08)" stroke="${state.scaleColor}" stroke-width="2.6" stroke-linejoin="round" filter="url(#glowCyan)" pointer-events="none" />`;
+    html += `<polygon points="${ptsA}" fill="rgba(250,248,244,0.05)" stroke="${polyStroke}" stroke-opacity="0.72" stroke-width="2.2" stroke-linejoin="round" filter="url(#glowSoft)" pointer-events="none" />`;
   }
   if (state.hoverChordPcs && state.hoverChordPcs.length >= 3) {
     const ptsC = state.hoverChordPcs.map(p => { const pt = polar(p, R); return `${pt.x.toFixed(1)},${pt.y.toFixed(1)}`; }).join(" ");
-    html += `<polygon points="${ptsC}" fill="rgba(167,139,250,0.26)" stroke="#a78bfa" stroke-width="2.4" stroke-linejoin="round" pointer-events="none" />`;
+    html += `<polygon points="${ptsC}" fill="rgba(139,92,246,0.26)" stroke="#a78bfa" stroke-width="2.4" stroke-linejoin="round" pointer-events="none" />`;
   }
 
   targetMidis.forEach(m => {
     const rel = ((m - state.root) % 12 + 12) % 12;
     const oct = Math.floor(m / 12) - 1;
     const pt = polar(rel, octRadius(oct, R));
-    html += `<circle cx="${pt.x.toFixed(1)}" cy="${pt.y.toFixed(1)}" r="10" fill="rgba(52,211,153,0.22)" stroke="#34d399" stroke-width="2.2" pointer-events="none" />`;
+    html += `<circle cx="${pt.x.toFixed(1)}" cy="${pt.y.toFixed(1)}" r="10.5" fill="rgba(46,213,115,0.22)" stroke="#2ed573" stroke-width="2.2" pointer-events="none" />`;
   });
 
   const activeRelPcs = new Set();
@@ -132,7 +136,7 @@ export function renderCircle() {
       const pt = polar(rel, octRadius(oct, R));
       return `${pt.x.toFixed(1)},${pt.y.toFixed(1)}`;
     }).join(" ");
-    html += `<polyline points="${livePts}" fill="none" stroke="${state.playColor}" stroke-width="1.6" stroke-opacity="0.58" pointer-events="none" />`;
+    html += `<polyline points="${livePts}" fill="none" stroke="${state.playColor}" stroke-width="1.6" stroke-opacity="0.65" pointer-events="none" />`;
   }
   sortedPlaying.forEach(m => {
     const rel = ((m - state.root) % 12 + 12) % 12;
@@ -140,32 +144,35 @@ export function renderCircle() {
     activeRelPcs.add(rel);
     const pt = polar(rel, octRadius(oct, R));
     html += `
-      <circle cx="${pt.x.toFixed(1)}" cy="${pt.y.toFixed(1)}" r="9" fill="none" stroke="${state.playColor}" stroke-width="1.8" opacity="0.7" pointer-events="none" />
-      <circle cx="${pt.x.toFixed(1)}" cy="${pt.y.toFixed(1)}" r="5.5" fill="${state.playColor}" stroke="#07090f" stroke-width="1.4" pointer-events="none" />
+      <circle cx="${pt.x.toFixed(1)}" cy="${pt.y.toFixed(1)}" r="9" fill="none" stroke="${state.playColor}" stroke-width="1.8" opacity="0.78" pointer-events="none" />
+      <circle cx="${pt.x.toFixed(1)}" cy="${pt.y.toFixed(1)}" r="5.5" fill="${state.playColor}" stroke="#09090b" stroke-width="1.4" pointer-events="none" />
     `;
   });
 
   for (let i = 0; i < 12; i++) {
     const pt = polar(i, R);
+    const absPc = (state.root + i) % 12;
     const inA = setA.has(i);
     const inB = state.compareOpen && setB.has(i);
     const isRoot = i === 0;
     const isSounding = activeRelPcs.has(i);
 
-    let fill = "#151d2e", stroke = "#33415c", textCol = "#64748b", r = 17;
+    let fill = "#18181d", stroke = "rgba(255,255,255,0.14)", textCol = "#71717a", r = 17;
     if (inA) {
-      fill = isRoot ? state.rootColor : state.scaleColor;
-      stroke = "#ffffff"; textCol = "#07090f"; r = isRoot ? 20 : 18;
+      fill = getPitchColor(absPc);
+      stroke = isRoot ? "#ffffff" : "rgba(255,255,255,0.75)";
+      textCol = "#09090b";
+      r = isRoot ? 20.5 : 18;
     } else if (inB) {
-      fill = "rgba(245,158,11,0.24)"; stroke = "#f59e0b"; textCol = "#fde68a";
+      fill = "rgba(255,176,32,0.2)"; stroke = "#ffb020"; textCol = "#fde68a";
     }
 
     html += `<g class="node-group" data-pc="${i}" transform="translate(${pt.x.toFixed(1)}, ${pt.y.toFixed(1)})">`;
     if (isSounding) html += `<circle r="${r + 7}" fill="none" stroke="${state.playColor}" stroke-width="2.2" opacity="0.9"/>`;
-    if (inA && inB) html += `<circle r="${r + 4}" fill="none" stroke="#f59e0b" stroke-width="2" stroke-dasharray="4 3"/>`;
+    if (inA && inB) html += `<circle r="${r + 4}" fill="none" stroke="#ffb020" stroke-width="2" stroke-dasharray="4 3"/>`;
     html += `
-      <circle class="node-ring" r="${r}" fill="${isSounding ? state.playColor : fill}" stroke="${stroke}" stroke-width="${inA ? 2 : 1.5}" />
-      <text y="4" text-anchor="middle" fill="${isSounding ? "#07090f" : textCol}" font-size="11" font-weight="700" pointer-events="none">${getNodeLabel(i)}</text>
+      <circle class="node-ring" r="${r}" fill="${isSounding ? state.playColor : fill}" stroke="${stroke}" stroke-width="${isRoot ? 2.4 : inA ? 1.8 : 1.3}" />
+      <text y="4" text-anchor="middle" fill="${isSounding ? "#09090b" : textCol}" font-size="11" font-weight="800" pointer-events="none">${getNodeLabel(i)}</text>
     </g>`;
   }
 

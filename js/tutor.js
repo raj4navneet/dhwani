@@ -1,6 +1,6 @@
 import {
-  state, library, NOTE_SHARP,
-  getScaleMeta, getChordMeta, getArpMeta, getActiveRelPcs,
+  state, library, NOTE_SHARP, ROLI_RAINBOW,
+  getScaleMeta, getChordMeta, getArpMeta, getActiveRelPcs, getPitchColor,
   scaleDegreeToMidi, noteNameMidi, showToast
 } from "./state.js";
 import {
@@ -161,25 +161,99 @@ export function buildTutorSteps() {
   state.tutorIdx = 0;
   state.tutorHits = 0;
   state.tutorMisses = 0;
-  renderStepRibbon();
+  renderTutorStage();
   renderTutorHeaderStats();
   applyKeyFingersAndTarget();
 }
 
-export function renderStepRibbon() {
-  const ribbon = document.getElementById("stepRibbon");
+export function renderTutorStage() {
+  const cascadeEl = document.getElementById("cascadeStage");
+  const ribbonEl = document.getElementById("stepRibbon");
+  if (!cascadeEl || !ribbonEl) return;
+
+  if (state.notationView === "cascade") {
+    cascadeEl.style.display = "flex";
+    ribbonEl.style.display = "none";
+    renderCascadeStage(cascadeEl);
+  } else {
+    cascadeEl.style.display = "none";
+    ribbonEl.style.display = "flex";
+    renderStepRibbon(ribbonEl);
+  }
+}
+
+function renderCascadeStage(el) {
+  const showF = document.getElementById("chkShowFingers")?.checked ?? true;
+  el.innerHTML = `
+    <div class="cascade-hitline"></div>
+    <div class="cascade-lane-labels">${NOTE_SHARP.map(n => `<span>${n}</span>`).join("")}</div>
+  `;
+
+  const visibleCount = 5;
+  const startIdx = Math.min(state.tutorIdx, Math.max(0, state.tutorSteps.length - 1));
+  for (let offset = 0; offset < visibleCount; offset++) {
+    const idx = startIdx + offset;
+    if (idx >= state.tutorSteps.length) break;
+    const st = state.tutorSteps[idx];
+    const bottomPx = 30 + offset * 37;
+    const opacity = Math.max(0.28, 1 - offset * 0.17);
+    const isCurrent = offset === 0;
+
+    // Position blocks cleanly across the 12 pitch-class lanes
+    const uniqueFingers = st.fingers.length > 0 ? st.fingers : st.notes.map(m => ({ midi: m, f: "", hand: "rh" }));
+    // If chord has many notes, group nicely or render each note pill in its pitch lane
+    const renderItems = uniqueFingers.length <= 4 ? uniqueFingers : [uniqueFingers[0], uniqueFingers[uniqueFingers.length - 1]];
+
+    renderItems.forEach(fg => {
+      const pc = ((fg.midi % 12) + 12) % 12;
+      const leftPct = ((pc + 0.5) / 12) * 100;
+      const color = state.keyTheme === "ebony" ? "#faf8f4" : (state.keyTheme === "scale" ? getPitchColor(pc) : ROLI_RAINBOW[pc]);
+      const block = document.createElement("div");
+      block.className = "cascade-block" + (isCurrent && state.tutorActive ? " is-current" : "");
+      block.dataset.idx = idx;
+      block.style.left = `${Math.max(7, Math.min(93, leftPct))}%`;
+      block.style.bottom = `${bottomPx}px`;
+      block.style.opacity = String(opacity);
+      block.style.background = color;
+      block.style.setProperty("--block-color", color);
+
+      const noteTxt = NOTE_SHARP[pc];
+      const fTxt = showF && fg.f ? `<span class="cb-f">${fg.hand === "rh" ? "R" : "L"}${fg.f}</span>` : "";
+      block.innerHTML = `<span>${noteTxt}</span>${fTxt}`;
+      block.addEventListener("click", () => {
+        st.notes.forEach((m, i) => setTimeout(() => tutorCbs.onTriggerTimedNote(m, 420, 0.8), i * 18));
+      });
+      el.appendChild(block);
+    });
+  }
+}
+
+export function renderStepRibbon(ribbon = document.getElementById("stepRibbon")) {
   if (!ribbon) return;
   ribbon.innerHTML = "";
+  const allMidis = state.tutorSteps.flatMap(s => s.notes);
+  const minMidi = allMidis.length ? Math.min(...allMidis) : 60;
+  const maxMidi = allMidis.length ? Math.max(...allMidis) : 72;
+  const span = Math.max(12, maxMidi - minMidi);
+
   state.tutorSteps.forEach((st, idx) => {
+    const primaryMidi = st.notes[st.notes.length - 1] ?? 60;
+    const pc = ((primaryMidi % 12) + 12) % 12;
+    const tileCol = getPitchColor(pc);
+    const liftPx = Math.round(((primaryMidi - minMidi) / span) * 44);
+
     const div = document.createElement("div");
     div.className = "step-tile" + (idx < state.tutorIdx ? " done" : (idx === state.tutorIdx && state.tutorActive ? " current" : ""));
     div.dataset.idx = idx;
+    div.style.setProperty("--tile-color", tileCol);
+    div.style.marginBottom = `${liftPx}px`;
 
     const badges = st.fingers.map(fg =>
       `<span class="f-badge ${fg.hand}">${fg.hand === "rh" ? "R" : "L"}${fg.f}</span>`
     ).join("");
 
     div.innerHTML = `
+      <span class="st-bar"></span>
       <span class="st-note">${idx < state.tutorIdx ? "✓ " : ""}${st.label}</span>
       <span class="st-sub">${st.sub}</span>
       <div class="st-fingers">${badges}</div>
@@ -273,7 +347,7 @@ export function evaluateTutorInput(playedMidi) {
       advanceTutorStep();
     } else {
       state.tutorMisses++;
-      flashWrongTile();
+      flashWrongStep();
       renderTutorHeaderStats();
     }
   } else {
@@ -287,19 +361,18 @@ export function evaluateTutorInput(playedMidi) {
       advanceTutorStep();
     } else if (!isOneOfTargets) {
       state.tutorMisses++;
-      flashWrongTile();
+      flashWrongStep();
       renderTutorHeaderStats();
     }
   }
 }
 
-function flashWrongTile() {
+function flashWrongStep() {
   const tile = document.querySelector(`.step-tile[data-idx="${state.tutorIdx}"]`);
-  if (tile) {
-    tile.classList.remove("wrong");
-    void tile.offsetWidth;
-    tile.classList.add("wrong");
-  }
+  if (tile) { tile.classList.remove("wrong"); void tile.offsetWidth; tile.classList.add("wrong"); }
+  document.querySelectorAll(`.cascade-block[data-idx="${state.tutorIdx}"]`).forEach(b => {
+    b.classList.remove("is-wrong"); void b.offsetWidth; b.classList.add("is-wrong");
+  });
 }
 
 function advanceTutorStep() {
@@ -307,7 +380,7 @@ function advanceTutorStep() {
   if (state.tutorIdx >= state.tutorSteps.length) {
     completeTutorRun(false);
   } else {
-    renderStepRibbon();
+    renderTutorStage();
     renderTutorHeaderStats();
     applyKeyFingersAndTarget();
     tutorCbs.onVisualRefresh();
@@ -320,14 +393,14 @@ export function completeTutorRun(manual = false) {
   const completedBpm = state.bpm;
   recordPracticeCompletion(acc, completedBpm);
 
-  let msg = `🎉 Completed! Accuracy ${acc}%`;
+  let msg = `Completed! Accuracy ${acc}%`;
   const autoBpmOn = document.getElementById("chkAutoBpm").checked;
   const stepBpm = parseInt(document.getElementById("inpBpmStep").value, 10) || 5;
   const maxBpm = parseInt(document.getElementById("inpBpmMax").value, 10) || 130;
   if (autoBpmOn && acc >= 90 && state.bpm < maxBpm) {
     state.bpm = Math.min(maxBpm, state.bpm + stepBpm);
     document.getElementById("inpBpm").value = state.bpm;
-    msg += ` • Auto-BPM ↑ ${state.bpm} BPM!`;
+    msg += ` • Auto-BPM ↑ ${state.bpm}`;
   }
 
   document.getElementById("tutorPrompt").innerHTML = `<strong style="color:var(--emerald);">${msg}</strong>`;
@@ -336,7 +409,7 @@ export function completeTutorRun(manual = false) {
   state.tutorIdx = 0;
   state.tutorHits = 0;
   state.tutorMisses = 0;
-  renderStepRibbon();
+  renderTutorStage();
   renderTutorHeaderStats();
   applyKeyFingersAndTarget();
   tutorCbs.onVisualRefresh();
@@ -414,19 +487,19 @@ export function startStopTutor() {
   state.tutorIdx = 0;
   state.tutorHits = 0;
   state.tutorMisses = 0;
-  btn.classList.add("btn-active");
-  btn.textContent = "■ Stop Practice";
+  btn.classList.add("is-running");
+  btn.textContent = "■ Stop";
 
   if (state.tutorMode === "wait") {
-    document.getElementById("tutorPrompt").innerHTML = `<strong>Wait Mode:</strong> Play the glowing green key(s) using the shown finger`;
+    document.getElementById("tutorPrompt").innerHTML = `<strong>Wait Mode:</strong> Play the highlighted note using the shown finger`;
   } else if (state.tutorMode === "timed") {
-    document.getElementById("tutorPrompt").innerHTML = `<strong>Auto-BPM Mode (${state.bpm} BPM):</strong> Play along with the beat`;
+    document.getElementById("tutorPrompt").innerHTML = `<strong>Auto-BPM (${state.bpm} BPM):</strong> Play along with the pulse`;
     startTimedTutorLoop();
   } else {
-    document.getElementById("tutorPrompt").innerHTML = `<strong>Free Play:</strong> Explore freely — tap <em>+1 Rep</em> when done`;
+    document.getElementById("tutorPrompt").innerHTML = `<strong>Free Play:</strong> Explore freely — click <em>+1 Rep</em> when done`;
   }
 
-  renderStepRibbon();
+  renderTutorStage();
   renderTutorHeaderStats();
   applyKeyFingersAndTarget();
   tutorCbs.onVisualRefresh();
@@ -437,12 +510,12 @@ export function stopTutor() {
   clearTimeout(state.tutorTimedTimer);
   const btn = document.getElementById("btnStartTutor");
   if (btn) {
-    btn.classList.remove("btn-active");
-    btn.textContent = "▶ Practice";
+    btn.classList.remove("is-running");
+    btn.textContent = "▶ Start Practice";
   }
   const prompt = document.getElementById("tutorPrompt");
-  if (prompt) prompt.innerHTML = `Press <strong>▶ Practice</strong> or play keys on your ROLI Piano`;
-  renderStepRibbon();
+  if (prompt) prompt.innerHTML = `Press <strong>▶ Start Practice</strong> or play keys on your ROLI Piano`;
+  renderTutorStage();
   renderTutorHeaderStats();
   applyKeyFingersAndTarget();
   tutorCbs.onVisualRefresh();
@@ -460,7 +533,7 @@ function startTimedTutorLoop() {
       if (state.tutorIdx >= state.tutorSteps.length) {
         completeTutorRun(false);
       } else {
-        renderStepRibbon();
+        renderTutorStage();
         renderTutorHeaderStats();
         applyKeyFingersAndTarget();
         tutorCbs.onVisualRefresh();

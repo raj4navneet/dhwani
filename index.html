@@ -3,46 +3,47 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>ROLI Learn • Semitone Circle Studio</title>
+  <title>ROLI Learn • Semitone Circle</title>
   <link rel="stylesheet" href="./css/styles.css" />
 </head>
 <body>
-  <!-- ================= TOP NAVIGATION BAR ================= -->
+  <!-- ================= TOPBAR ================= -->
   <header class="topbar">
     <div class="brand">
-      <div class="brand-orb">R</div>
+      <div class="brand-mark"><span>R</span></div>
       <div>
-        <h1>ROLI Learn • Semitone Circle</h1>
-        <small>Verified Technique • Full Library • ROLI Piano Key Lights</small>
+        <h1>ROLI Learn</h1>
+        <small>Semitone Circle • Guided Practice</small>
       </div>
     </div>
 
     <nav class="nav-tabs" aria-label="Primary sections">
-      <button class="nav-tab active" data-view="practice">🎹 Practice</button>
-      <button class="nav-tab" data-view="library">📚 Library</button>
-      <button class="nav-tab" data-view="progress">📈 Progress</button>
+      <button class="nav-tab active" data-view="practice">Learn</button>
+      <button class="nav-tab" data-view="library">Browse</button>
+      <button class="nav-tab" data-view="progress">Progress</button>
     </nav>
 
     <div class="top-right">
-      <div id="liveChordPill" class="pill" title="Live detected chord from played notes">Chord: —</div>
+      <div id="liveChordPill" class="pill ivory-pill" title="Live detected chord from played notes">Chord: —</div>
       <div id="hwStatus" class="pill clickable" title="Open ROLI Piano &amp; MIDI Settings"><span class="led"></span><span>No Hardware</span></div>
-      <button id="btnOpenSettings">⚙ Settings</button>
+      <button id="btnOpenSettings" class="btn-subtle">⚙ Settings</button>
     </div>
   </header>
 
   <div class="shell">
-    <!-- ==================== VIEW 1: PRACTICE STUDIO ==================== -->
+    <!-- ==================== VIEW 1: LEARN (GUIDED PRACTICE) ==================== -->
     <section id="view-practice" class="view-panel active">
+      <!-- Calm ROLI Control Bar -->
       <div class="card practice-bar">
         <div class="bar-cluster">
-          <div class="seg-group" id="modeSeg" title="Practice content type">
+          <div class="seg-group" id="modeSeg" title="Exercise type">
             <button class="seg-btn active" data-mode="scale">Scales</button>
             <button class="seg-btn" data-mode="chord">Chords</button>
             <button class="seg-btn" data-mode="arpeggio">Arpeggios</button>
           </div>
 
-          <select id="selScaleA" title="Selected Scale" style="max-width:255px;"></select>
-          <select id="selChordA" title="Selected Chord" style="display:none;max-width:235px;"></select>
+          <select id="selScaleA" title="Selected Scale" style="max-width:250px;"></select>
+          <select id="selChordA" title="Selected Chord" style="display:none;max-width:230px;"></select>
           <select id="selArpPattern" title="Arpeggio Pattern" style="display:none;max-width:210px;"></select>
           <select id="selRoot" title="Root Pitch"></select>
           <select id="selInversion" title="Chord Inversion" style="display:none;">
@@ -54,31 +55,32 @@
         </div>
 
         <div class="bar-cluster">
-          <div class="seg-group" id="handSeg" title="Hand to practice">
+          <div class="seg-group" id="handSeg" title="Hand selection">
             <button class="seg-btn active" data-hand="rh">RH</button>
             <button class="seg-btn" data-hand="lh">LH</button>
             <button class="seg-btn" data-hand="both">Both</button>
           </div>
 
-          <div class="seg-group" id="tutorSeg" title="Practice mode">
+          <div class="seg-group" id="tutorSeg" title="Practice pace">
             <button class="seg-btn active" data-tutor="wait">Wait Mode</button>
             <button class="seg-btn" data-tutor="timed">Auto-BPM</button>
             <button class="seg-btn" data-tutor="free">Free Play</button>
           </div>
 
-          <button id="btnStartTutor" class="btn-glow">▶ Practice</button>
-          <button id="btnDemo" class="btn-cyan">♪ Demo</button>
-          <button id="btnMelodyLoop">∞ Loop</button>
-          <button id="btnMetro" title="Toggle Metronome">⏱ Metro</button>
+          <button id="btnStartTutor" class="btn-ivory">▶ Start Practice</button>
+          <button id="btnDemo" class="btn-subtle">♪ Demo</button>
+          <button id="btnMelodyLoop" class="btn-subtle">∞ Loop</button>
+          <button id="btnMetro" class="btn-subtle" title="Toggle Metronome">⏱ Metro</button>
           <label class="pill" title="Tempo (BPM)">
             BPM
-            <input id="inpBpm" type="number" min="40" max="200" value="84" style="width:52px;padding:2px 4px;border:none;background:transparent;color:var(--text);font-weight:700;" />
+            <input id="inpBpm" type="number" min="40" max="200" value="84" style="width:50px;padding:1px 4px;border:none;background:transparent;color:var(--ivory);font-weight:800;" />
           </label>
         </div>
       </div>
 
-      <!-- Main Split: Concentric Circle + ROLI Learn Guided Tutor -->
+      <!-- Focused Interactive Stage: Circle + Cascade/Rainbow Player -->
       <div class="practice-grid">
+        <!-- LEFT: Concentric Octave Circle -->
         <section class="card circle-card">
           <div class="card-head">
             <h2 class="card-title">12-Tone Octave Circle (C-1 – C5+)</h2>
@@ -109,9 +111,16 @@
           </div>
         </section>
 
+        <!-- RIGHT: ROLI Learn Guided Player (Cascade + Rainbow) -->
         <section class="card tutor-card">
           <div class="card-head" style="margin-bottom:0;">
-            <h2 class="card-title">Guided Practice &amp; Finger Technique</h2>
+            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+              <h2 class="card-title">Guided Practice</h2>
+              <div class="seg-group" id="viewModeSeg" title="ROLI Learn playing view">
+                <button class="seg-btn active" data-nview="cascade">Cascade</button>
+                <button class="seg-btn" data-nview="rainbow">Rainbow</button>
+              </div>
+            </div>
             <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
               <span id="practiceCountBadge" class="pill ok">Practiced: 0×</span>
               <span id="masteryStarsBadge" class="pill"><span class="stars">☆☆☆</span></span>
@@ -119,17 +128,17 @@
           </div>
 
           <div class="kpi-strip">
-            <div class="kpi"><label>Step Progress</label><div id="kpiStep" class="val cyan">0 / 0</div></div>
+            <div class="kpi"><label>Progress</label><div id="kpiStep" class="val">0 / 0</div></div>
             <div class="kpi"><label>Accuracy</label><div id="kpiAcc" class="val emerald">100%</div></div>
-            <div class="kpi"><label>Current BPM</label><div id="kpiBpm" class="val">84</div></div>
-            <div class="kpi"><label>Best BPM</label><div id="kpiBestBpm" class="val pink">—</div></div>
+            <div class="kpi"><label>Tempo</label><div id="kpiBpm" class="val">84</div></div>
+            <div class="kpi"><label>Best BPM</label><div id="kpiBestBpm" class="val amber">—</div></div>
           </div>
 
-          <div class="ribbon-wrap">
-            <div class="ribbon-top">
+          <div class="stage-wrap">
+            <div class="stage-top">
               <div class="tutor-banner">
                 <span id="beatPulse" class="beat-pulse"></span>
-                <span id="tutorPrompt">Press <strong>▶ Practice</strong> or play keys on your ROLI Piano</span>
+                <span id="tutorPrompt">Press <strong>▶ Start Practice</strong> or play keys on your ROLI Piano</span>
               </div>
               <div style="display:flex;gap:6px;">
                 <button id="btnRestartRun" class="btn-sm" title="Restart current exercise">↺ Restart</button>
@@ -137,72 +146,93 @@
               </div>
             </div>
 
-            <div id="stepRibbon" class="step-ribbon" aria-label="Guided practice steps"></div>
+            <!-- ROLI Learn Cascade View (Vertical Falling Note Blocks) -->
+            <div id="cascadeStage" class="cascade-stage" aria-label="ROLI Learn Cascade View"></div>
+
+            <!-- ROLI Learn Rainbow View (Horizontal Pitch-Height Blocks) -->
+            <div id="stepRibbon" class="step-ribbon" style="display:none;" aria-label="ROLI Learn Rainbow View"></div>
+
             <div class="progress-track"><div id="tutorProgressFill" class="progress-fill"></div></div>
           </div>
 
           <div class="autobpm-bar">
             <label><input id="chkAutoBpm" type="checkbox" checked /><strong>Auto-BPM Step-Up</strong></label>
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-              <span>+<input id="inpBpmStep" type="number" min="1" max="20" value="5" /> BPM on ≥90% run</span>
-              <span>Target <input id="inpBpmMax" type="number" min="60" max="200" value="130" /></span>
-              <label><input id="chkShowFingers" type="checkbox" checked /> Key Fingers</label>
-            </div>
-          </div>
-
-          <div class="technique-box">
-            <div class="history-box">
-              <div class="history-head">
-                <strong>📜 History &amp; Origin</strong>
-                <span id="fingeringSourceBadge" class="source-badge verified">✓ ABRSM / Alfred Standard</span>
-              </div>
-              <div id="historyText"></div>
-            </div>
-
-            <div id="scaleDescription"></div>
-
-            <div class="tech-grid">
-              <div class="tech-pill">
-                <strong style="color:#67e8f9;">Right Hand (RH) Fingerings</strong>
-                <code id="rhFingerSeq">1 – 2 – 3 – 1 – 2 – 3 – 4 – 5</code>
-              </div>
-              <div class="tech-pill">
-                <strong style="color:#ddd6fe;">Left Hand (LH) Fingerings</strong>
-                <code id="lhFingerSeq">5 – 4 – 3 – 2 – 1 – 3 – 2 – 1</code>
-              </div>
-            </div>
-
-            <div id="techniqueTip" class="small-hint" style="color:#cbd5e1;"></div>
-            <div id="citationRow" class="citation-row"></div>
-            <div id="intervalStrip" class="interval-strip"></div>
-
-            <div class="field" style="margin-top:2px;">
-              <label id="chordRowLabel">Diatonic Chords (Hover to preview on circle • Click to play)</label>
-              <div id="chordRow" class="chord-row"></div>
+              <span>+<input id="inpBpmStep" type="number" min="1" max="20" value="5" /> BPM on ≥90%</span>
+              <span>Max <input id="inpBpmMax" type="number" min="60" max="200" value="130" /></span>
+              <label><input id="chkShowFingers" type="checkbox" checked /> Finger Numbers</label>
             </div>
           </div>
         </section>
       </div>
 
-      <!-- BOTTOM: Full-Width Illuminated ROLI Piano -->
+      <!-- FULL-WIDTH BRIGHTKEY™ ROLI PIANO -->
       <section class="card piano-dock">
         <div class="card-head" style="margin-bottom:0;">
           <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-            <h2 class="card-title">Illuminated ROLI Piano</h2>
+            <div class="piano-bezel-dots" title="ROLI Piano Hardware Indicators">
+              <span class="bezel-dot power"></span>
+              <span class="bezel-dot bt"></span>
+              <span class="bezel-dot"></span>
+              <span class="bezel-dot"></span>
+            </div>
+            <h2 class="card-title">ROLI Piano • Brightkey™</h2>
             <span id="activeNotesReadout" class="pill">Keys: —</span>
             <span id="nextTargetHint" class="pill warn" style="display:none;">Next: —</span>
           </div>
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-            <span class="small-hint">Fingers: <strong style="color:#67e8f9;">1</strong> Thumb → <strong style="color:#67e8f9;">5</strong> Pinky • Keys A–K or physical ROLI Piano</span>
+            <div class="seg-group" id="keyThemeSeg" title="Key illumination style">
+              <button class="seg-btn active" data-ktheme="rainbow">Rainbow</button>
+              <button class="seg-btn" data-ktheme="scale">Scale &amp; Root</button>
+              <button class="seg-btn" data-ktheme="ebony">Ebony &amp; Ivory</button>
+            </div>
           </div>
         </div>
         <div class="piano-scroll">
-          <div id="pianoKeys" class="piano-keys"></div>
+          <div id="pianoKeys" class="piano-keys" data-keytheme="rainbow"></div>
+        </div>
+      </section>
+
+      <!-- CALM EDITORIAL LESSON GUIDE: HISTORY, VERIFIED FINGERINGS & CITATIONS -->
+      <section class="card">
+        <div class="card-head">
+          <h2 class="card-title">Lesson Guide, History &amp; Verified Technique</h2>
+          <span id="fingeringSourceBadge" class="source-badge verified">✓ ABRSM / Alfred Standard</span>
+        </div>
+
+        <div class="guide-grid">
+          <div class="guide-col">
+            <div class="history-box">
+              <div class="history-head"><strong>📜 History &amp; Origin</strong></div>
+              <div id="historyText"></div>
+            </div>
+            <div id="scaleDescription" style="font-size:0.82rem;line-height:1.5;color:var(--ivory-soft);"></div>
+            <div id="citationRow" class="citation-row"></div>
+          </div>
+
+          <div class="guide-col">
+            <div class="tech-grid">
+              <div class="tech-pill">
+                <strong>Right Hand (RH) Fingerings</strong>
+                <code id="rhFingerSeq">1 – 2 – 3 – 1 – 2 – 3 – 4 – 5</code>
+              </div>
+              <div class="tech-pill">
+                <strong>Left Hand (LH) Fingerings</strong>
+                <code id="lhFingerSeq">5 – 4 – 3 – 2 – 1 – 3 – 2 – 1</code>
+              </div>
+            </div>
+            <div id="techniqueTip" class="small-hint" style="color:#d6d4ce;line-height:1.45;"></div>
+            <div id="intervalStrip" class="interval-strip"></div>
+            <div class="field" style="margin-top:2px;">
+              <label id="chordRowLabel">Diatonic Chords (Hover to preview on circle • Click to play)</label>
+              <div id="chordRow" class="chord-row"></div>
+            </div>
+          </div>
         </div>
       </section>
     </section>
 
-    <!-- ==================== VIEW 2: FULL LIBRARY ==================== -->
+    <!-- ==================== VIEW 2: BROWSE (FULL CATALOG) ==================== -->
     <section id="view-library" class="view-panel">
       <div class="card">
         <div class="lib-toolbar">
@@ -228,22 +258,22 @@
 
         <div class="file-banner">
           <div>
-            <strong style="font-size:0.88rem;display:block;margin-bottom:3px;">Local Progress File (User-Chosen Location)</strong>
+            <strong style="font-size:0.88rem;display:block;margin-bottom:3px;color:var(--ivory);">Local Progress File (User-Chosen Location)</strong>
             <span id="filePathInfo" class="small-hint">Choose a local file to auto-save your practice counts, BPM records, and session history on disk.</span>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button id="btnPickSaveFile" class="btn-cyan">💾 Choose Save Location…</button>
-            <button id="btnOpenProgressFile">📂 Load Progress File…</button>
+            <button id="btnPickSaveFile" class="btn-ivory">💾 Choose Save Location…</button>
+            <button id="btnOpenProgressFile" class="btn-subtle">📂 Load Progress File…</button>
             <button id="btnSaveNow" class="btn-emerald">✓ Save Now</button>
-            <button id="btnExportJson">⬇ Export JSON</button>
+            <button id="btnExportJson" class="btn-subtle">⬇ Export JSON</button>
           </div>
         </div>
 
-        <div class="prog-grid" style="margin-top:12px;">
-          <div class="kpi"><label>Total Practice Reps</label><div id="statTotalReps" class="val cyan">0</div></div>
+        <div class="prog-grid" style="margin-top:14px;">
+          <div class="kpi"><label>Total Practice Reps</label><div id="statTotalReps" class="val">0</div></div>
           <div class="kpi"><label>Unique Items Practiced</label><div id="statUnique" class="val">0</div></div>
           <div class="kpi"><label>Daily Streak</label><div id="statStreak" class="val emerald">0 days</div></div>
-          <div class="kpi"><label>Mastered (5+ Reps)</label><div id="statMastered" class="val pink">0</div></div>
+          <div class="kpi"><label>Mastered (5+ Reps)</label><div id="statMastered" class="val amber">0</div></div>
         </div>
       </div>
 
@@ -293,7 +323,7 @@
         <div class="card-head" style="margin-bottom:0;">
           <h3>ROLI Piano / LUMI Key-Light Controller</h3>
           <div style="display:flex;gap:6px;">
-            <button id="btnPushLights" class="btn-sm btn-cyan">💡 Sync</button>
+            <button id="btnPushLights" class="btn-sm btn-ivory" style="padding:5px 12px;">💡 Sync</button>
             <button id="btnClearLights" class="btn-sm">Off</button>
           </div>
         </div>
@@ -332,8 +362,8 @@
         </div>
 
         <div class="color-row">
-          <label class="color-pick">Root (ID 35) <input id="colRoot" type="color" value="#f43f5e" /></label>
-          <label class="color-pick">Scale (ID 34) <input id="colScale" type="color" value="#22d3ee" /></label>
+          <label class="color-pick">Root (ID 35) <input id="colRoot" type="color" value="#ff3b5c" /></label>
+          <label class="color-pick">Scale (ID 34) <input id="colScale" type="color" value="#00c2ff" /></label>
           <label class="color-pick">Preview Play <input id="colPlay" type="color" value="#ffffff" /></label>
         </div>
 
@@ -353,7 +383,14 @@
       </div>
 
       <div class="drawer-section">
-        <h3>Audio &amp; Keyboard Display</h3>
+        <h3>Appearance, Audio &amp; Keyboard</h3>
+        <div class="field">
+          <label for="selUiTheme">ROLI Learn Theme</label>
+          <select id="selUiTheme">
+            <option value="ebony">Ebony &amp; Ivory (2025+ ROLI Learn)</option>
+            <option value="classic-blue">ROLI Classic Blue</option>
+          </select>
+        </div>
         <div class="grid-2">
           <div class="field">
             <label for="selTimbre">Instrument Timbre</label>
@@ -363,7 +400,7 @@
               <option value="epiano">Electric Rhodes</option>
               <option value="pluck">Plucked String</option>
               <option value="organ">Jazz Drawbar Organ</option>
-              <option value="mute">Mute (Use External Synth)</option>
+              <option value="mute">Mute (External Synth)</option>
             </select>
           </div>
           <div class="field">
@@ -380,8 +417,8 @@
         <h3>Local Data &amp; Progress File</h3>
         <div id="drawerFileStatus" class="small-hint">No local file linked yet (auto-saving to browser storage).</div>
         <div class="grid-2">
-          <button id="btnDrawerPickFile" class="btn-cyan">💾 Choose File Location…</button>
-          <button id="btnDrawerOpenFile">📂 Open Progress File…</button>
+          <button id="btnDrawerPickFile" class="btn-ivory" style="padding:7px 12px;">💾 Choose Location…</button>
+          <button id="btnDrawerOpenFile">📂 Open File…</button>
         </div>
         <div class="check-row">
           <label><input id="chkAutoFileSave" type="checkbox" checked /> Auto-write to chosen local file after every rep</label>

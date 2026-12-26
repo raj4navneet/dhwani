@@ -1,6 +1,7 @@
 import {
-  state, library, NOTE_SHARP, NOTE_FLAT, BLACK_PCS,
-  getScaleMeta, getChordMeta, getArpMeta, getActiveRelPcs, getKeyboardBounds, showToast
+  state, library, NOTE_SHARP, NOTE_FLAT, BLACK_PCS, ROLI_RAINBOW,
+  getScaleMeta, getChordMeta, getArpMeta, getActiveRelPcs, getKeyboardBounds,
+  getPitchColor, showToast
 } from "./state.js";
 import {
   generateScaleFingerings, getChordFingerings, getArpFingeringsForKey, findRoliFirmwareMatch
@@ -18,7 +19,7 @@ import {
 import { initCircleCallbacks, renderCircle } from "./circle.js";
 import {
   initTutorCallbacks, detectLiveChord, getCurrentItemDisplayName,
-  buildTutorSteps, renderTutorHeaderStats, applyKeyFingersAndTarget,
+  buildTutorSteps, renderTutorStage, renderTutorHeaderStats, applyKeyFingersAndTarget,
   evaluateTutorInput, completeTutorRun, startStopTutor, stopTutor,
   toggleMetronome, playDemo, toggleMelodyLoop
 } from "./tutor.js";
@@ -152,7 +153,7 @@ function computeDiatonicChords() {
   return chords;
 }
 
-/* ================= INSPECTOR & VIRTUAL PIANO RENDERERS ================= */
+/* ================= LESSON GUIDE & BRIGHTKEY PIANO RENDERERS ================= */
 function renderInspector() {
   const pcs = getActiveRelPcs();
   const scMeta = getScaleMeta(state.scaleAId);
@@ -167,7 +168,7 @@ function renderInspector() {
     badgeEl.className = `source-badge ${f.tier}`;
     badgeEl.textContent = f.sourceLabel;
     document.getElementById("scaleDescription").innerHTML =
-      `<strong style="color:var(--cyan);">${names[state.root]} ${scMeta.name}</strong> — ${scMeta.desc}<br><span style="color:var(--muted);">Notes: ${noteList}</span>`;
+      `<strong style="color:var(--ivory);">${names[state.root]} ${scMeta.name}</strong> — ${scMeta.desc}<br><span style="color:var(--muted);">Notes: ${noteList}</span>`;
     document.getElementById("rhFingerSeq").textContent = f.rh.join(" – ");
     document.getElementById("lhFingerSeq").textContent = f.lh.join(" – ");
     document.getElementById("techniqueTip").textContent = `Technique Tip: ${f.tip}`;
@@ -179,7 +180,7 @@ function renderInspector() {
     badgeEl.className = "source-badge verified";
     badgeEl.textContent = "✓ RCM / Alfred Inversion Standard";
     document.getElementById("scaleDescription").innerHTML =
-      `<strong style="color:var(--cyan);">${NOTE_SHARP[state.root]}${ch.symbol} (${ch.name})</strong> — ${ch.desc}<br><span style="color:var(--muted);">Notes: ${noteList}</span>`;
+      `<strong style="color:var(--ivory);">${NOTE_SHARP[state.root]}${ch.symbol} (${ch.name})</strong> — ${ch.desc}<br><span style="color:var(--muted);">Notes: ${noteList}</span>`;
     document.getElementById("rhFingerSeq").textContent = rhF.join(" – ");
     document.getElementById("lhFingerSeq").textContent = lhF.join(" – ");
     document.getElementById("techniqueTip").textContent = "Technique Tip: Shape your hand before dropping onto the keys; 1st-inversion triads switch RH to 1–2–5 and 2nd-inversion triads switch LH to 5–2–1 to fit the 4th cleanly.";
@@ -190,20 +191,17 @@ function renderInspector() {
     badgeEl.className = "source-badge verified";
     badgeEl.textContent = arpF.sourceLabel;
     document.getElementById("scaleDescription").innerHTML =
-      `<strong style="color:var(--cyan);">${arp.name}</strong> in ${names[state.root]} ${scMeta.name.split(" (")[0]} — ${arp.desc}`;
+      `<strong style="color:var(--ivory);">${arp.name}</strong> in ${names[state.root]} ${scMeta.name.split(" (")[0]} — ${arp.desc}`;
     document.getElementById("rhFingerSeq").textContent = arpF.rhF.join(" – ");
     document.getElementById("lhFingerSeq").textContent = arpF.lhF.join(" – ");
     document.getElementById("techniqueTip").textContent = `Technique Tip: ${arpF.tip}`;
   }
 
-  // Citations
   const citeRow = document.getElementById("citationRow");
-  citeRow.innerHTML = getCitationsForCurrentItem().map(c => {
-    const icon = c.kind === "yt" ? "▶" : (c.kind === "math" ? "📐" : "📖");
-    return `<a class="cite-link ${c.kind}" href="${c.url}" target="_blank" rel="noopener noreferrer">${icon} ${c.label}</a>`;
-  }).join("");
+  citeRow.innerHTML = getCitationsForCurrentItem().map(c =>
+    `<a class="cite-link ${c.kind}" href="${c.url}" target="_blank" rel="noopener noreferrer">${c.label}</a>`
+  ).join("");
 
-  // Intervals
   const strip = document.getElementById("intervalStrip");
   strip.innerHTML = "";
   for (let i = 0; i < pcs.length; i++) {
@@ -224,7 +222,6 @@ function renderInspector() {
       `<strong>${shared} shared</strong> • Only A: ${onlyA.join(",") || "—"} • Only B: ${onlyB.join(",") || "—"}`;
   }
 
-  // Diatonic chords
   const chordRow = document.getElementById("chordRow");
   chordRow.innerHTML = "";
   const chords = computeDiatonicChords();
@@ -254,9 +251,7 @@ function renderInspector() {
 function buildPianoDOM() {
   const container = document.getElementById("pianoKeys");
   container.innerHTML = "";
-  container.style.setProperty("--root-color", state.rootColor);
-  container.style.setProperty("--scale-color", state.scaleColor);
-  container.style.setProperty("--play-color", state.playColor);
+  container.dataset.keytheme = state.keyTheme;
 
   const { start, count } = getKeyboardBounds();
   const whiteNotes = [];
@@ -269,15 +264,24 @@ function buildPianoDOM() {
   const scaleSetA = new Set(relPcs.map(p => (p + state.root) % 12));
   const scaleSetB = new Set(state.scaleBPcs.map(p => (p + state.root) % 12));
 
+  const applyKeyStyle = (el, pc) => {
+    const glow = getPitchColor(pc);
+    el.style.setProperty("--key-glow", glow);
+    if (pc === state.root) {
+      el.classList.add("in-scale", "is-root");
+    } else if (scaleSetA.has(pc)) {
+      el.classList.add("in-scale");
+    }
+    if (state.compareOpen && scaleSetB.has(pc)) el.classList.add("in-compare");
+  };
+
   whiteNotes.forEach(midi => {
     const pc = midi % 12;
     const oct = Math.floor(midi / 12) - 1;
     const el = document.createElement("div");
     el.className = "key-white";
     el.dataset.midi = midi;
-    if (pc === state.root) el.classList.add("is-root");
-    else if (scaleSetA.has(pc)) el.classList.add("in-scale");
-    if (state.compareOpen && scaleSetB.has(pc)) el.classList.add("in-compare");
+    applyKeyStyle(el, pc);
 
     el.innerHTML = `<span class="k-finger"></span><span class="k-dot"></span><span class="k-label">${NOTE_SHARP[pc]}${pc === 0 ? oct : ""}</span>`;
     bindVirtualKeyEvents(el, midi);
@@ -295,10 +299,7 @@ function buildPianoDOM() {
     el.dataset.midi = midi;
     el.style.width = `${whiteWidthPct * 0.64}%`;
     el.style.left = `calc(${whiteIndex * whiteWidthPct}% - ${whiteWidthPct * 0.32}%)`;
-
-    if (pc === state.root) el.classList.add("is-root");
-    else if (scaleSetA.has(pc)) el.classList.add("in-scale");
-    if (state.compareOpen && scaleSetB.has(pc)) el.classList.add("in-compare");
+    applyKeyStyle(el, pc);
 
     el.innerHTML = `<span class="k-finger"></span><span class="k-dot"></span><span class="k-label">${NOTE_FLAT[pc]}</span>`;
     bindVirtualKeyEvents(el, midi);
@@ -343,7 +344,24 @@ function renderPlayingState() {
   renderCircle();
 }
 
-/* ================= LIBRARY & PROGRESS VIEWS ================= */
+/* ================= BROWSE & PROGRESS VIEWS ================= */
+const GROUP_ACCENTS = {
+  "Diatonic & Church Modes": "#00c2ff",
+  "Minor & Jazz Modes": "#8b5cf6",
+  "Pentatonic & Blues": "#ff8a1f",
+  "World, Maqam & Raga": "#ff3b5c",
+  "Symmetrical & Bebop": "#d946ef",
+  "Triads & Suspended": "#2ed573",
+  "Sixth & Seventh": "#00c2ff",
+  "Extended (9, 11, 13)": "#4f6bff",
+  "Altered & Jazz Voicings": "#d946ef",
+  "Essential Arpeggios": "#2ed573",
+  "Classical & Accompaniment": "#ffd60a",
+  "Pop & Ballad Patterns": "#00c2ff",
+  "Jazz & Extended Patterns": "#8b5cf6",
+  "Technique Drills": "#ff3b5c"
+};
+
 function renderLibrary() {
   document.getElementById("cntScales").textContent = library.scales.length;
   document.getElementById("cntChords").textContent = library.chords.length;
@@ -381,6 +399,7 @@ function renderLibrary() {
                || (state.libType === "chord" && state.chordAId === it.id && state.practiceMode === "chord")
                || (state.libType === "arpeggio" && state.arpId === it.id && state.practiceMode === "arpeggio");
     card.className = "lib-card" + (isSel ? " selected" : "");
+    card.style.setProperty("--card-accent", GROUP_ACCENTS[it.group] || ROLI_RAINBOW[0]);
 
     let badgeHtml = `<span class="lib-tag">${it.group}</span>`;
     if (state.libType === "scale") {
@@ -409,7 +428,7 @@ function renderLibrary() {
         ${histText ? `<div class="lib-history">📜 ${histText}</div>` : ""}
       </div>
       <div class="lib-card-foot">
-        <span>Practiced: <strong>${totalForItem}×</strong></span>
+        <span>Practiced: <strong style="color:var(--ivory);">${totalForItem}×</strong></span>
         <span class="stars">${stars}</span>
       </div>
     `;
@@ -445,7 +464,7 @@ function renderProgressView() {
   const tbody = document.getElementById("progTableBody");
   tbody.innerHTML = "";
   if (recs.length === 0) {
-    tbody.innerHTML = '<tr><td colspan="8" class="small-hint">Complete a practice run (or tap +1 Rep) to track scales, chords, and arpeggios here.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="8" class="small-hint">Complete a practice run (or click +1 Rep) to track scales, chords, and arpeggios here.</td></tr>';
   } else {
     recs.forEach(r => {
       const tr = document.createElement("tr");
@@ -454,11 +473,11 @@ function renderProgressView() {
         <td><strong>${r.name}</strong></td>
         <td style="text-transform:capitalize;">${r.mode}</td>
         <td>${NOTE_SHARP[r.root || 0]}</td>
-        <td><strong style="color:var(--cyan);">${r.count}×</strong></td>
+        <td><strong style="color:var(--ivory);">${r.count}×</strong></td>
         <td>${h.rh || 0} / ${h.lh || 0} / ${h.both || 0}</td>
         <td>${r.bestBpm ? `${r.bestBpm} BPM` : "—"}</td>
         <td>${r.lastAcc ?? "—"}%</td>
-        <td><button class="btn-sm btn-cyan">Practice</button></td>
+        <td><button class="btn-sm btn-ivory" style="padding:4px 11px;">Practice</button></td>
       `;
       tr.querySelector("button").addEventListener("click", () => {
         setPracticeMode(r.mode || "scale");
@@ -490,8 +509,8 @@ function renderProgressView() {
   } else {
     histEl.innerHTML = prog.history.slice(0, 20).map(h => {
       const dt = new Date(h.ts).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
-      return `<div style="padding:5px 0;border-bottom:1px solid rgba(148,163,184,0.1);display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;">
-        <span><strong>${h.name}</strong> (${h.hand})</span>
+      return `<div style="padding:6px 0;border-bottom:1px solid rgba(255,255,255,0.06);display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+        <span><strong style="color:var(--ivory);">${h.name}</strong> (${h.hand})</span>
         <span>${h.bpm} BPM • ${h.acc}% • ${dt}</span>
       </div>`;
     }).join("");
@@ -610,6 +629,18 @@ function wireEvents() {
     document.querySelectorAll("#tutorSeg .seg-btn").forEach(x => x.classList.toggle("active", x.dataset.tutor === state.tutorMode));
     if (state.tutorActive) { stopTutor(); startStopTutor(); }
   }));
+  document.querySelectorAll("#viewModeSeg .seg-btn").forEach(b => b.addEventListener("click", () => {
+    state.notationView = b.dataset.nview;
+    document.querySelectorAll("#viewModeSeg .seg-btn").forEach(x => x.classList.toggle("active", x.dataset.nview === state.notationView));
+    renderTutorStage();
+  }));
+  document.querySelectorAll("#keyThemeSeg .seg-btn").forEach(b => b.addEventListener("click", () => {
+    state.keyTheme = b.dataset.ktheme;
+    document.querySelectorAll("#keyThemeSeg .seg-btn").forEach(x => x.classList.toggle("active", x.dataset.ktheme === state.keyTheme));
+    buildPianoDOM();
+    renderCircle();
+    renderTutorStage();
+  }));
 
   document.getElementById("selScaleA").addEventListener("change", e => {
     state.scaleAId = e.target.value;
@@ -637,7 +668,7 @@ function wireEvents() {
   document.getElementById("btnMetro").addEventListener("click", toggleMetronome);
   document.getElementById("btnRestartRun").addEventListener("click", () => buildTutorSteps());
   document.getElementById("btnLogManualRep").addEventListener("click", () => completeTutorRun(true));
-  document.getElementById("chkShowFingers").addEventListener("change", applyKeyFingersAndTarget);
+  document.getElementById("chkShowFingers").addEventListener("change", () => { applyKeyFingersAndTarget(); renderTutorStage(); });
   document.getElementById("btnRotL").addEventListener("click", () => rotateMode(-1));
   document.getElementById("btnRotR").addEventListener("click", () => rotateMode(1));
   document.getElementById("btnCompare").addEventListener("click", e => {
@@ -655,6 +686,11 @@ function wireEvents() {
   }));
   document.getElementById("inpLibSearch").addEventListener("input", e => { state.libQuery = e.target.value; renderLibrary(); });
 
+  // Settings Drawer controls
+  document.getElementById("selUiTheme").addEventListener("change", e => {
+    state.uiTheme = e.target.value;
+    document.documentElement.dataset.theme = state.uiTheme;
+  });
   document.getElementById("selTimbre").addEventListener("change", e => { state.timbre = e.target.value; });
   document.getElementById("selKeyRange").addEventListener("change", e => {
     state.keyCount = parseInt(e.target.value, 10);
@@ -728,7 +764,6 @@ function wireEvents() {
 async function boot() {
   state.progress = loadBrowserProgress();
 
-  // Load modular JSON data files in parallel
   const [scalesRes, chordsRes, arpsRes, histRes, citeRes] = await Promise.all([
     fetch("./data/scales.json").then(r => r.json()),
     fetch("./data/chords.json").then(r => r.json()),
