@@ -1,4 +1,4 @@
-# Semitone Circle Studio
+<img width="2666" height="1416" alt="image" src="https://github.com/user-attachments/assets/b969a61d-354e-42ff-9c7b-807a102988c8" /># Semitone Circle Studio
 
 An interactive **12-tone pitch-class circle**, **ROLI Piano / LUMI key-light controller**, and **guided piano technique studio** built with zero-build native ES Modules and JSON data files for instant GitHub Pages deployment.
 
@@ -101,6 +101,9 @@ Open **`http://localhost:8080`** in **Chrome, Chromium, Brave, or Edge**.
 2. Go to **Settings → Pages** in your GitHub repository.
 3. Under **Build and deployment**, set **Source** to **Deploy from a branch**, select **`main`** and **`/ (root)`**, and click **Save**.
 4. Once the **Actions** workflow completes, open `https://<your-username>.github.io/semitone_circle/`.
+
+
+<img width="2666" height="1416" alt="image" src="https://github.com/user-attachments/assets/eb6a63b1-34f9-4e49-a14e-3fb47ef9baf6" />
 
 ---
 
