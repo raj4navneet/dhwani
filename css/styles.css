@@ -485,6 +485,7 @@ button.btn-sm { padding: 5px 10px; font-size: 0.74rem; border-radius: 999px; }
   background: #3f3f46;
   transition: transform 0.08s ease, background 0.08s ease;
 }
+.beat-pulse.listening { background: var(--emerald); box-shadow: 0 0 9px rgba(46, 213, 115, 0.75); }
 .beat-pulse.tick { background: var(--ivory); box-shadow: 0 0 10px rgba(255, 255, 255, 0.8); transform: scale(1.35); }
 .beat-pulse.accent { background: var(--emerald); box-shadow: 0 0 12px var(--emerald); transform: scale(1.45); }
 
@@ -571,25 +572,24 @@ button.btn-sm { padding: 5px 10px; font-size: 0.74rem; border-radius: 999px; }
   75% { transform: translateX(calc(-50% + 5px)) scale(1.06); }
 }
 
-/* ---- ROLI LEARN RAINBOW VIEW (Horizontal Pitch-Height Blocks) ---- */
+/* ---- COMPACT ROOT-TO-ROOT STEP CARDS VIEW (NO SCROLLBAR / PING-PONG) ---- */
 .step-ribbon {
   display: flex;
   align-items: flex-end;
-  gap: 8px;
-  overflow-x: auto;
-  min-height: 158px;
-  padding: 14px 4px 10px;
-  scroll-behavior: smooth;
-  -webkit-overflow-scrolling: touch;
+  justify-content: space-between;
+  gap: 6px;
+  overflow: hidden;
+  min-height: 174px;
+  padding: 16px 8px 10px;
   background:
     repeating-linear-gradient(180deg, rgba(255, 255, 255, 0.03) 0 1px, transparent 1px 28px);
   border-radius: 12px;
   border: 1px solid rgba(255, 255, 255, 0.06);
 }
 .step-tile {
-  flex: 0 0 auto;
-  min-width: 74px;
-  padding: 8px 10px;
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 8px 4px;
   border-radius: 12px;
   background: var(--surface-2);
   border: 1.5px solid var(--tile-color, rgba(255, 255, 255, 0.14));
@@ -598,7 +598,7 @@ button.btn-sm { padding: 5px 10px; font-size: 0.74rem; border-radius: 999px; }
   align-items: center;
   gap: 4px;
   cursor: pointer;
-  transition: transform 0.16s ease, box-shadow 0.16s ease, opacity 0.16s ease;
+  transition: transform 0.16s ease, box-shadow 0.16s ease, opacity 0.16s ease, border-color 0.16s ease;
   position: relative;
 }
 .step-tile .st-bar {
@@ -608,11 +608,19 @@ button.btn-sm { padding: 5px 10px; font-size: 0.74rem; border-radius: 999px; }
   background: var(--tile-color, var(--ivory));
   box-shadow: 0 0 10px var(--tile-color, transparent);
 }
-.step-tile .st-note { font-size: 0.85rem; font-weight: 800; color: var(--ivory); }
-.step-tile .st-sub { font-size: 0.63rem; color: var(--muted); font-family: var(--mono); }
-.step-tile .st-fingers { display: flex; gap: 4px; flex-wrap: wrap; justify-content: center; }
+.step-tile .st-note {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--ivory);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+.step-tile .st-sub { font-size: 0.6rem; color: var(--muted); font-family: var(--mono); white-space: nowrap; }
+.step-tile .st-fingers { display: flex; gap: 3px; flex-wrap: wrap; justify-content: center; }
 
-.f-badge { font-size: 0.66rem; font-weight: 800; padding: 2px 6px; border-radius: 999px; font-family: var(--mono); }
+.f-badge { font-size: 0.64rem; font-weight: 800; padding: 1px 5px; border-radius: 999px; font-family: var(--mono); }
 .f-badge.rh { background: rgba(250, 248, 244, 0.15); color: var(--ivory); border: 1px solid rgba(250, 248, 244, 0.35); }
 .f-badge.lh { background: rgba(139, 92, 246, 0.22); color: #ddd6fe; border: 1px solid rgba(139, 92, 246, 0.5); }
 
@@ -620,12 +628,21 @@ button.btn-sm { padding: 5px 10px; font-size: 0.74rem; border-radius: 999px; }
   background: color-mix(in srgb, var(--tile-color, #ffffff) 22%, #18181d);
   border-color: #ffffff;
   box-shadow: 0 0 22px color-mix(in srgb, var(--tile-color, #ffffff) 55%, transparent);
-  transform: translateY(-4px) scale(1.05);
+  transform: translateY(-4px) scale(1.04);
+  z-index: 3;
+}
+.step-tile.current.is-desc {
+  border-color: var(--cyan);
+  box-shadow: 0 0 22px rgba(0, 194, 255, 0.5);
+}
+.step-tile.done-asc {
+  background: rgba(0, 194, 255, 0.08);
+  border-color: color-mix(in srgb, var(--tile-color, #00c2ff) 55%, rgba(46, 213, 115, 0.45));
 }
 .step-tile.done {
-  background: rgba(46, 213, 115, 0.1);
-  border-color: rgba(46, 213, 115, 0.38);
-  opacity: 0.62;
+  background: rgba(46, 213, 115, 0.12);
+  border-color: rgba(46, 213, 115, 0.42);
+  opacity: 0.68;
 }
 .step-tile.done .st-note { color: var(--emerald); }
 .step-tile.wrong {
@@ -896,9 +913,9 @@ button.btn-sm { padding: 5px 10px; font-size: 0.74rem; border-radius: 999px; }
   background: var(--bg-elevated);
   border: 1px solid var(--border);
   border-radius: 13px;
-  padding: 11px 13px;
-  font-size: 0.78rem;
-  line-height: 1.52;
+  padding: 14px 15px;
+  font-size: 0.82rem;
+  line-height: 1.58;
   color: #e4e2dc;
 }
 .history-head {
@@ -907,7 +924,7 @@ button.btn-sm { padding: 5px 10px; font-size: 0.74rem; border-radius: 999px; }
   justify-content: space-between;
   gap: 8px;
   flex-wrap: wrap;
-  margin-bottom: 7px;
+  margin-bottom: 8px;
 }
 .history-head strong {
   font-size: 0.69rem;
@@ -948,11 +965,72 @@ button.btn-sm { padding: 5px 10px; font-size: 0.74rem; border-radius: 999px; }
   border-color: var(--ivory);
 }
 .wiki-body {
-  max-height: 150px;
+  min-height: 112px;
+  max-height: 230px;
   overflow-y: auto;
   padding-right: 4px;
   scrollbar-width: thin;
   scrollbar-color: var(--surface-3) transparent;
+}
+
+.songs-box {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  padding: 11px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.songs-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.songs-head strong {
+  font-size: 0.69rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+.songs-list {
+  margin: 0;
+  padding-left: 17px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.77rem;
+  line-height: 1.44;
+  color: #e4e2dc;
+}
+.songs-list li::marker {
+  color: var(--cyan);
+}
+.song-link {
+  color: var(--ivory);
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-color: rgba(0, 194, 255, 0.45);
+  text-underline-offset: 2px;
+  transition: color 0.15s ease, text-decoration-color 0.15s ease;
+}
+.song-link:hover {
+  color: var(--cyan);
+  text-decoration-color: var(--cyan);
+}
+.song-title {
+  color: var(--ivory);
+  font-weight: 700;
+}
+.song-artist {
+  color: var(--muted);
+}
+.song-note {
+  display: block;
+  font-size: 0.71rem;
+  color: var(--muted-2);
+  margin-top: 1px;
 }
 
 .source-badge {

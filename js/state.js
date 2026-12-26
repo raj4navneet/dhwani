@@ -28,6 +28,7 @@ export const library = {
   arpeggios: [],
   history: { scales: {}, chords: {}, arpeggios: {} },
   wikipedia: { scales: {}, chords: {}, arpeggios: {} },
+  songs: { scales: {}, chords: {}, arpeggios: {} },
   palettes: [],
   citations: {}
 };
@@ -56,20 +57,18 @@ export const state = {
   playColor: "#ffffff",
   luminosity: 100,
   keyTheme: "rainbow",     // "rainbow" | "scale" | "ebony"
-  notationView: "cascade", // "cascade" | "rainbow"
+  notationView: "cascade", // "cascade" | "steps"
   uiTheme: "ebony",        // "ebony" | "classic-blue"
   hoverChordPcs: null,
   hoverChordMidis: null,
   playingMidiNotes: new Set(),
-  // Tutor
+  // Tutor (always listening)
   hand: "rh",
-  tutorMode: "wait",
-  tutorActive: false,
+  tutorActive: true,
   tutorSteps: [],
   tutorIdx: 0,
   tutorHits: 0,
   tutorMisses: 0,
-  tutorTimedTimer: null,
   metroOn: false,
   metroTimer: null,
   metroBeat: 0,

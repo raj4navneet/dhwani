@@ -59,7 +59,7 @@ export function renderCircle() {
   const pcsB = [...state.scaleBPcs].sort((a, b) => a - b);
   const setB = new Set(pcsB);
 
-  const curStep = (state.tutorActive && state.tutorIdx < state.tutorSteps.length) ? state.tutorSteps[state.tutorIdx] : null;
+  const curStep = (state.tutorIdx > 0 && state.tutorIdx < state.tutorSteps.length) ? state.tutorSteps[state.tutorIdx] : null;
   const targetMidis = curStep ? curStep.notes : [];
 
   const activeOcts = new Set();

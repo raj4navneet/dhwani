@@ -65,6 +65,32 @@ export function getCurrentItemDisplayName() {
   return `${rootName} ${sc.name}`;
 }
 
+function formatStepFingers(step) {
+  return (step?.fingers || []).map(fg => `${fg.hand.toUpperCase()}${fg.f}`).join(" + ");
+}
+
+function updateTutorPrompt(overrideHtml = null) {
+  const el = document.getElementById("tutorPrompt");
+  if (!el) return;
+  if (overrideHtml) {
+    el.innerHTML = overrideHtml;
+    return;
+  }
+  const total = state.tutorSteps.length;
+  if (total === 0) {
+    el.textContent = "Listening — play keys on your ROLI Piano";
+    return;
+  }
+  const cur = state.tutorSteps[Math.min(state.tutorIdx, total - 1)];
+  const fText = formatStepFingers(cur);
+  const fSuffix = fText ? ` (${fText})` : "";
+  if (state.tutorIdx === 0) {
+    el.innerHTML = `Listening — play <strong>${cur.label}</strong>${fSuffix} to record`;
+  } else {
+    el.innerHTML = `Recording <strong>${cur.sub}</strong> • Play <strong>${cur.label}</strong>${fSuffix}`;
+  }
+}
+
 export function buildTutorSteps() {
   const steps = [];
   const sc = getScaleMeta(state.scaleAId);
@@ -158,13 +184,27 @@ export function buildTutorSteps() {
     });
   }
 
+  state.tutorActive = true;
   state.tutorSteps = steps;
   state.tutorIdx = 0;
   state.tutorHits = 0;
   state.tutorMisses = 0;
+  updateTutorPrompt();
   renderTutorStage();
   renderTutorHeaderStats();
   applyKeyFingersAndTarget();
+}
+
+export function resetTutorRun() {
+  state.tutorActive = true;
+  state.tutorIdx = 0;
+  state.tutorHits = 0;
+  state.tutorMisses = 0;
+  updateTutorPrompt();
+  renderTutorStage();
+  renderTutorHeaderStats();
+  applyKeyFingersAndTarget();
+  tutorCbs.onVisualRefresh();
 }
 
 export function renderTutorStage() {
@@ -200,9 +240,7 @@ function renderCascadeStage(el) {
     const opacity = Math.max(0.28, 1 - offset * 0.17);
     const isCurrent = offset === 0;
 
-    // Position blocks cleanly across the 12 pitch-class lanes
     const uniqueFingers = st.fingers.length > 0 ? st.fingers : st.notes.map(m => ({ midi: m, f: "", hand: "rh" }));
-    // If chord has many notes, group nicely or render each note pill in its pitch lane
     const renderItems = uniqueFingers.length <= 4 ? uniqueFingers : [uniqueFingers[0], uniqueFingers[uniqueFingers.length - 1]];
 
     renderItems.forEach(fg => {
@@ -210,7 +248,7 @@ function renderCascadeStage(el) {
       const leftPct = ((pc + 0.5) / 12) * 100;
       const color = state.keyTheme === "ebony" ? "#faf8f4" : (state.keyTheme === "scale" ? getPitchColor(pc) : ROLI_RAINBOW[pc]);
       const block = document.createElement("div");
-      block.className = "cascade-block" + (isCurrent && state.tutorActive ? " is-current" : "");
+      block.className = "cascade-block" + (isCurrent ? " is-current" : "");
       block.dataset.idx = idx;
       block.style.left = `${Math.max(7, Math.min(93, leftPct))}%`;
       block.style.bottom = `${bottomPx}px`;
@@ -229,44 +267,148 @@ function renderCascadeStage(el) {
   }
 }
 
+/**
+ * Build compact deduplicated root-to-root cards for Step Cards view.
+ * Scales traverse left->right up to the octave root and ping-pong right->left
+ * back across the exact same cards (no duplicated cards, no horizontal scrollbar).
+ */
+export function buildCompactStepCards(steps, practiceMode, tutorIdx) {
+  if (!steps.length) return [];
+
+  if (practiceMode === "scale") {
+    const ascLen = Math.floor((steps.length + 1) / 2);
+    const isDescending = tutorIdx >= ascLen;
+    const activeCardIdx = isDescending
+      ? Math.max(0, ascLen - 2 - (tutorIdx - ascLen))
+      : Math.min(ascLen - 1, tutorIdx);
+
+    const cards = [];
+    for (let k = 0; k < ascLen; k++) {
+      const ascStep = steps[k];
+      const descIdx = (k === ascLen - 1) ? -1 : (ascLen + (ascLen - 2 - k));
+      const descStep = descIdx >= 0 ? steps[descIdx] : null;
+      const isCurrent = k === activeCardIdx;
+      const displayStep = (isDescending && descStep) ? descStep : ascStep;
+
+      let status = "pending";
+      if (isCurrent) {
+        status = "current";
+      } else if (!isDescending && k < tutorIdx) {
+        status = "done-asc";
+      } else if (isDescending && (k === ascLen - 1 || (descIdx >= 0 && descIdx < tutorIdx))) {
+        status = "done";
+      } else if (isDescending) {
+        status = "done-asc";
+      }
+
+      const subLabel = isCurrent
+        ? (isDescending ? "↓ Back" : (k === ascLen - 1 ? "↺ Turn" : "↑ Up"))
+        : (k === ascLen - 1 ? "Oct" : (status === "done" ? "✓✓" : status === "done-asc" ? "↑ ✓" : "↑↓"));
+
+      cards.push({
+        step: displayStep,
+        stepIdx: (isDescending && descIdx >= 0) ? descIdx : k,
+        status,
+        isDescending: isCurrent && isDescending,
+        subLabel
+      });
+    }
+    return cards;
+  }
+
+  if (practiceMode === "arpeggio") {
+    // Group repeated pitches onto unique cards sorted low -> high so up/down patterns ping-pong cleanly
+    const byKey = new Map();
+    steps.forEach((st, idx) => {
+      const key = st.notes.join(",");
+      if (!byKey.has(key)) {
+        const primaryMidi = st.notes[st.notes.length - 1] ?? 60;
+        byKey.set(key, { key, primaryMidi, indices: [], step: st });
+      }
+      byKey.get(key).indices.push(idx);
+    });
+
+    const curStep = steps[Math.min(tutorIdx, steps.length - 1)];
+    const curKey = curStep ? curStep.notes.join(",") : "";
+    const prevMidi = tutorIdx > 0 ? (steps[tutorIdx - 1].notes[steps[tutorIdx - 1].notes.length - 1] ?? 60) : null;
+    const curMidi = curStep ? (curStep.notes[curStep.notes.length - 1] ?? 60) : 60;
+    const movingDown = prevMidi !== null && curMidi < prevMidi;
+
+    return [...byKey.values()]
+      .sort((a, b) => a.primaryMidi - b.primaryMidi)
+      .map(group => {
+        const isCurrent = group.key === curKey;
+        const visitedCount = group.indices.filter(i => i < tutorIdx).length;
+        const allVisited = visitedCount === group.indices.length;
+        const status = isCurrent ? "current" : (allVisited ? "done" : visitedCount > 0 ? "done-asc" : "pending");
+        const activeStep = isCurrent ? curStep : group.step;
+        const subLabel = isCurrent
+          ? (movingDown ? "↓ Back" : "↑ Next")
+          : (allVisited ? "✓" : visitedCount > 0 ? `${visitedCount}/${group.indices.length}` : `${group.indices.length}×`);
+        return {
+          step: activeStep,
+          stepIdx: isCurrent ? tutorIdx : group.indices[0],
+          status,
+          isDescending: isCurrent && movingDown,
+          subLabel
+        };
+      });
+  }
+
+  // Chord mode: one card per inversion (already compact: 3–4 cards)
+  return steps.map((st, idx) => ({
+    step: st,
+    stepIdx: idx,
+    status: idx < tutorIdx ? "done" : (idx === tutorIdx ? "current" : "pending"),
+    isDescending: false,
+    subLabel: st.sub
+  }));
+}
+
 export function renderStepRibbon(ribbon = document.getElementById("stepRibbon")) {
   if (!ribbon) return;
   ribbon.innerHTML = "";
-  const allMidis = state.tutorSteps.flatMap(s => s.notes);
+
+  const cards = buildCompactStepCards(state.tutorSteps, state.practiceMode, state.tutorIdx);
+  const allMidis = cards.flatMap(c => c.step.notes);
   const minMidi = allMidis.length ? Math.min(...allMidis) : 60;
   const maxMidi = allMidis.length ? Math.max(...allMidis) : 72;
   const span = Math.max(12, maxMidi - minMidi);
+  const showF = document.getElementById("chkShowFingers")?.checked ?? true;
 
-  state.tutorSteps.forEach((st, idx) => {
+  cards.forEach(card => {
+    const st = card.step;
     const primaryMidi = st.notes[st.notes.length - 1] ?? 60;
     const pc = ((primaryMidi % 12) + 12) % 12;
     const tileCol = getPitchColor(pc);
-    const liftPx = Math.round(((primaryMidi - minMidi) / span) * 44);
+    const liftPx = Math.round(((primaryMidi - minMidi) / span) * 40);
 
     const div = document.createElement("div");
-    div.className = "step-tile" + (idx < state.tutorIdx ? " done" : (idx === state.tutorIdx && state.tutorActive ? " current" : ""));
-    div.dataset.idx = idx;
+    div.className = "step-tile" +
+      (card.status === "current" ? " current" : "") +
+      (card.status === "done" ? " done" : "") +
+      (card.status === "done-asc" ? " done-asc" : "") +
+      (card.isDescending ? " is-desc" : "");
+    div.dataset.idx = String(card.stepIdx);
     div.style.setProperty("--tile-color", tileCol);
     div.style.marginBottom = `${liftPx}px`;
 
-    const badges = st.fingers.map(fg =>
-      `<span class="f-badge ${fg.hand}">${fg.hand === "rh" ? "R" : "L"}${fg.f}</span>`
-    ).join("");
+    const badges = showF
+      ? st.fingers.map(fg => `<span class="f-badge ${fg.hand}">${fg.hand === "rh" ? "R" : "L"}${fg.f}</span>`).join("")
+      : "";
 
+    const prefix = card.status === "done" ? "✓ " : "";
     div.innerHTML = `
       <span class="st-bar"></span>
-      <span class="st-note">${idx < state.tutorIdx ? "✓ " : ""}${st.label}</span>
-      <span class="st-sub">${st.sub}</span>
-      <div class="st-fingers">${badges}</div>
+      <span class="st-note">${prefix}${st.label}</span>
+      <span class="st-sub">${card.subLabel}</span>
+      ${badges ? `<div class="st-fingers">${badges}</div>` : ""}
     `;
     div.addEventListener("click", () => {
       st.notes.forEach((m, i) => setTimeout(() => tutorCbs.onTriggerTimedNote(m, 420, 0.8), i * 18));
     });
     ribbon.appendChild(div);
   });
-
-  const cur = ribbon.querySelector(".step-tile.current");
-  if (cur) cur.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
 }
 
 export function renderTutorHeaderStats() {
@@ -290,11 +432,11 @@ export function renderTutorHeaderStats() {
   document.getElementById("masteryStarsBadge").innerHTML = `<span class="stars">${stars}</span>`;
 
   const nextHint = document.getElementById("nextTargetHint");
-  if (state.tutorActive && state.tutorIdx < total) {
+  if (state.tutorIdx > 0 && state.tutorIdx < total) {
     const cur = state.tutorSteps[state.tutorIdx];
-    const fText = cur.fingers.map(fg => `${fg.hand.toUpperCase()}${fg.f}`).join(" + ");
+    const fText = formatStepFingers(cur);
     nextHint.style.display = "inline-flex";
-    nextHint.textContent = `Next: ${cur.label} (${fText})`;
+    nextHint.textContent = `Next: ${cur.label}${fText ? ` (${fText})` : ""}`;
   } else {
     nextHint.style.display = "none";
   }
@@ -302,8 +444,11 @@ export function renderTutorHeaderStats() {
 
 export function applyKeyFingersAndTarget() {
   const showF = document.getElementById("chkShowFingers").checked;
-  const curStep = (state.tutorActive && state.tutorIdx < state.tutorSteps.length) ? state.tutorSteps[state.tutorIdx] : null;
+  const midRun = state.tutorIdx > 0 && state.tutorIdx < state.tutorSteps.length;
+  const curStep = midRun ? state.tutorSteps[state.tutorIdx] : null;
   const targetSet = new Set(curStep ? curStep.notes : []);
+  // Keep hardware piano showing pure palette colors while idle (tutorIdx === 0);
+  // once the user plays Step 0, light each next target note crisp white until completion.
   tutorCbs.onTargetNotesChanged([...targetSet]);
 
   const fingerMap = new Map();
@@ -333,12 +478,28 @@ export function applyKeyFingersAndTarget() {
   });
 }
 
+function matchesChordOrGroup(reqNotes, heldSet) {
+  // Exact match
+  if (reqNotes.every(req => heldSet.has(req))) return true;
+  // Consistent octave-shifted match for chords (e.g., playing C3-E3-G3 instead of C4-E4-G4)
+  if (state.practiceMode === "chord") {
+    for (const shift of [-12, 12, -24]) {
+      if (reqNotes.every(req => heldSet.has(req + shift))) return true;
+    }
+  }
+  // 24-key pitch-class fallback
+  if (state.keyCount === 24) {
+    return reqNotes.every(req => [...heldSet].some(h => (h % 12) === (req % 12)));
+  }
+  return false;
+}
+
 export function evaluateTutorInput(playedMidi) {
-  if (!state.tutorActive || state.tutorMode === "free") return;
   if (state.tutorIdx >= state.tutorSteps.length) return;
 
   const step = state.tutorSteps[state.tutorIdx];
   const reqNotes = step.notes;
+  const isRunInProgress = state.tutorIdx > 0;
 
   if (reqNotes.length === 1) {
     const targetMidi = reqNotes[0];
@@ -347,21 +508,19 @@ export function evaluateTutorInput(playedMidi) {
     if (exactOk || pcFallbackOk) {
       state.tutorHits++;
       advanceTutorStep();
-    } else {
+    } else if (isRunInProgress) {
       state.tutorMisses++;
       flashWrongStep();
       renderTutorHeaderStats();
     }
   } else {
     const held = state.playingMidiNotes;
-    const allHeld = reqNotes.every(req =>
-      held.has(req) || (state.keyCount === 24 && [...held].some(h => (h % 12) === (req % 12)))
-    );
+    const allHeld = matchesChordOrGroup(reqNotes, held);
     const isOneOfTargets = reqNotes.some(req => req === playedMidi || (req % 12) === (playedMidi % 12));
     if (allHeld) {
       state.tutorHits++;
       advanceTutorStep();
-    } else if (!isOneOfTargets) {
+    } else if (isRunInProgress && !isOneOfTargets) {
       state.tutorMisses++;
       flashWrongStep();
       renderTutorHeaderStats();
@@ -382,6 +541,7 @@ function advanceTutorStep() {
   if (state.tutorIdx >= state.tutorSteps.length) {
     completeTutorRun(false);
   } else {
+    updateTutorPrompt();
     renderTutorStage();
     renderTutorHeaderStats();
     applyKeyFingersAndTarget();
@@ -395,17 +555,18 @@ export function completeTutorRun(manual = false) {
   const completedBpm = state.bpm;
   recordPracticeCompletion(acc, completedBpm);
 
-  let msg = `Completed! Accuracy ${acc}%`;
-  const autoBpmOn = document.getElementById("chkAutoBpm").checked;
-  const stepBpm = parseInt(document.getElementById("inpBpmStep").value, 10) || 5;
-  const maxBpm = parseInt(document.getElementById("inpBpmMax").value, 10) || 130;
+  let msg = `✓ Completed! Accuracy ${acc}%`;
+  const autoBpmOn = document.getElementById("chkAutoBpm")?.checked;
+  const stepBpm = parseInt(document.getElementById("inpBpmStep")?.value, 10) || 5;
+  const maxBpm = parseInt(document.getElementById("inpBpmMax")?.value, 10) || 130;
   if (autoBpmOn && acc >= 90 && state.bpm < maxBpm) {
     state.bpm = Math.min(maxBpm, state.bpm + stepBpm);
-    document.getElementById("inpBpm").value = state.bpm;
+    const inpBpm = document.getElementById("inpBpm");
+    if (inpBpm) inpBpm.value = state.bpm;
     msg += ` • Auto-BPM ↑ ${state.bpm}`;
   }
 
-  document.getElementById("tutorPrompt").innerHTML = `<strong style="color:var(--emerald);">${msg}</strong>`;
+  updateTutorPrompt(`<strong style="color:var(--emerald);">${msg}</strong> — listening for next rep`);
   showToast(msg);
 
   state.tutorIdx = 0;
@@ -475,76 +636,10 @@ function recordPracticeCompletion(acc, bpm) {
   if (prog.history.length > 150) prog.history.length = 150;
 
   saveBrowserProgress();
-  if (state.fileHandle && document.getElementById("chkAutoFileSave").checked) {
+  if (state.fileHandle && document.getElementById("chkAutoFileSave")?.checked) {
     writeProgressToLinkedFile(true);
   }
   tutorCbs.onProgressUpdated();
-}
-
-export function startStopTutor() {
-  const btn = document.getElementById("btnStartTutor");
-  if (state.tutorActive) { stopTutor(); return; }
-  ensureAudio();
-  state.tutorActive = true;
-  state.tutorIdx = 0;
-  state.tutorHits = 0;
-  state.tutorMisses = 0;
-  btn.classList.add("is-running");
-  btn.textContent = "■ Stop";
-
-  if (state.tutorMode === "wait") {
-    document.getElementById("tutorPrompt").innerHTML = `<strong>Wait Mode:</strong> Play the highlighted note using the shown finger`;
-  } else if (state.tutorMode === "timed") {
-    document.getElementById("tutorPrompt").innerHTML = `<strong>Auto-BPM (${state.bpm} BPM):</strong> Play along with the pulse`;
-    startTimedTutorLoop();
-  } else {
-    document.getElementById("tutorPrompt").innerHTML = `<strong>Free Play:</strong> Explore freely — click <em>+1 Rep</em> when done`;
-  }
-
-  renderTutorStage();
-  renderTutorHeaderStats();
-  applyKeyFingersAndTarget();
-  tutorCbs.onVisualRefresh();
-}
-
-export function stopTutor() {
-  state.tutorActive = false;
-  clearTimeout(state.tutorTimedTimer);
-  const btn = document.getElementById("btnStartTutor");
-  if (btn) {
-    btn.classList.remove("is-running");
-    btn.textContent = "▶ Start Practice";
-  }
-  const prompt = document.getElementById("tutorPrompt");
-  if (prompt) prompt.innerHTML = `Press <strong>▶ Start Practice</strong> or play keys on your ROLI Piano`;
-  renderTutorStage();
-  renderTutorHeaderStats();
-  applyKeyFingersAndTarget();
-  tutorCbs.onVisualRefresh();
-}
-
-function startTimedTutorLoop() {
-  clearTimeout(state.tutorTimedTimer);
-  if (!state.tutorActive || state.tutorMode !== "timed") return;
-  let beat = 0;
-  const tick = () => {
-    if (!state.tutorActive || state.tutorMode !== "timed") return;
-    playMetroClick(beat % 4 === 0);
-    if (beat > 0 && state.tutorSteps[state.tutorIdx]) {
-      state.tutorIdx++;
-      if (state.tutorIdx >= state.tutorSteps.length) {
-        completeTutorRun(false);
-      } else {
-        renderTutorStage();
-        renderTutorHeaderStats();
-        applyKeyFingersAndTarget();
-        tutorCbs.onVisualRefresh();
-      }
-    }
-    beat++;
-    state.tutorTimedTimer = setTimeout(tick, Math.round(60000 / state.bpm));
-  };
-  tick();
 }
 
 export function toggleMetronome() {

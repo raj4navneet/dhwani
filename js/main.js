@@ -20,9 +20,8 @@ import {
 import { initCircleCallbacks, renderCircle } from "./circle.js";
 import {
   initTutorCallbacks, detectLiveChord, getCurrentItemDisplayName,
-  buildTutorSteps, renderTutorStage, renderTutorHeaderStats, applyKeyFingersAndTarget,
-  evaluateTutorInput, completeTutorRun, startStopTutor, stopTutor,
-  toggleMetronome, playDemo, toggleMelodyLoop
+  buildTutorSteps, resetTutorRun, renderTutorStage, renderTutorHeaderStats, applyKeyFingersAndTarget,
+  evaluateTutorInput, completeTutorRun, toggleMetronome, playDemo, toggleMelodyLoop
 } from "./tutor.js";
 import { hydrateWikipediaBox } from "./wikipedia.js";
 
@@ -212,6 +211,53 @@ function renderInspector() {
     titleEl: document.getElementById("wikiTitle"),
     statusEl: document.getElementById("wikiStatus")
   });
+
+  const songsListEl = document.getElementById("popularSongsList");
+  if (songsListEl) {
+    const songs = state.practiceMode === "scale"
+      ? (library.songs.scales?.[state.scaleAId] || [])
+      : state.practiceMode === "chord"
+        ? (library.songs.chords?.[state.chordAId] || [])
+        : (library.songs.arpeggios?.[state.arpId] || []);
+    songsListEl.innerHTML = "";
+    if (songs.length === 0) {
+      const li = document.createElement("li");
+      li.className = "small-hint";
+      li.textContent = "Custom pattern — explore its signature intervals on your ROLI Piano.";
+      songsListEl.appendChild(li);
+    } else {
+      songs.forEach(s => {
+        const li = document.createElement("li");
+        if (s.url) {
+          const a = document.createElement("a");
+          a.className = "song-link";
+          a.href = s.url;
+          a.target = "_blank";
+          a.rel = "noopener noreferrer";
+          a.textContent = s.title;
+          li.appendChild(a);
+        } else {
+          const span = document.createElement("span");
+          span.className = "song-title";
+          span.textContent = s.title;
+          li.appendChild(span);
+        }
+        if (s.artist) {
+          const artist = document.createElement("span");
+          artist.className = "song-artist";
+          artist.textContent = ` — ${s.artist}`;
+          li.appendChild(artist);
+        }
+        if (s.note) {
+          const note = document.createElement("span");
+          note.className = "song-note";
+          note.textContent = s.note;
+          li.appendChild(note);
+        }
+        songsListEl.appendChild(li);
+      });
+    }
+  }
 
   const citeRow = document.getElementById("citationRow");
   citeRow.innerHTML = getCitationsForCurrentItem().map(c =>
@@ -722,7 +768,7 @@ function switchView(view) {
 
 function setPracticeMode(mode) {
   state.practiceMode = mode;
-  stopTutor();
+  resetTutorRun();
   document.querySelectorAll("#modeSeg .seg-btn").forEach(b => b.classList.toggle("active", b.dataset.mode === mode));
   document.getElementById("selScaleA").style.display = (mode === "scale" || mode === "arpeggio") ? "" : "none";
   document.getElementById("selChordA").style.display = mode === "chord" ? "" : "none";
@@ -788,11 +834,6 @@ function wireEvents() {
       scheduleHardwareSync(false, 30);
     }
   }));
-  document.querySelectorAll("#tutorSeg .seg-btn").forEach(b => b.addEventListener("click", () => {
-    state.tutorMode = b.dataset.tutor;
-    document.querySelectorAll("#tutorSeg .seg-btn").forEach(x => x.classList.toggle("active", x.dataset.tutor === state.tutorMode));
-    if (state.tutorActive) { stopTutor(); startStopTutor(); }
-  }));
   document.querySelectorAll("#viewModeSeg .seg-btn").forEach(b => b.addEventListener("click", () => {
     state.notationView = b.dataset.nview;
     document.querySelectorAll("#viewModeSeg .seg-btn").forEach(x => x.classList.toggle("active", x.dataset.nview === state.notationView));
@@ -827,11 +868,10 @@ function wireEvents() {
     renderTutorHeaderStats();
   });
 
-  document.getElementById("btnStartTutor").addEventListener("click", startStopTutor);
   document.getElementById("btnDemo").addEventListener("click", playDemo);
   document.getElementById("btnMelodyLoop").addEventListener("click", toggleMelodyLoop);
   document.getElementById("btnMetro").addEventListener("click", toggleMetronome);
-  document.getElementById("btnRestartRun").addEventListener("click", () => buildTutorSteps());
+  document.getElementById("btnRestartRun").addEventListener("click", () => resetTutorRun());
   document.getElementById("btnLogManualRep").addEventListener("click", () => completeTutorRun(true));
   document.getElementById("chkShowFingers").addEventListener("change", () => { applyKeyFingersAndTarget(); renderTutorStage(); });
   document.getElementById("btnRotL").addEventListener("click", () => rotateMode(-1));
@@ -958,12 +998,13 @@ function wireEvents() {
 async function boot() {
   state.progress = loadBrowserProgress();
 
-  const [scalesRes, chordsRes, arpsRes, histRes, wikiRes, palRes, citeRes] = await Promise.all([
+  const [scalesRes, chordsRes, arpsRes, histRes, wikiRes, songsRes, palRes, citeRes] = await Promise.all([
     fetch("./data/scales.json").then(r => r.json()),
     fetch("./data/chords.json").then(r => r.json()),
     fetch("./data/arpeggios.json").then(r => r.json()),
     fetch("./data/history.json").then(r => r.json()),
     fetch("./data/wikipedia.json").then(r => r.json()),
+    fetch("./data/songs.json").then(r => r.json()),
     fetch("./data/palettes.json").then(r => r.json()),
     fetch("./data/citations.json").then(r => r.json())
   ]);
@@ -974,6 +1015,7 @@ async function boot() {
   library.arpeggios = arpsRes;
   library.history = histRes;
   library.wikipedia = wikiRes;
+  library.songs = songsRes;
   library.palettes = palRes;
   library.citations = citeRes;
 

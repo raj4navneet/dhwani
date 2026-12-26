@@ -78,13 +78,6 @@
             <button class="seg-btn" data-hand="both">Both</button>
           </div>
 
-          <div class="seg-group" id="tutorSeg" title="Practice pace">
-            <button class="seg-btn active" data-tutor="wait">Wait Mode</button>
-            <button class="seg-btn" data-tutor="timed">Auto-BPM</button>
-            <button class="seg-btn" data-tutor="free">Free Play</button>
-          </div>
-
-          <button id="btnStartTutor" class="btn-ivory">▶ Start Practice</button>
           <button id="btnDemo" class="btn-subtle">♪ Demo</button>
           <button id="btnMelodyLoop" class="btn-subtle">∞ Loop</button>
           <button id="btnMetro" class="btn-subtle" title="Toggle Metronome">⏱ Metro</button>
@@ -95,7 +88,7 @@
         </div>
       </div>
 
-      <!-- Focused Interactive Stage: Circle + Cascade/Rainbow Player -->
+      <!-- Focused Interactive Stage: Circle + Cascade/Step Cards Player -->
       <div class="practice-grid">
         <!-- LEFT: Concentric Octave Circle -->
         <section class="card circle-card">
@@ -129,14 +122,14 @@
           </div>
         </section>
 
-        <!-- RIGHT: ROLI Learn Guided Player (Cascade + Rainbow) -->
+        <!-- RIGHT: ROLI Learn Guided Player (Cascade + Step Cards) -->
         <section class="card tutor-card">
           <div class="card-head" style="margin-bottom:0;">
             <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
               <h2 class="card-title">Guided Practice</h2>
               <div class="seg-group" id="viewModeSeg" title="ROLI Learn playing view">
                 <button class="seg-btn active" data-nview="cascade">Cascade</button>
-                <button class="seg-btn" data-nview="rainbow">Rainbow</button>
+                <button class="seg-btn" data-nview="steps">Step Cards</button>
               </div>
             </div>
             <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
@@ -155,8 +148,8 @@
           <div class="stage-wrap">
             <div class="stage-top">
               <div class="tutor-banner">
-                <span id="beatPulse" class="beat-pulse"></span>
-                <span id="tutorPrompt">Press <strong>▶ Start Practice</strong> or play keys on your ROLI Piano</span>
+                <span id="beatPulse" class="beat-pulse listening"></span>
+                <span id="tutorPrompt">Listening — play the first note on your ROLI Piano to record</span>
               </div>
               <div style="display:flex;gap:6px;">
                 <button id="btnRestartRun" class="btn-sm" title="Restart current exercise">↺ Restart</button>
@@ -167,8 +160,8 @@
             <!-- ROLI Learn Cascade View (Vertical Falling Note Blocks) -->
             <div id="cascadeStage" class="cascade-stage" aria-label="ROLI Learn Cascade View"></div>
 
-            <!-- ROLI Learn Rainbow View (Horizontal Pitch-Height Blocks) -->
-            <div id="stepRibbon" class="step-ribbon" style="display:none;" aria-label="ROLI Learn Rainbow View"></div>
+            <!-- Compact Root-to-Root Ping-Pong Step Cards View -->
+            <div id="stepRibbon" class="step-ribbon" style="display:none;" aria-label="Root-to-Root Step Cards View"></div>
 
             <div class="progress-track"><div id="tutorProgressFill" class="progress-fill"></div></div>
           </div>
@@ -213,7 +206,7 @@
 
         </div><!-- /.practice-main -->
 
-        <!-- RIGHT COLUMN: TOP-TO-BOTTOM LESSON GUIDE, WIKIPEDIA HISTORY & CITATIONS -->
+        <!-- RIGHT COLUMN: TOP-TO-BOTTOM LESSON GUIDE, WIKIPEDIA HISTORY, POPULAR SONGS & CITATIONS -->
         <aside class="card guide-sidebar" aria-label="Lesson Guide, History and Verified Technique">
           <div class="guide-sidebar-head">
             <h2 class="card-title">Lesson Guide, History &amp; Verified Technique</h2>
@@ -254,6 +247,14 @@
           <div class="field">
             <label id="chordRowLabel">Diatonic Chords (Hover to preview • Click to play)</label>
             <div id="chordRow" class="chord-row"></div>
+          </div>
+
+          <div class="songs-box">
+            <div class="songs-head">
+              <strong>Popular Songs &amp; Pieces</strong>
+              <span class="small-hint">Heard In</span>
+            </div>
+            <ul id="popularSongsList" class="songs-list"></ul>
           </div>
 
           <div class="citations-footer">
