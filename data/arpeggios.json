@@ -1,0 +1,565 @@
+[
+  {
+    "id": "triad_up",
+    "group": "Essential Arpeggios",
+    "name": "Triad Ascending (1–3–5–8)",
+    "desc": "Classic 1-octave broken triad ascending from root to octave.",
+    "degrees": [
+      0,
+      2,
+      4,
+      7
+    ],
+    "rhF": [
+      1,
+      2,
+      3,
+      5
+    ],
+    "lhF": [
+      5,
+      3,
+      2,
+      1
+    ],
+    "tip": "Keep wrist supple and roll smoothly toward finger 5 on the top octave."
+  },
+  {
+    "id": "triad_updown",
+    "group": "Essential Arpeggios",
+    "name": "Triad Up & Down (1–3–5–8–5–3–1)",
+    "desc": "Full ascending and descending triad arpeggio for even touch.",
+    "degrees": [
+      0,
+      2,
+      4,
+      7,
+      4,
+      2,
+      0
+    ],
+    "rhF": [
+      1,
+      2,
+      3,
+      5,
+      3,
+      2,
+      1
+    ],
+    "lhF": [
+      5,
+      3,
+      2,
+      1,
+      2,
+      3,
+      5
+    ],
+    "tip": "Aim for identical volume on the thumb and pinky turnaround."
+  },
+  {
+    "id": "triad_2oct",
+    "group": "Essential Arpeggios",
+    "name": "2-Octave Triad Sweep",
+    "desc": "Two-octave arpeggio practicing thumb-under crossings (3→1).",
+    "degrees": [
+      0,
+      2,
+      4,
+      7,
+      9,
+      11,
+      14,
+      11,
+      9,
+      7,
+      4,
+      2,
+      0
+    ],
+    "rhF": [
+      1,
+      2,
+      3,
+      1,
+      2,
+      3,
+      5,
+      3,
+      2,
+      1,
+      3,
+      2,
+      1
+    ],
+    "lhF": [
+      5,
+      4,
+      2,
+      1,
+      4,
+      2,
+      1,
+      2,
+      4,
+      1,
+      2,
+      4,
+      5
+    ],
+    "tip": "Pivot the thumb early under finger 3 (RH) before reaching the octave."
+  },
+  {
+    "id": "alberti",
+    "group": "Classical & Accompaniment",
+    "name": "Alberti Bass (1–5–3–5 × 2)",
+    "desc": "Mozart-era broken accompaniment pattern ideal for left-hand independence.",
+    "degrees": [
+      0,
+      4,
+      2,
+      4,
+      0,
+      4,
+      2,
+      4
+    ],
+    "rhF": [
+      1,
+      5,
+      3,
+      5,
+      1,
+      5,
+      3,
+      5
+    ],
+    "lhF": [
+      5,
+      1,
+      3,
+      1,
+      5,
+      1,
+      3,
+      1
+    ],
+    "tip": "Use gentle forearm rotation—never stiffen your wrist between 5 and 1."
+  },
+  {
+    "id": "ballad_spread",
+    "group": "Pop & Ballad Patterns",
+    "name": "Ballad Spread (1–5–8–9–10–8)",
+    "desc": "Expansive modern pop/film accompaniment spanning a 10th.",
+    "degrees": [
+      0,
+      4,
+      7,
+      8,
+      9,
+      7,
+      4,
+      0
+    ],
+    "rhF": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      3,
+      2,
+      1
+    ],
+    "lhF": [
+      5,
+      2,
+      1,
+      2,
+      1,
+      2,
+      3,
+      5
+    ],
+    "tip": "Pivot gently over finger 2 on the 5th to glide smoothly to the 9th and 10th."
+  },
+  {
+    "id": "waltz_arp",
+    "group": "Classical & Accompaniment",
+    "name": "Waltz Broken Pattern (1–3–5–3–5–3)",
+    "desc": "Flowing 3/4 oom-pah-pah broken pattern.",
+    "degrees": [
+      0,
+      2,
+      4,
+      2,
+      4,
+      2
+    ],
+    "rhF": [
+      1,
+      3,
+      5,
+      3,
+      5,
+      3
+    ],
+    "lhF": [
+      5,
+      3,
+      1,
+      3,
+      1,
+      3
+    ],
+    "tip": "Lean slightly into beat 1 (root) and keep beats 2 & 3 feather-light."
+  },
+  {
+    "id": "seventh_sweep",
+    "group": "Jazz & Extended Patterns",
+    "name": "Seventh Chord Sweep (1–3–5–7–8–7–5–3–1)",
+    "desc": "Full 7th arpeggio drawn diatonically from your active scale.",
+    "degrees": [
+      0,
+      2,
+      4,
+      6,
+      7,
+      6,
+      4,
+      2,
+      0
+    ],
+    "rhF": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      4,
+      3,
+      2,
+      1
+    ],
+    "lhF": [
+      5,
+      4,
+      3,
+      2,
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "tip": "Uses all 5 fingers consecutively—great for strengthening finger 4."
+  },
+  {
+    "id": "jazz_9th",
+    "group": "Jazz & Extended Patterns",
+    "name": "Jazz 9th Cascade (1–3–5–7–9–7–5–3)",
+    "desc": "Modern jazz line climbing through the 9th extension.",
+    "degrees": [
+      0,
+      2,
+      4,
+      6,
+      8,
+      6,
+      4,
+      2
+    ],
+    "rhF": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      4,
+      3,
+      2
+    ],
+    "lhF": [
+      5,
+      3,
+      2,
+      1,
+      2,
+      1,
+      2,
+      3
+    ],
+    "tip": "Lightly accent the 3rd and 7th (guide tones) to outline the harmony."
+  },
+  {
+    "id": "diatonic_3rds",
+    "group": "Technique Drills",
+    "name": "Scale in Broken 3rds (1–3, 2–4, 3–5…)",
+    "desc": "Classic conservatory drill building finger independence across the scale.",
+    "degrees": [
+      0,
+      2,
+      1,
+      3,
+      2,
+      4,
+      3,
+      5,
+      4,
+      6,
+      5,
+      7,
+      6,
+      8,
+      7
+    ],
+    "rhF": [
+      1,
+      3,
+      2,
+      4,
+      1,
+      3,
+      2,
+      4,
+      1,
+      3,
+      2,
+      4,
+      3,
+      5,
+      4
+    ],
+    "lhF": [
+      5,
+      3,
+      4,
+      2,
+      3,
+      1,
+      4,
+      2,
+      3,
+      1,
+      4,
+      2,
+      3,
+      1,
+      2
+    ],
+    "tip": "Keep non-playing fingers relaxed on the key surface."
+  },
+  {
+    "id": "diatonic_4ths",
+    "group": "Technique Drills",
+    "name": "Quartal Leap Pattern (1–4, 2–5, 3–6…)",
+    "desc": "McCoy Tyner / modern modal pattern in ascending scale 4ths.",
+    "degrees": [
+      0,
+      3,
+      1,
+      4,
+      2,
+      5,
+      3,
+      6,
+      4,
+      7
+    ],
+    "rhF": [
+      1,
+      4,
+      2,
+      5,
+      1,
+      4,
+      2,
+      5,
+      1,
+      5
+    ],
+    "lhF": [
+      5,
+      2,
+      4,
+      1,
+      5,
+      2,
+      4,
+      1,
+      5,
+      1
+    ],
+    "tip": "Shift your hand cleanly as a unit between each 4th pair."
+  },
+  {
+    "id": "pendulum",
+    "group": "Pop & Ballad Patterns",
+    "name": "Pedal Pendulum (1–5–2–5–3–5–4–5)",
+    "desc": "Cinematic ostinato bouncing off the 5th degree pedal.",
+    "degrees": [
+      0,
+      4,
+      1,
+      4,
+      2,
+      4,
+      3,
+      4
+    ],
+    "rhF": [
+      1,
+      5,
+      2,
+      5,
+      3,
+      5,
+      4,
+      5
+    ],
+    "lhF": [
+      5,
+      1,
+      4,
+      1,
+      3,
+      1,
+      2,
+      1
+    ],
+    "tip": "Keep the repeating 5th tone hushed so the moving inner melody sings."
+  },
+  {
+    "id": "oct_bounce",
+    "group": "Technique Drills",
+    "name": "Octave Echo (1–8, 2–9, 3–10, 4–11)",
+    "desc": "Stretches hand frame and builds accuracy for octave jumps.",
+    "degrees": [
+      0,
+      7,
+      1,
+      8,
+      2,
+      9,
+      3,
+      10
+    ],
+    "rhF": [
+      1,
+      5,
+      1,
+      5,
+      1,
+      5,
+      1,
+      5
+    ],
+    "lhF": [
+      5,
+      1,
+      5,
+      1,
+      5,
+      1,
+      5,
+      1
+    ],
+    "tip": "Release tension immediately after landing each octave."
+  },
+  {
+    "id": "hanon_1",
+    "group": "Technique Drills",
+    "name": "Hanon Wave (1–3–4–5–6–5–4–3)",
+    "desc": "Classic 5-finger stretch & strength wave adapted to any scale.",
+    "degrees": [
+      0,
+      2,
+      3,
+      4,
+      5,
+      4,
+      3,
+      2,
+      1,
+      3,
+      4,
+      5,
+      6,
+      5,
+      4,
+      3
+    ],
+    "rhF": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      4,
+      3,
+      2,
+      1,
+      2,
+      3,
+      4,
+      5,
+      4,
+      3,
+      2
+    ],
+    "lhF": [
+      5,
+      4,
+      3,
+      2,
+      1,
+      2,
+      3,
+      4,
+      5,
+      4,
+      3,
+      2,
+      1,
+      2,
+      3,
+      4
+    ],
+    "tip": "Lift fingers evenly and keep tempo slow until every note sounds identical."
+  },
+  {
+    "id": "turn_ornament",
+    "group": "Classical & Accompaniment",
+    "name": "Melodic Turn & Resolve (1–2–1–7–1–3–5)",
+    "desc": "Expressive scale ornament leading into a triad flourish.",
+    "degrees": [
+      0,
+      1,
+      0,
+      -1,
+      0,
+      2,
+      4
+    ],
+    "rhF": [
+      2,
+      3,
+      2,
+      1,
+      2,
+      3,
+      5
+    ],
+    "lhF": [
+      3,
+      2,
+      3,
+      4,
+      3,
+      2,
+      1
+    ],
+    "tip": "Play the turn notes smoothly legato before opening into the 3rd and 5th."
+  }
+]

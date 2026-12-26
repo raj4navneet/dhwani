@@ -1,0 +1,232 @@
+{
+  "pianoteScalesVid": {
+    "label": "Watch: Beginner's Guide to Scales (Pianote)",
+    "url": "https://www.youtube.com/watch?v=TOsNjj0EmAo",
+    "kind": "yt"
+  },
+  "pianoteHandsVid": {
+    "label": "Watch: Scales Hands Together (Pianote)",
+    "url": "https://www.youtube.com/watch?v=gfEeGlHsjaY",
+    "kind": "yt"
+  },
+  "pianoteModesVid": {
+    "label": "Watch: Intro to Modes (Pianote)",
+    "url": "https://www.youtube.com/watch?v=sP5lKJg2HEY",
+    "kind": "yt"
+  },
+  "pianotePhrygianVid": {
+    "label": "Watch: Phrygian Mode (Pianote)",
+    "url": "https://www.youtube.com/watch?v=qOUT58HsYns",
+    "kind": "yt"
+  },
+  "pianoteBluesVid": {
+    "label": "Watch: 5 Levels of the Blues Scale (Pianote)",
+    "url": "https://www.youtube.com/watch?v=WWqXE3XwuF8",
+    "kind": "yt"
+  },
+  "pianoteInversionsVid": {
+    "label": "Watch: Master Chord Inversions (Pianote)",
+    "url": "https://www.youtube.com/watch?v=rUE1yHuMm5A",
+    "kind": "yt"
+  },
+  "pianotePassingVid": {
+    "label": "Watch: 5 Essential Passing Chords (Pianote)",
+    "url": "https://www.youtube.com/watch?v=xNkX5u2exSs",
+    "kind": "yt"
+  },
+  "pianoteArpVid": {
+    "label": "Watch: Arpeggios 101 (Pianote)",
+    "url": "https://www.youtube.com/watch?v=xbYIArqfwSQ",
+    "kind": "yt"
+  },
+  "pianoteFastArpVid": {
+    "label": "Watch: Fast Arpeggios — Jordan Rudess (Pianote)",
+    "url": "https://www.youtube.com/watch?v=7b9j5BS3KME",
+    "kind": "yt"
+  },
+  "pianoteSpeedVid": {
+    "label": "Watch: Piano Finger Speed Exercises (Pianote)",
+    "url": "https://www.youtube.com/watch?v=T3nCjlAt1Ew",
+    "kind": "yt"
+  },
+  "pianoteTechArt": {
+    "label": "Article: Scales, Fingerings & Arpeggios (Pianote)",
+    "url": "https://www.pianote.com/blog/piano-technique-made-easy/",
+    "kind": "article"
+  },
+  "pianoteInvArt": {
+    "label": "Article: Chord Inversions Explained (Pianote)",
+    "url": "https://www.pianote.com/blog/piano-chord-inversions/",
+    "kind": "article"
+  },
+  "pianoteBluesArt": {
+    "label": "Article: Blues Scale Formula (Pianote)",
+    "url": "https://www.pianote.com/blog/blues-scale-formula/",
+    "kind": "article"
+  },
+  "wtbMelMinVid": {
+    "label": "Watch: Melodic Minor Modes & Altered (Walk That Bass)",
+    "url": "https://www.youtube.com/watch?v=_UMejazqJqo",
+    "kind": "yt"
+  },
+  "wtbMelMinArt": {
+    "label": "Article: Melodic Minor Modes (The Jazz Piano Site)",
+    "url": "https://www.thejazzpianosite.com/jazz-piano-lessons/jazz-scales/melodic-minor-modes/",
+    "kind": "article"
+  },
+  "wtbModesVid": {
+    "label": "Watch: Keys vs Modes (Walk That Bass)",
+    "url": "https://www.youtube.com/watch?v=KNdO66CqgLo",
+    "kind": "yt"
+  },
+  "wtbModesArt": {
+    "label": "Article: Modes & Fingerings (The Jazz Piano Site)",
+    "url": "https://www.thejazzpianosite.com/jazz-piano-lessons/the-basics/modes/",
+    "kind": "article"
+  },
+  "wtbPentVid": {
+    "label": "Watch: Pentatonic Modes & Minor Blues (Walk That Bass)",
+    "url": "https://www.youtube.com/watch?v=Um9ASLJRbCw",
+    "kind": "yt"
+  },
+  "wtbWholeToneVid": {
+    "label": "Watch: Whole Tone Scale (Walk That Bass)",
+    "url": "https://www.youtube.com/watch?v=XDoA88inCfw",
+    "kind": "yt"
+  },
+  "wtbWholeToneArt": {
+    "label": "Article: Whole Tone Scale (The Jazz Piano Site)",
+    "url": "https://www.thejazzpianosite.com/jazz-piano-lessons/jazz-scales/wholetone-scale/",
+    "kind": "article"
+  },
+  "wtbDimVid": {
+    "label": "Watch: Diminished Scale (Walk That Bass)",
+    "url": "https://www.youtube.com/watch?v=IOhCHx6_7CQ",
+    "kind": "yt"
+  },
+  "wtbDimArt": {
+    "label": "Article: Diminished Scale (The Jazz Piano Site)",
+    "url": "https://www.thejazzpianosite.com/jazz-piano-lessons/jazz-scales/diminished-scale/",
+    "kind": "article"
+  },
+  "wtbBebopVid": {
+    "label": "Watch: Bebop Scales (Walk That Bass)",
+    "url": "https://www.youtube.com/watch?v=Ym1YTlAO0tc",
+    "kind": "yt"
+  },
+  "wtbBebopArt": {
+    "label": "Article: Bebop Scales (The Jazz Piano Site)",
+    "url": "https://www.thejazzpianosite.com/jazz-piano-lessons/jazz-scales/bebop-scales/",
+    "kind": "article"
+  },
+  "wtbChordScaleVid": {
+    "label": "Watch: Chord-Scale System (Walk That Bass)",
+    "url": "https://www.youtube.com/watch?v=7NW8XB0_FyE",
+    "kind": "yt"
+  },
+  "wtbChordScaleArt": {
+    "label": "Article: Chord-Scale System (The Jazz Piano Site)",
+    "url": "https://www.thejazzpianosite.com/jazz-piano-lessons/jazz-scales/chord-scale-system/",
+    "kind": "article"
+  },
+  "wtbRootlessVid": {
+    "label": "Watch: Rootless Voicings (Walk That Bass)",
+    "url": "https://www.youtube.com/watch?v=5uoD6LfaDoE",
+    "kind": "yt"
+  },
+  "wtbRootlessArt": {
+    "label": "Article: Rootless Voicings (The Jazz Piano Site)",
+    "url": "https://www.thejazzpianosite.com/jazz-piano-lessons/jazz-chord-voicings/rootless-voicings/",
+    "kind": "article"
+  },
+  "wtbSoWhatVid": {
+    "label": "Watch: So What Chord (Walk That Bass)",
+    "url": "https://www.youtube.com/watch?v=SYWdpMEgDqs",
+    "kind": "yt"
+  },
+  "wtbSoWhatArt": {
+    "label": "Article: So What Chord (The Jazz Piano Site)",
+    "url": "https://www.thejazzpianosite.com/jazz-piano-lessons/jazz-chord-voicings/so-what-chord/",
+    "kind": "article"
+  },
+  "wtbQuartalVid": {
+    "label": "Watch: Quartal Chords (Walk That Bass)",
+    "url": "https://www.youtube.com/watch?v=BmoN6v-4h7U",
+    "kind": "yt"
+  },
+  "wtbUpperVid": {
+    "label": "Watch: Upper Structures / Altered Chords (Walk That Bass)",
+    "url": "https://www.youtube.com/watch?v=Hf2n1Hf6wqo",
+    "kind": "yt"
+  },
+  "wtbUpperArt": {
+    "label": "Article: Upper Structures (The Jazz Piano Site)",
+    "url": "https://www.thejazzpianosite.com/jazz-piano-lessons/jazz-chord-voicings/upper-structures/",
+    "kind": "article"
+  },
+  "omtModesArt": {
+    "label": "Textbook: Diatonic Modes (Open Music Theory)",
+    "url": "https://viva.pressbooks.pub/openmusictheory/chapter/diatonic-modes/",
+    "kind": "article"
+  },
+  "omtChromaticArt": {
+    "label": "Textbook: Modes & Chromatic (Open Music Theory)",
+    "url": "https://viva.pressbooks.pub/openmusictheory/chapter/intro-to-diatonic-modes-and-the-chromatic-scale/",
+    "kind": "article"
+  },
+  "omtCollectionsArt": {
+    "label": "Textbook: Scale Collections (Open Music Theory)",
+    "url": "https://viva.pressbooks.pub/openmusictheory/chapter/collections/",
+    "kind": "article"
+  },
+  "omtPentArt": {
+    "label": "Textbook: Pentatonic Harmony (Open Music Theory)",
+    "url": "https://viva.pressbooks.pub/openmusictheory/chapter/pentatonic-harmony/",
+    "kind": "article"
+  },
+  "omtTriadsArt": {
+    "label": "Textbook: Triads (Open Music Theory)",
+    "url": "https://viva.pressbooks.pub/openmusictheory/chapter/triads/",
+    "kind": "article"
+  },
+  "omtSeventhsArt": {
+    "label": "Textbook: Seventh Chords (Open Music Theory)",
+    "url": "https://viva.pressbooks.pub/openmusictheory/chapter/seventh-chords/",
+    "kind": "article"
+  },
+  "maqamHijazArt": {
+    "label": "Reference: Maqam Hijaz (MaqamWorld)",
+    "url": "https://www.maqamworld.com/en/maqam/hijaz.php",
+    "kind": "article"
+  },
+  "maqamHijazFamArt": {
+    "label": "Reference: Maqam Hijaz Family (MaqamWorld)",
+    "url": "https://www.maqamworld.com/en/maqam/f_hijaz.php",
+    "kind": "article"
+  },
+  "maqamNahawandArt": {
+    "label": "Reference: Maqam Nahawand (MaqamWorld)",
+    "url": "https://www.maqamworld.com/en/maqam/nahawand.php",
+    "kind": "article"
+  },
+  "albertiVid": {
+    "label": "Watch: Alberti Bass Pattern (Andrew Furmanczyk)",
+    "url": "https://www.youtube.com/watch?v=6Oz988QL8bU",
+    "kind": "yt"
+  },
+  "hanonVid": {
+    "label": "Watch: Hanon Exercise 1 (PianoTips)",
+    "url": "https://www.youtube.com/watch?v=Saf4AR-u41s",
+    "kind": "yt"
+  },
+  "nahrePatternsVid": {
+    "label": "Watch: 10 Essential Piano Patterns (Nahre Sol)",
+    "url": "https://www.youtube.com/watch?v=-Lsy2fpyGmo",
+    "kind": "yt"
+  },
+  "all12KeysVid": {
+    "label": "Watch: All 12 Major Scales & Fingerings (Piano with Nate)",
+    "url": "https://www.youtube.com/watch?v=Bu9J9joxZHo",
+    "kind": "yt"
+  }
+}
