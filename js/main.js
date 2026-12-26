@@ -14,7 +14,8 @@ import {
 } from "./storage.js";
 import {
   initMidiCallbacks, updateFirmwareBanner, scheduleHardwareSync, syncHardwareLights,
-  sendLiveNoteFlash, setHardwareTargetNotes, connectUsbMidi, connectBleMidi, bindSelectedMidiPorts
+  sendLiveNoteFlash, setHardwareTargetNotes, setHardwareHoverChordNotes,
+  connectUsbMidi, connectBleMidi, bindSelectedMidiPorts
 } from "./midi-roli.js";
 import { initCircleCallbacks, renderCircle } from "./circle.js";
 import {
@@ -252,11 +253,13 @@ function renderInspector() {
         state.hoverChordPcs = ch.pcs;
         state.hoverChordMidis = new Set(chordMidis);
         renderPlayingState();
+        if (document.getElementById("chkFlashLive").checked) setHardwareHoverChordNotes(chordMidis);
       });
       btn.addEventListener("mouseleave", () => {
         state.hoverChordPcs = null;
         state.hoverChordMidis = null;
         renderPlayingState();
+        if (document.getElementById("chkFlashLive").checked) setHardwareHoverChordNotes([]);
       });
       btn.addEventListener("click", () => {
         chordMidis.forEach((midi, idx) => {
@@ -590,6 +593,114 @@ function populateSelectors() {
     selRoot.add(new Option(NOTE_FLAT[i] !== n ? `${n} / ${NOTE_FLAT[i]}` : n, i));
   });
   selRoot.value = state.root;
+
+  const selPal = document.getElementById("selPalette");
+  selPal.innerHTML = "";
+  library.palettes.forEach(p => selPal.add(new Option(p.name, p.id)));
+  selPal.value = state.paletteId;
+}
+
+const PALETTE_STORAGE_KEY = "semitone_circle_palette_v1";
+
+function getPaletteById(id) {
+  return library.palettes.find(p => p.id === id) || library.palettes[0] || {
+    id: "roli_neon", name: "ROLI Neon", root: "#ff3b5c", scale: "#00c2ff", play: "#2ed573"
+  };
+}
+
+function savePalettePreference() {
+  try {
+    localStorage.setItem(PALETTE_STORAGE_KEY, JSON.stringify({
+      paletteId: state.paletteId,
+      useCustomColors: state.useCustomColors,
+      rootColor: state.rootColor,
+      scaleColor: state.scaleColor,
+      playColor: state.playColor
+    }));
+  } catch {}
+}
+
+function loadPalettePreference() {
+  try {
+    const raw = localStorage.getItem(PALETTE_STORAGE_KEY);
+    if (!raw) return applyPaletteById(state.paletteId, { syncHw: false });
+    const saved = JSON.parse(raw);
+    const pal = getPaletteById(saved.paletteId);
+    state.paletteId = pal.id;
+    if (saved.useCustomColors && saved.rootColor && saved.scaleColor && saved.playColor) {
+      state.useCustomColors = true;
+      state.rootColor = saved.rootColor;
+      state.scaleColor = saved.scaleColor;
+      state.playColor = saved.playColor;
+      updatePaletteUI();
+    } else {
+      applyPaletteById(pal.id, { syncHw: false });
+    }
+  } catch {
+    applyPaletteById(state.paletteId, { syncHw: false });
+  }
+}
+
+function updatePaletteUI() {
+  const pal = getPaletteById(state.paletteId);
+  const dotRoot = document.getElementById("palDotRoot");
+  const dotScale = document.getElementById("palDotScale");
+  const dotPlay = document.getElementById("palDotPlay");
+  if (dotRoot) dotRoot.style.background = state.rootColor;
+  if (dotScale) dotScale.style.background = state.scaleColor;
+  if (dotPlay) dotPlay.style.background = state.playColor;
+
+  const lbl = document.getElementById("paletteBtnLabel");
+  if (lbl) lbl.textContent = state.useCustomColors ? "Custom" : pal.name;
+
+  const selPal = document.getElementById("selPalette");
+  if (selPal) selPal.value = pal.id;
+  const colRoot = document.getElementById("colRoot");
+  const colScale = document.getElementById("colScale");
+  const colPlay = document.getElementById("colPlay");
+  if (colRoot) colRoot.value = state.rootColor;
+  if (colScale) colScale.value = state.scaleColor;
+  if (colPlay) colPlay.value = state.playColor;
+
+  const ovTag = document.getElementById("paletteOverrideTag");
+  const resetBtn = document.getElementById("btnResetPaletteOverride");
+  if (ovTag) ovTag.style.display = state.useCustomColors ? "inline-flex" : "none";
+  if (resetBtn) resetBtn.style.display = state.useCustomColors ? "inline-flex" : "none";
+}
+
+function applyPaletteById(id, { syncHw = true, switchToScaleTheme = false, toast = false } = {}) {
+  const pal = getPaletteById(id);
+  state.paletteId = pal.id;
+  state.useCustomColors = false;
+  state.rootColor = pal.root;
+  state.scaleColor = pal.scale;
+  state.playColor = pal.play;
+
+  if (switchToScaleTheme && state.keyTheme !== "scale") {
+    state.keyTheme = "scale";
+    document.querySelectorAll("#keyThemeSeg .seg-btn").forEach(x =>
+      x.classList.toggle("active", x.dataset.ktheme === state.keyTheme)
+    );
+  }
+
+  updatePaletteUI();
+  savePalettePreference();
+  buildPianoDOM();
+  renderCircle();
+  renderTutorStage();
+
+  if (syncHw && document.getElementById("chkAutoSync").checked) {
+    scheduleHardwareSync(false, 40);
+  }
+  if (toast) showToast(`Palette: ${pal.name}`);
+}
+
+function shufflePalette() {
+  if (!library.palettes.length) return;
+  const candidates = library.palettes.filter(p => p.id !== state.paletteId);
+  const pool = candidates.length ? candidates : library.palettes;
+  const next = pool[Math.floor(Math.random() * pool.length)];
+  applyPaletteById(next.id, { syncHw: true, switchToScaleTheme: true, toast: true });
 }
 
 function switchView(view) {
@@ -637,6 +748,14 @@ function renderAll(triggerHw = false, debounceMs = 40) {
 /* ================= EVENT WIRING & BOOT ================= */
 function wireEvents() {
   document.querySelectorAll(".nav-tab").forEach(b => b.addEventListener("click", () => switchView(b.dataset.view)));
+  document.getElementById("btnShufflePalette").addEventListener("click", shufflePalette);
+  document.getElementById("btnDrawerShufflePalette").addEventListener("click", shufflePalette);
+  document.getElementById("selPalette").addEventListener("change", e => {
+    applyPaletteById(e.target.value, { syncHw: true, switchToScaleTheme: true, toast: true });
+  });
+  document.getElementById("btnResetPaletteOverride").addEventListener("click", () => {
+    applyPaletteById(state.paletteId, { syncHw: true, toast: true });
+  });
   document.getElementById("btnOpenSettings").addEventListener("click", () => openSettingsDrawer(true));
   document.getElementById("hwStatus").addEventListener("click", () => openSettingsDrawer(true));
   document.getElementById("btnCloseSettings").addEventListener("click", () => openSettingsDrawer(false));
@@ -647,6 +766,9 @@ function wireEvents() {
     state.hand = b.dataset.hand;
     document.querySelectorAll("#handSeg .seg-btn").forEach(x => x.classList.toggle("active", x.dataset.hand === state.hand));
     buildTutorSteps();
+    if (state.practiceMode === "chord" && document.getElementById("chkAutoSync").checked) {
+      scheduleHardwareSync(false, 30);
+    }
   }));
   document.querySelectorAll("#tutorSeg .seg-btn").forEach(b => b.addEventListener("click", () => {
     state.tutorMode = b.dataset.tutor;
@@ -672,7 +794,7 @@ function wireEvents() {
     renderAll(true, 30);
   });
   document.getElementById("selChordA").addEventListener("change", e => { state.chordAId = e.target.value; renderAll(true, 30); });
-  document.getElementById("selInversion").addEventListener("change", e => { state.inversion = parseInt(e.target.value, 10) || 0; renderAll(false); });
+  document.getElementById("selInversion").addEventListener("change", e => { state.inversion = parseInt(e.target.value, 10) || 0; renderAll(true, 30); });
   document.getElementById("selArpPattern").addEventListener("change", e => { state.arpId = e.target.value; renderAll(false); });
   document.getElementById("selScaleB").addEventListener("change", e => {
     state.scaleBId = e.target.value;
@@ -701,6 +823,11 @@ function wireEvents() {
     e.target.classList.toggle("btn-amber", state.compareOpen);
     renderAll(false);
   });
+  document.getElementById("btnSpider").addEventListener("click", e => {
+    state.spiderMode = !state.spiderMode;
+    e.currentTarget.classList.toggle("btn-active", state.spiderMode);
+    renderCircle();
+  });
 
   document.querySelectorAll("#libTypeSeg .seg-btn").forEach(b => b.addEventListener("click", () => {
     state.libType = b.dataset.lib;
@@ -720,11 +847,27 @@ function wireEvents() {
     state.keyCount = parseInt(e.target.value, 10);
     buildPianoDOM();
     updateFirmwareBanner();
+    if (document.getElementById("chkAutoSync").checked) scheduleHardwareSync(false, 60);
   });
-  document.getElementById("colRoot").addEventListener("input", e => { state.rootColor = e.target.value; renderAll(true, 140); });
-  document.getElementById("colScale").addEventListener("input", e => { state.scaleColor = e.target.value; renderAll(true, 140); });
+  document.getElementById("colRoot").addEventListener("input", e => {
+    state.rootColor = e.target.value;
+    state.useCustomColors = true;
+    updatePaletteUI();
+    savePalettePreference();
+    renderAll(true, 140);
+  });
+  document.getElementById("colScale").addEventListener("input", e => {
+    state.scaleColor = e.target.value;
+    state.useCustomColors = true;
+    updatePaletteUI();
+    savePalettePreference();
+    renderAll(true, 140);
+  });
   document.getElementById("colPlay").addEventListener("input", e => {
     state.playColor = e.target.value;
+    state.useCustomColors = true;
+    updatePaletteUI();
+    savePalettePreference();
     document.getElementById("pianoKeys").style.setProperty("--play-color", state.playColor);
     renderPlayingState();
   });
@@ -736,15 +879,16 @@ function wireEvents() {
     else if (v === "blocksd_ws") { lbl.textContent = "blocksd WebSocket URL"; inp.value = "ws://127.0.0.1:8765"; }
     else { lbl.textContent = "MIDI Channel (1–16)"; inp.value = "1"; }
     updateFirmwareBanner();
+    if (document.getElementById("chkAutoSync").checked) scheduleHardwareSync(false, 60);
   });
 
   document.getElementById("btnUsbMidi").addEventListener("click", () => connectUsbMidi(false));
   document.getElementById("btnBleMidi").addEventListener("click", connectBleMidi);
   document.getElementById("selMidiIn").addEventListener("change", bindSelectedMidiPorts);
   document.getElementById("selMidiOut").addEventListener("change", bindSelectedMidiPorts);
-  document.getElementById("btnPushLights").addEventListener("click", () => syncHardwareLights(false));
-  document.getElementById("btnClearLights").addEventListener("click", () => syncHardwareLights(true));
-  document.getElementById("btnTestSysEx").addEventListener("click", () => syncHardwareLights(false));
+  document.getElementById("btnPushLights").addEventListener("click", () => syncHardwareLights(false, true));
+  document.getElementById("btnClearLights").addEventListener("click", () => syncHardwareLights(true, true));
+  document.getElementById("btnTestSysEx").addEventListener("click", () => syncHardwareLights(false, true));
 
   const onProgressLoaded = () => { renderProgressView(); renderTutorHeaderStats(); renderLibrary(); };
   document.getElementById("btnPickSaveFile").addEventListener("click", pickSaveFileLocation);
@@ -792,12 +936,13 @@ function wireEvents() {
 async function boot() {
   state.progress = loadBrowserProgress();
 
-  const [scalesRes, chordsRes, arpsRes, histRes, wikiRes, citeRes] = await Promise.all([
+  const [scalesRes, chordsRes, arpsRes, histRes, wikiRes, palRes, citeRes] = await Promise.all([
     fetch("./data/scales.json").then(r => r.json()),
     fetch("./data/chords.json").then(r => r.json()),
     fetch("./data/arpeggios.json").then(r => r.json()),
     fetch("./data/history.json").then(r => r.json()),
     fetch("./data/wikipedia.json").then(r => r.json()),
+    fetch("./data/palettes.json").then(r => r.json()),
     fetch("./data/citations.json").then(r => r.json())
   ]);
 
@@ -807,6 +952,7 @@ async function boot() {
   library.arpeggios = arpsRes;
   library.history = histRes;
   library.wikipedia = wikiRes;
+  library.palettes = palRes;
   library.citations = citeRes;
 
   initMidiCallbacks({ onNoteOn: onUserNoteOn, onNoteOff: onUserNoteOff });
@@ -839,6 +985,7 @@ async function boot() {
   wireEvents();
   updateFileSyncUI("none");
   restoreFileHandle();
+  loadPalettePreference();
   renderAll(false);
   renderLibrary();
   renderProgressView();

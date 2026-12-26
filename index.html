@@ -24,6 +24,15 @@
     </nav>
 
     <div class="top-right">
+      <button id="btnShufflePalette" class="btn-subtle palette-shuffle-btn" title="Shuffle curated LED &amp; keyboard color palette">
+        <span class="palette-dots">
+          <span id="palDotRoot" class="palette-dot" style="background:#ff3b5c;"></span>
+          <span id="palDotScale" class="palette-dot" style="background:#00c2ff;"></span>
+          <span id="palDotPlay" class="palette-dot" style="background:#2ed573;"></span>
+        </span>
+        <span id="paletteBtnLabel" class="palette-name">ROLI Neon</span>
+        <span aria-hidden="true">🔀</span>
+      </button>
       <div id="liveChordPill" class="pill ivory-pill" title="Live detected chord from played notes">Chord: —</div>
       <div id="hwStatus" class="pill clickable" title="Open ROLI Piano &amp; MIDI Settings"><span class="led"></span><span>No Hardware</span></div>
       <button id="btnOpenSettings" class="btn-subtle">⚙ Settings</button>
@@ -97,6 +106,7 @@
               <button id="btnRotL" class="btn-sm" title="Rotate mode left">⟲</button>
               <button id="btnRotR" class="btn-sm" title="Rotate mode right">⟳</button>
               <button id="btnCompare" class="btn-sm">⇄ Compare</button>
+              <button id="btnSpider" class="btn-sm" title="Toggle Spider Mode (inward-curved web lines)">🕸 Spider</button>
             </div>
           </div>
 
@@ -381,10 +391,25 @@
           </div>
         </div>
 
-        <div class="color-row">
-          <label class="color-pick">Root (ID 35) <input id="colRoot" type="color" value="#ff3b5c" /></label>
-          <label class="color-pick">Scale (ID 34) <input id="colScale" type="color" value="#00c2ff" /></label>
-          <label class="color-pick">Preview Play <input id="colPlay" type="color" value="#ffffff" /></label>
+        <div class="field">
+          <label for="selPalette">
+            <span>Color Palette Library</span>
+            <span id="paletteOverrideTag" class="override-tag" style="display:none;">Custom Override</span>
+          </label>
+          <div style="display:flex;gap:6px;align-items:center;">
+            <select id="selPalette" style="flex:1;"></select>
+            <button id="btnDrawerShufflePalette" class="btn-sm" title="Shuffle color palette">🔀</button>
+            <button id="btnResetPaletteOverride" class="btn-sm" title="Reset custom color override back to palette" style="display:none;">Reset</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label>Custom Color Override (Root / Scale / Play)</label>
+          <div class="color-row">
+            <label class="color-pick">Root (ID 35) <input id="colRoot" type="color" value="#ff3b5c" /></label>
+            <label class="color-pick">Scale (ID 34) <input id="colScale" type="color" value="#00c2ff" /></label>
+            <label class="color-pick">Preview Play <input id="colPlay" type="color" value="#2ed573" /></label>
+          </div>
         </div>
 
         <div class="check-row">

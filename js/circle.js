@@ -35,10 +35,25 @@ function octRadius(oct, baseR) {
   return baseR + 30 + (oct - 6) * 18;       // C6 (192), C7 (210), ...
 }
 
+function buildWebPath(pts, bend = 0.28, closed = true) {
+  if (pts.length < 2) return "";
+  let d = `M ${pts[0].x.toFixed(1)} ${pts[0].y.toFixed(1)}`;
+  const count = closed ? pts.length : pts.length - 1;
+  for (let i = 0; i < count; i++) {
+    const p1 = pts[i];
+    const p2 = pts[(i + 1) % pts.length];
+    const cx = ((p1.x + p2.x) * 0.5) * (1 - bend);
+    const cy = ((p1.y + p2.y) * 0.5) * (1 - bend);
+    d += ` Q ${cx.toFixed(1)} ${cy.toFixed(1)} ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`;
+  }
+  return closed ? `${d} Z` : d;
+}
+
 export function renderCircle() {
   const svg = document.getElementById("circleSvg");
   if (!svg) return;
   const R = 162;
+  const spider = Boolean(state.spiderMode);
   const pcsA = getActiveRelPcs();
   const setA = new Set(pcsA);
   const pcsB = [...state.scaleBPcs].sort((a, b) => a - b);
@@ -80,7 +95,7 @@ export function renderCircle() {
     const p1 = polar(i, innerR);
     const p2 = polar(i, outermostR);
     const inScale = setA.has(i);
-    html += `<line x1="${p1.x.toFixed(1)}" y1="${p1.y.toFixed(1)}" x2="${p2.x.toFixed(1)}" y2="${p2.y.toFixed(1)}" stroke="${inScale ? "rgba(255,255,255,0.14)" : "rgba(255,255,255,0.045)"}" stroke-width="${inScale ? 1.15 : 0.85}" />`;
+    html += `<line x1="${p1.x.toFixed(1)}" y1="${p1.y.toFixed(1)}" x2="${p2.x.toFixed(1)}" y2="${p2.y.toFixed(1)}" stroke="${inScale ? (spider ? "rgba(255,255,255,0.2)" : "rgba(255,255,255,0.14)") : "rgba(255,255,255,0.045)"}" stroke-width="${inScale ? 1.15 : 0.85}" />`;
   }
 
   for (let oct = -1; oct <= maxOct; oct++) {
@@ -93,7 +108,12 @@ export function renderCircle() {
       : isExtended ? "rgba(250,248,244,0.45)" : isRef ? "rgba(255,255,255,0.22)" : "rgba(255,255,255,0.08)";
     const dash = isExtended ? 'stroke-dasharray="5 4"' : "";
 
-    html += `<circle cx="0" cy="0" r="${rOct}" fill="none" stroke="${strokeCol}" stroke-width="${isActiveOct ? 1.7 : isRef ? 1.2 : 0.9}" ${dash} />`;
+    if (spider) {
+      const webRingPts = Array.from({ length: 12 }, (_, i) => polar(i, rOct));
+      html += `<path d="${buildWebPath(webRingPts, 0.18, true)}" fill="none" stroke="${strokeCol}" stroke-width="${isActiveOct ? 1.7 : isRef ? 1.2 : 0.9}" ${dash} />`;
+    } else {
+      html += `<circle cx="0" cy="0" r="${rOct}" fill="none" stroke="${strokeCol}" stroke-width="${isActiveOct ? 1.7 : isRef ? 1.2 : 0.9}" ${dash} />`;
+    }
     const lblPt = polar(0.5, rOct);
     html += `<text x="${lblPt.x.toFixed(1)}" y="${(lblPt.y + 3).toFixed(1)}" text-anchor="middle" fill="${isActiveOct ? "#ffffff" : isExtended ? "#faf8f4" : "#71717a"}" font-size="8.5" font-weight="${isActiveOct || isRef ? 700 : 600}" pointer-events="none">C${oct}</text>`;
 
@@ -108,16 +128,31 @@ export function renderCircle() {
   }
 
   if (state.compareOpen && pcsB.length >= 2) {
-    const ptsB = pcsB.map(p => { const pt = polar(p, R); return `${pt.x.toFixed(1)},${pt.y.toFixed(1)}`; }).join(" ");
-    html += `<polygon points="${ptsB}" fill="rgba(255,176,32,0.08)" stroke="#ffb020" stroke-width="2" stroke-dasharray="7 5" stroke-linejoin="round" pointer-events="none" />`;
+    const rawPtsB = pcsB.map(p => polar(p, R));
+    if (spider) {
+      html += `<path d="${buildWebPath(rawPtsB, 0.28, true)}" fill="rgba(255,176,32,0.08)" stroke="#ffb020" stroke-width="2" stroke-dasharray="7 5" stroke-linejoin="round" pointer-events="none" />`;
+    } else {
+      const ptsB = rawPtsB.map(pt => `${pt.x.toFixed(1)},${pt.y.toFixed(1)}`).join(" ");
+      html += `<polygon points="${ptsB}" fill="rgba(255,176,32,0.08)" stroke="#ffb020" stroke-width="2" stroke-dasharray="7 5" stroke-linejoin="round" pointer-events="none" />`;
+    }
   }
   if (pcsA.length >= 2) {
-    const ptsA = pcsA.map(p => { const pt = polar(p, R); return `${pt.x.toFixed(1)},${pt.y.toFixed(1)}`; }).join(" ");
-    html += `<polygon points="${ptsA}" fill="rgba(250,248,244,0.05)" stroke="${polyStroke}" stroke-opacity="0.72" stroke-width="2.2" stroke-linejoin="round" filter="url(#glowSoft)" pointer-events="none" />`;
+    const rawPtsA = pcsA.map(p => polar(p, R));
+    if (spider) {
+      html += `<path d="${buildWebPath(rawPtsA, 0.28, true)}" fill="rgba(250,248,244,0.05)" stroke="${polyStroke}" stroke-opacity="0.78" stroke-width="2.2" stroke-linejoin="round" filter="url(#glowSoft)" pointer-events="none" />`;
+    } else {
+      const ptsA = rawPtsA.map(pt => `${pt.x.toFixed(1)},${pt.y.toFixed(1)}`).join(" ");
+      html += `<polygon points="${ptsA}" fill="rgba(250,248,244,0.05)" stroke="${polyStroke}" stroke-opacity="0.72" stroke-width="2.2" stroke-linejoin="round" filter="url(#glowSoft)" pointer-events="none" />`;
+    }
   }
   if (state.hoverChordPcs && state.hoverChordPcs.length >= 3) {
-    const ptsC = state.hoverChordPcs.map(p => { const pt = polar(p, R); return `${pt.x.toFixed(1)},${pt.y.toFixed(1)}`; }).join(" ");
-    html += `<polygon points="${ptsC}" fill="rgba(139,92,246,0.26)" stroke="#a78bfa" stroke-width="2.4" stroke-linejoin="round" pointer-events="none" />`;
+    const rawPtsC = state.hoverChordPcs.map(p => polar(p, R));
+    if (spider) {
+      html += `<path d="${buildWebPath(rawPtsC, 0.28, true)}" fill="rgba(139,92,246,0.26)" stroke="#a78bfa" stroke-width="2.4" stroke-linejoin="round" pointer-events="none" />`;
+    } else {
+      const ptsC = rawPtsC.map(pt => `${pt.x.toFixed(1)},${pt.y.toFixed(1)}`).join(" ");
+      html += `<polygon points="${ptsC}" fill="rgba(139,92,246,0.26)" stroke="#a78bfa" stroke-width="2.4" stroke-linejoin="round" pointer-events="none" />`;
+    }
   }
 
   targetMidis.forEach(m => {
@@ -130,13 +165,17 @@ export function renderCircle() {
   const activeRelPcs = new Set();
   const sortedPlaying = [...state.playingMidiNotes].sort((a, b) => a - b);
   if (sortedPlaying.length >= 2) {
-    const livePts = sortedPlaying.map(m => {
+    const rawLivePts = sortedPlaying.map(m => {
       const rel = ((m - state.root) % 12 + 12) % 12;
       const oct = Math.floor(m / 12) - 1;
-      const pt = polar(rel, octRadius(oct, R));
-      return `${pt.x.toFixed(1)},${pt.y.toFixed(1)}`;
-    }).join(" ");
-    html += `<polyline points="${livePts}" fill="none" stroke="${state.playColor}" stroke-width="1.6" stroke-opacity="0.65" pointer-events="none" />`;
+      return polar(rel, octRadius(oct, R));
+    });
+    if (spider) {
+      html += `<path d="${buildWebPath(rawLivePts, 0.24, false)}" fill="none" stroke="${state.playColor}" stroke-width="1.6" stroke-opacity="0.65" pointer-events="none" />`;
+    } else {
+      const livePts = rawLivePts.map(pt => `${pt.x.toFixed(1)},${pt.y.toFixed(1)}`).join(" ");
+      html += `<polyline points="${livePts}" fill="none" stroke="${state.playColor}" stroke-width="1.6" stroke-opacity="0.65" pointer-events="none" />`;
+    }
   }
   sortedPlaying.forEach(m => {
     const rel = ((m - state.root) % 12 + 12) % 12;
@@ -180,7 +219,7 @@ export function renderCircle() {
 
   const titleEl = document.getElementById("circleTitle");
   if (titleEl) {
-    titleEl.innerHTML = `<strong>${circleCbs.getTitle()}</strong><span>${pcsA.length} pitch classes • Rings C-1–C${maxOct}${maxOct > 5 ? " (Extended)" : ""}</span>`;
+    titleEl.innerHTML = `<strong>${circleCbs.getTitle()}</strong><span>${pcsA.length} pitch classes • Rings C-1–C${maxOct}${maxOct > 5 ? " (Extended)" : ""}${spider ? " • Spider Mode" : ""}</span>`;
   }
 
   svg.querySelectorAll(".ring-dot").forEach(dot => {

@@ -28,6 +28,7 @@ export const library = {
   arpeggios: [],
   history: { scales: {}, chords: {}, arpeggios: {} },
   wikipedia: { scales: {}, chords: {}, arpeggios: {} },
+  palettes: [],
   citations: {}
 };
 
@@ -41,15 +42,18 @@ export const state = {
   inversion: 0,
   arpId: "triad_updown",
   compareOpen: false,
+  spiderMode: false,
   scaleBId: "dorian",
   scaleBPcs: [0,2,3,5,7,9,10],
   labelMode: "notes",
   timbre: "piano",
   bpm: 84,
   keyCount: 49,
+  paletteId: "roli_neon",
+  useCustomColors: false,
   rootColor: "#ff3b5c",
   scaleColor: "#00c2ff",
-  playColor: "#ffffff",
+  playColor: "#2ed573",
   keyTheme: "rainbow",     // "rainbow" | "scale" | "ebony"
   notationView: "cascade", // "cascade" | "rainbow"
   uiTheme: "ebony",        // "ebony" | "classic-blue"

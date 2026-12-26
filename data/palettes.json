@@ -1,0 +1,18 @@
+[
+  { "id": "roli_neon", "name": "ROLI Neon", "root": "#ff3b5c", "scale": "#00c2ff", "play": "#2ed573" },
+  { "id": "cyberpunk", "name": "Cyberpunk", "root": "#ff2a85", "scale": "#00f0ff", "play": "#ffe600" },
+  { "id": "sunset_coral", "name": "Sunset Coral", "root": "#ff4d2e", "scale": "#ffb020", "play": "#ffffff" },
+  { "id": "aurora_mint", "name": "Aurora Mint", "root": "#d946ef", "scale": "#00e5a0", "play": "#00c2ff" },
+  { "id": "oceanic_gold", "name": "Oceanic Gold", "root": "#ffd60a", "scale": "#0096ff", "play": "#ffffff" },
+  { "id": "tokyo_night", "name": "Tokyo Night", "root": "#ff4d8d", "scale": "#6c7bff", "play": "#00f5d4" },
+  { "id": "sakura_dusk", "name": "Sakura Dusk", "root": "#ff6fa5", "scale": "#9b6dff", "play": "#ffd6e7" },
+  { "id": "solar_flare", "name": "Solar Flare", "root": "#ff2e00", "scale": "#ff9e00", "play": "#fff275" },
+  { "id": "nordic_frost", "name": "Nordic Frost", "root": "#ff6b6b", "scale": "#63d2ff", "play": "#e2f7ff" },
+  { "id": "amethyst_pulse", "name": "Amethyst Pulse", "root": "#ff3b9a", "scale": "#8b5cf6", "play": "#38ef7d" },
+  { "id": "miami_vice", "name": "Miami Vice", "root": "#ff36ab", "scale": "#00e5ff", "play": "#fff07c" },
+  { "id": "emerald_ember", "name": "Emerald Ember", "root": "#ff6b2b", "scale": "#2ed573", "play": "#ffe066" },
+  { "id": "electric_lime", "name": "Electric Lime", "root": "#00c2ff", "scale": "#a3ff12", "play": "#ffffff" },
+  { "id": "midnight_tangerine", "name": "Midnight Tangerine", "root": "#ff7b00", "scale": "#4f6bff", "play": "#00f5d4" },
+  { "id": "velvet_rose", "name": "Velvet Rose", "root": "#ff2e63", "scale": "#c084fc", "play": "#ffe5ec" },
+  { "id": "cobalt_amber", "name": "Cobalt Amber", "root": "#ffb020", "scale": "#3b82f6", "play": "#2ed573" }
+]
