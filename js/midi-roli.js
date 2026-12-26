@@ -1,28 +1,65 @@
-import { state, NOTE_SHARP, getChordMeta, getActiveRelPcs, getKeyboardBounds, scaleHexLuminosity, showToast } from "./state.js";
+import {
+  state, NOTE_SHARP, ROLI_RAINBOW,
+  getChordMeta, getActiveRelPcs, getKeyboardBounds, scaleHexLuminosity, showToast
+} from "./state.js";
 import { findRoliFirmwareMatch, getChordVoicingNotes } from "./fingering.js";
 import { setChannelBend, releaseVoiceIds } from "./audio.js";
+import {
+  ROLI_SERIAL_REQUEST,
+  DEVICE_CMD,
+  RENDERER_READY_MARKER,
+  KEY_RENDERER_KIND,
+  buildDeviceCommandPacket,
+  buildSetConfigPacket,
+  buildRequestConfigPacket,
+  buildProgramEventPacket,
+  buildKeyLedProgram,
+  hexColorsToRgb565Bytes,
+  buildSharedDataChangePackets,
+  decodeRoliDeviceSysEx
+} from "./roli-littlefoot.js";
 
 const BLE_MIDI_SERVICE = "03b80e5a-ede8-4b33-a751-6ce34ec4c700";
 const BLE_MIDI_CHAR    = "7772e5db-3868-4112-a1a9-f2669d106bf3";
 const sleep = ms => new Promise(res => setTimeout(res, ms));
 const SYSEX_STEP_MS = 45;
+const LF_PING_INTERVAL_MS = 380;
+const LF_CHALLENGE_TIMEOUT_MS = 550;
 
 let callbacks = { onNoteOn: () => {}, onNoteOff: () => {} };
 let lastSentScaleArgb = null;
 let lastSentRootArgb = null;
 let lastBoundOutId = "";
+let bleWriteChain = Promise.resolve();
 
 const activeHwTargets = new Set();
 const customOverlayNotes = new Set();
 const hoverChordHwNotes = new Set();
 const litOverlayNotes = new Set();
 
+const lfSession = {
+  active: false,
+  initializing: null,
+  devIdx: 0,
+  keyCount: 49,
+  progLen: 0,
+  packetIdx: 1,
+  pingTimer: null,
+  lastAckMs: 0,
+  lastBrightnessSent: null,
+  lastFrameBytes: null,
+  hwOctaveOffset: null,
+  pendingNonce: 0,
+  resolveChallenge: null,
+  unsupportedPortKey: ""
+};
+
 export function initMidiCallbacks(cbs) {
   callbacks = { ...callbacks, ...cbs };
 }
 
 export function logHex(prefix, bytesOrText) {
-  const el = document.getElementById("hexLog");
+  const el = typeof document !== "undefined" ? document.getElementById("hexLog") : null;
   if (!el) return;
   const ts = new Date().toLocaleTimeString([], { hour12: false, hour: "2-digit", minute: "2-digit", second: "2-digit" });
   let msg = bytesOrText;
@@ -32,28 +69,8 @@ export function logHex(prefix, bytesOrText) {
   el.textContent = `[${ts}] ${prefix}: ${msg}\n` + el.textContent.slice(0, 2200);
 }
 
-class RoliBitPacker {
-  constructor() { this.bytes = []; this.bitOffset = 0; }
-  writeBits(value, numBits) {
-    for (let i = 0; i < numBits; i++) {
-      const bit = (value >>> i) & 1;
-      const byteIdx = Math.floor(this.bitOffset / 7);
-      const bitInByte = this.bitOffset % 7;
-      if (this.bytes.length <= byteIdx) this.bytes.push(0);
-      if (bit) this.bytes[byteIdx] |= (1 << bitInByte);
-      this.bitOffset++;
-    }
-  }
-}
-
-function calcRoliChecksum(payloadBytes) {
-  let c = payloadBytes.length & 0xFF;
-  for (const b of payloadBytes) c = ((c * 3) + (b & 0x7F)) & 0xFF;
-  return c & 0x7F;
-}
-
 function hexColorToARGB32(hex) {
-  const clean = hex.replace("#", "");
+  const clean = (hex || "#000000").replace("#", "");
   const r = parseInt(clean.slice(0, 2), 16) || 0;
   const g = parseInt(clean.slice(2, 4), 16) || 0;
   const b = parseInt(clean.slice(4, 6), 16) || 0;
@@ -65,51 +82,50 @@ function nudgeArgbForRepaint(argb, prevArgb) {
   return argb === prevArgb ? ((argb ^ 1) >>> 0) : argb;
 }
 
-function buildRoliSetConfigPacket(deviceIndex, itemId, value32) {
-  const packer = new RoliBitPacker();
-  packer.writeBits(0x10, 7);
-  packer.writeBits(0x00, 4);
-  packer.writeBits(itemId & 0xFF, 8);
-  packer.writeBits(value32 >>> 0, 32);
-  const devByte = deviceIndex & 0x7F;
-  const checksum = calcRoliChecksum(packer.bytes);
-  return new Uint8Array([0xF0, 0x00, 0x21, 0x10, 0x77, devByte, ...packer.bytes, checksum, 0xF7]);
-}
-
-async function sendRawMidi(bytes) {
+function sendRawMidi(bytes) {
   const arr = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
   let sent = false;
   if (state.midiOut) {
     try { state.midiOut.send(arr); sent = true; } catch (err) { logHex("USB/MIDI TX ERR", err.message); }
   }
   if (state.bleChar) {
-    try {
-      if (arr[0] === 0xF0) {
-        let offset = 0;
-        while (offset < arr.length) {
-          const isFirst = offset === 0;
-          const chunkMax = isFirst ? 18 : 19;
-          const slice = arr.slice(offset, offset + chunkMax);
-          const isLast = (offset + chunkMax) >= arr.length;
-          let pkt;
-          if (isFirst) pkt = new Uint8Array([0x80, 0x80, ...slice]);
-          else if (isLast && slice[slice.length - 1] === 0xF7) pkt = new Uint8Array([0x80, ...slice.slice(0, -1), 0x80, 0xF7]);
-          else pkt = new Uint8Array([0x80, ...slice]);
-          await state.bleChar.writeValueWithoutResponse(pkt);
-          offset += chunkMax;
+    sent = true;
+    bleWriteChain = bleWriteChain.then(async () => {
+      if (!state.bleChar) return;
+      try {
+        if (arr[0] === 0xF0) {
+          let offset = 0;
+          while (offset < arr.length) {
+            const isFirst = offset === 0;
+            const chunkMax = isFirst ? 18 : 19;
+            const slice = arr.slice(offset, offset + chunkMax);
+            const isLast = (offset + chunkMax) >= arr.length;
+            let pkt;
+            if (isFirst) pkt = new Uint8Array([0x80, 0x80, ...slice]);
+            else if (isLast && slice[slice.length - 1] === 0xF7) pkt = new Uint8Array([0x80, ...slice.slice(0, -1), 0x80, 0xF7]);
+            else pkt = new Uint8Array([0x80, ...slice]);
+            await state.bleChar.writeValueWithoutResponse(pkt);
+            offset += chunkMax;
+          }
+        } else {
+          await state.bleChar.writeValueWithoutResponse(new Uint8Array([0x80, 0x80, ...arr]));
         }
-      } else {
-        await state.bleChar.writeValueWithoutResponse(new Uint8Array([0x80, 0x80, ...arr]));
-      }
-      sent = true;
-    } catch (err) { logHex("BLE TX ERR", err.message); }
+      } catch (err) { logHex("BLE TX ERR", err.message); }
+    });
   }
   return sent;
 }
 
+function getCurrentPortKey() {
+  if (state.midiOut) return `usb:${state.midiOut.id}:${state.midiIn ? state.midiIn.id : "noin"}`;
+  if (state.bleDevice) return `ble:${state.bleDevice.id || state.bleDevice.name}`;
+  return "";
+}
+
 function getLiveFlashChannel(proto) {
   if (proto === "midi_note") {
-    return Math.max(0, Math.min(15, (parseInt(document.getElementById("inpDeviceTarget").value, 10) || 1) - 1));
+    const val = typeof document !== "undefined" ? document.getElementById("inpDeviceTarget")?.value : "1";
+    return Math.max(0, Math.min(15, (parseInt(val, 10) || 1) - 1));
   }
   return 0;
 }
@@ -131,10 +147,219 @@ function getRoliColorModeId() {
   return 1; // "scale" -> Single Color Scale (uses ID 34 scale & ID 35 root)
 }
 
+function getHardwareBaseMidi(count, useHwOctave = true) {
+  if (useHwOctave && lfSession.hwOctaveOffset !== null) {
+    return 48 + lfSession.hwOctaveOffset * 12;
+  }
+  return count === 49 ? 36 : 48;
+}
+
+/**
+ * Compute per-key hex colors across all physical keys (all octaves).
+ * Priority:
+ *  1. Pressed / Demo / Loop / Wait-Mode Target -> state.playColor (white by default)
+ *  2. Diatonic Chord Hover Preview             -> vivid violet (#8b5cf6)
+ *  3. Active Scale / Chord / Arpeggio keys     -> active theme color (Scale palette / Rainbow / Ebony)
+ *  4. Inactive keys                            -> #000000 (dark)
+ */
+export function computeHardwareKeyColors({ clearOnly = false, applyLuminosity = false, useHwOctave = true } = {}) {
+  const { count } = getKeyboardBounds();
+  const start = getHardwareBaseMidi(count, useHwOctave);
+  const relPcs = getActiveRelPcs();
+  const scaleSet = new Set(relPcs.map(p => (p + state.root) % 12));
+  const hoverSet = hoverChordHwNotes.size > 0 ? hoverChordHwNotes : state.hoverChordMidis;
+  const fmt = hex => (applyLuminosity ? scaleHexLuminosity(hex) : hex);
+
+  const colors = new Array(count);
+  for (let i = 0; i < count; i++) {
+    if (clearOnly) {
+      colors[i] = "#000000";
+      continue;
+    }
+    const midi = start + i;
+    const pc = ((midi % 12) + 12) % 12;
+    if (state.playingMidiNotes.has(midi) || activeHwTargets.has(midi)) {
+      colors[i] = fmt(state.playColor);
+    } else if (hoverSet && hoverSet.has(midi)) {
+      colors[i] = fmt("#8b5cf6");
+    } else if (scaleSet.has(pc)) {
+      if (state.keyTheme === "rainbow") colors[i] = fmt(ROLI_RAINBOW[pc]);
+      else if (state.keyTheme === "ebony") colors[i] = fmt(pc === state.root ? "#ff3b5c" : "#faf8f4");
+      else colors[i] = fmt(pc === state.root ? state.rootColor : state.scaleColor);
+    } else {
+      colors[i] = "#000000";
+    }
+  }
+  return { start, count, colors };
+}
+
+/* ================= RAM-ONLY LITTLEFOOT PER-KEY RGB ENGINE ================= */
+
+function byteArraysEqual(a, b) {
+  if (!a || !b || a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+  return true;
+}
+
+export function teardownLittlefootSession(sendEndCmd = true) {
+  if (lfSession.pingTimer) {
+    clearInterval(lfSession.pingTimer);
+    lfSession.pingTimer = null;
+  }
+  const wasActive = lfSession.active;
+  const devIdx = lfSession.devIdx;
+  lfSession.active = false;
+  lfSession.lastFrameBytes = null;
+  lfSession.lastBrightnessSent = null;
+  lfSession.pendingNonce = 0;
+  if (lfSession.resolveChallenge) {
+    const res = lfSession.resolveChallenge;
+    lfSession.resolveChallenge = null;
+    res(false);
+  }
+  if (wasActive && sendEndCmd && (state.midiOut || state.bleChar)) {
+    const endPkt = buildDeviceCommandPacket(devIdx, DEVICE_CMD.END_API_MODE);
+    sendRawMidi(endPkt);
+  }
+  if (wasActive) updateFirmwareBanner();
+}
+
+function startLittlefootPingLoop() {
+  if (lfSession.pingTimer) clearInterval(lfSession.pingTimer);
+  lfSession.pingTimer = setInterval(() => {
+    if (!lfSession.active || (!state.midiOut && !state.bleChar)) {
+      teardownLittlefootSession(false);
+      return;
+    }
+    sendRawMidi(buildDeviceCommandPacket(lfSession.devIdx, DEVICE_CMD.PING));
+  }, LF_PING_INTERVAL_MS);
+}
+
+async function ensureLittlefootSession(devIdx, keyCount, forceReinit = false) {
+  const portKey = getCurrentPortKey();
+  if (!portKey || (!state.midiOut && !state.bleChar)) return false;
+
+  // Verify live bidirectional SysEx support (requires MIDI Input or BLE notifications)
+  if (!state.midiIn && !state.bleChar) return false;
+
+  if (!forceReinit && lfSession.unsupportedPortKey === portKey) return false;
+
+  if (!forceReinit && lfSession.active && lfSession.devIdx === devIdx && lfSession.keyCount === keyCount) {
+    return true;
+  }
+
+  if (lfSession.initializing) return lfSession.initializing;
+
+  lfSession.initializing = (async () => {
+    try {
+      if (lfSession.active) {
+        if (lfSession.pingTimer) { clearInterval(lfSession.pingTimer); lfSession.pingTimer = null; }
+        lfSession.active = false;
+      }
+
+      const lum = Math.max(10, Math.min(100, Math.round(state.luminosity ?? 100)));
+      const prog = buildKeyLedProgram(keyCount);
+
+      // Wake fresh USB MIDI SysEx responder, query octave (ID 4), sync brightness (ID 36), enter RAM API mode
+      sendRawMidi(ROLI_SERIAL_REQUEST);
+      await sleep(85);
+      sendRawMidi(buildDeviceCommandPacket(devIdx, DEVICE_CMD.REQUEST_TOPOLOGY));
+      await sleep(85);
+      sendRawMidi(buildRequestConfigPacket(devIdx, 4)); // Octave offset
+      sendRawMidi(buildSetConfigPacket(devIdx, 36, lum));
+      lfSession.lastBrightnessSent = lum;
+      await sleep(50);
+      sendRawMidi(buildDeviceCommandPacket(devIdx, DEVICE_CMD.BEGIN_API_MODE));
+      await sleep(85);
+
+      // Upload 130-byte RAM-only LittleFoot program (packet counter starts at 1 after BEGIN_API_MODE)
+      const upload = buildSharedDataChangePackets(devIdx, prog, 0, 1);
+      for (const pkt of upload.packets) {
+        sendRawMidi(pkt.data);
+        await sleep(55);
+      }
+      lfSession.packetIdx = upload.nextPacketIndex;
+      await sleep(80);
+
+      // Send execution challenge to mathematically confirm VM is running our RAM program
+      const nonce = ((Math.floor(Math.random() * 0x7FFFFFFE) + 1) >>> 0);
+      const ready = await new Promise(resolve => {
+        lfSession.pendingNonce = nonce;
+        lfSession.resolveChallenge = resolve;
+        sendRawMidi(buildProgramEventPacket(devIdx, RENDERER_READY_MARKER, KEY_RENDERER_KIND, nonce));
+        setTimeout(() => {
+          if (lfSession.pendingNonce === nonce) {
+            lfSession.pendingNonce = 0;
+            lfSession.resolveChallenge = null;
+            resolve(false);
+          }
+        }, LF_CHALLENGE_TIMEOUT_MS);
+      });
+
+      if (!ready) {
+        sendRawMidi(buildDeviceCommandPacket(devIdx, DEVICE_CMD.END_API_MODE));
+        lfSession.unsupportedPortKey = portKey;
+        logHex("ROLI LittleFoot", "No VM reply — using stock SysEx + Note-On fallback.");
+        updateFirmwareBanner();
+        return false;
+      }
+
+      lfSession.active = true;
+      lfSession.devIdx = devIdx;
+      lfSession.keyCount = keyCount;
+      lfSession.progLen = prog.length;
+      lfSession.lastAckMs = Date.now();
+      lfSession.lastFrameBytes = null;
+      lfSession.unsupportedPortKey = "";
+      startLittlefootPingLoop();
+      logHex("ROLI Per-Key RGB", `RAM-only ${keyCount}-key RGB565 active (${prog.length}B program, 0 flash writes).`);
+      updateFirmwareBanner();
+      return true;
+    } catch (err) {
+      logHex("ROLI LittleFoot ERR", err.message);
+      return false;
+    } finally {
+      lfSession.initializing = null;
+    }
+  })();
+
+  return lfSession.initializing;
+}
+
+function pushLittlefootFrame(clearOnly = false, force = false) {
+  if (!lfSession.active || (!state.midiOut && !state.bleChar)) return false;
+
+  const lum = Math.max(10, Math.min(100, Math.round(state.luminosity ?? 100)));
+  if (force || lfSession.lastBrightnessSent !== lum) {
+    sendRawMidi(buildSetConfigPacket(lfSession.devIdx, 36, lum));
+    lfSession.lastBrightnessSent = lum;
+  }
+
+  const { colors } = computeHardwareKeyColors({ clearOnly, applyLuminosity: false, useHwOctave: true });
+  const pixelBytes = hexColorsToRgb565Bytes(colors);
+  if (!force && byteArraysEqual(pixelBytes, lfSession.lastFrameBytes)) {
+    return true;
+  }
+
+  const transfer = buildSharedDataChangePackets(lfSession.devIdx, pixelBytes, lfSession.progLen, lfSession.packetIdx);
+  for (const pkt of transfer.packets) {
+    sendRawMidi(pkt.data);
+  }
+  lfSession.packetIdx = transfer.nextPacketIndex;
+  lfSession.lastFrameBytes = pixelBytes;
+  return true;
+}
+
+/* ================= STOCK FALLBACK & OVERLAY HELPERS ================= */
+
 function syncMidiOverlayNotes(forceReassert = false) {
-  const proto = document.getElementById("selLightProto").value;
+  const proto = document.getElementById("selLightProto")?.value;
   if (proto === "blocksd_ws") {
     sendBlocksdFrame(false);
+    return;
+  }
+  if (proto === "roli_sysex" && lfSession.active) {
+    pushLittlefootFrame(false, forceReassert);
     return;
   }
   if (proto !== "midi_note" && proto !== "roli_sysex") return;
@@ -182,17 +407,30 @@ function getCustomOverlayMidis() {
 }
 
 export function updateFirmwareBanner() {
-  const el = document.getElementById("fwMatchBanner");
+  const el = typeof document !== "undefined" ? document.getElementById("fwMatchBanner") : null;
   if (!el) return;
-  const proto = document.getElementById("selLightProto").value;
+  const proto = document.getElementById("selLightProto")?.value || "roli_sysex";
   const pcs = getActiveRelPcs();
   const match = findRoliFirmwareMatch(pcs, state.root);
 
   if (proto !== "roli_sysex") {
     el.className = "fw-banner exact";
-    el.innerHTML = `<strong>${proto === "blocksd_ws" ? "blocksd Per-Key RGB" : "MIDI Note-On Mirror"}:</strong> Supports dark non-chord keys, per-key theme RGB across all octaves, and white active/target highlights.`;
+    el.innerHTML = `<strong>${proto === "blocksd_ws" ? "blocksd Per-Key RGB" : "MIDI Note-On Mirror"}:</strong> Supports dark inactive keys, per-key theme RGB across all octaves, and white active/target highlights.`;
     return;
   }
+
+  if (lfSession.active) {
+    el.className = "fw-banner exact";
+    el.innerHTML = `<strong>✓ ROLI Per-Key RGB (RAM-Only):</strong> Direct ${lfSession.keyCount}-key RGB565 active (zero flashing) — full palette colors on every scale &amp; chord across all octaves, dark inactive keys, and crisp white pressed/target keys.`;
+    return;
+  }
+
+  if (!state.midiOut && !state.bleChar) {
+    el.className = "fw-banner custom";
+    el.innerHTML = `<strong>✓ ROLI Per-Key RGB Ready:</strong> Connect USB MIDI to enable RAM-only per-key RGB on all scales, custom note sets, and chords (with automatic stock SysEx fallback).`;
+    return;
+  }
+
   if (match && match.mode === "exact" && state.practiceMode !== "chord") {
     el.className = "fw-banner exact";
     el.innerHTML = `<strong>✓ ROLI Native 1:1:</strong> Scale ID <code>${match.scaleId}</code> (${match.name}) + Key <code>${NOTE_SHARP[match.key]}</code> + Palette Colors.`;
@@ -201,7 +439,7 @@ export function updateFirmwareBanner() {
     el.innerHTML = `<strong>↻ ROLI Rotated Keys:</strong> Exact keys via <em>${match.name}</em> (ID <code>${match.scaleId}</code>) in Key <code>${NOTE_SHARP[match.key]}</code>. Root LED matched to Scale LED.`;
   } else {
     el.className = "fw-banner custom";
-    el.innerHTML = `<strong>✓ Live Note-On Mode:</strong> Stock ROLI firmware lights arbitrary ${state.practiceMode === "chord" ? "chord" : "custom"} keys in white via MIDI Note-On. Use <code>blocksd WebSocket</code> for per-key theme RGB on chords.`;
+    el.innerHTML = `<strong>✓ Stock Note-On Fallback:</strong> Select both MIDI Input &amp; Output (and click Sync) for RAM-only Per-Key RGB on ${state.practiceMode === "chord" ? "chords" : "custom scales"}.`;
   }
 }
 
@@ -213,24 +451,7 @@ export function scheduleHardwareSync(clearOnly = false, delayMs = 90) {
 function sendBlocksdFrame(clearOnly = false) {
   const targetVal = document.getElementById("inpDeviceTarget").value.trim();
   const wsUrl = targetVal.startsWith("ws") ? targetVal : "ws://127.0.0.1:8765";
-  const { start, count } = getKeyboardBounds();
-  const relPcs = getActiveRelPcs();
-  const scaleSet = new Set(relPcs.map(p => (p + state.root) % 12));
-  const dimPlay  = scaleHexLuminosity(state.playColor);
-  const dimHover = scaleHexLuminosity("#8b5cf6");
-  const dimRoot  = scaleHexLuminosity(state.rootColor);
-  const dimScale = scaleHexLuminosity(state.scaleColor);
-  const colors = [];
-  for (let i = 0; i < count; i++) {
-    const midi = start + i;
-    const pc = midi % 12;
-    if (clearOnly) colors.push("#000000");
-    else if (state.playingMidiNotes.has(midi) || activeHwTargets.has(midi)) colors.push(dimPlay);
-    else if (state.hoverChordMidis && state.hoverChordMidis.has(midi)) colors.push(dimHover);
-    else if (pc === state.root) colors.push(dimRoot);
-    else if (scaleSet.has(pc)) colors.push(dimScale);
-    else colors.push("#000000");
-  }
+  const { count, colors } = computeHardwareKeyColors({ clearOnly, applyLuminosity: true, useHwOctave: false });
   const frame = JSON.stringify({ type: "key_frame", key_count: count, colors });
   try {
     if (!state.blocksdWs || state.blocksdWs.readyState > 1) {
@@ -246,13 +467,17 @@ function sendBlocksdFrame(clearOnly = false) {
   } catch (err) { logHex("blocksd WS ERR", err.message); }
 }
 
-export async function syncHardwareLights(clearOnly = false, manualTrigger = false) {
+export async function syncHardwareLights(clearOnly = false, manualTrigger = false, forceReinit = false) {
   const mySeq = ++state.syncSeq;
   const proto = document.getElementById("selLightProto").value;
   const targetVal = document.getElementById("inpDeviceTarget").value.trim();
   const { start, count } = getKeyboardBounds();
   const relPcs = getActiveRelPcs();
   const scaleSet = new Set(relPcs.map(p => (p + state.root) % 12));
+
+  if (proto !== "roli_sysex" && lfSession.active) {
+    teardownLittlefootSession(true);
+  }
 
   if (manualTrigger && proto !== "blocksd_ws" && !state.midiOut && !state.bleChar) {
     showToast("No MIDI Output connected — open Settings and click Connect MIDI.");
@@ -263,32 +488,54 @@ export async function syncHardwareLights(clearOnly = false, manualTrigger = fals
   if (proto === "roli_sysex") {
     const devIdx = parseInt(targetVal, 10) || 0;
     const lum = Math.max(10, Math.min(100, Math.round(state.luminosity ?? 100)));
-    const rawScaleArgb = clearOnly ? 0xFF000000 : hexColorToARGB32(scaleHexLuminosity(state.scaleColor, lum));
-    const rawRootArgb  = clearOnly ? 0xFF000000 : hexColorToARGB32(scaleHexLuminosity(state.rootColor, lum));
-    const match = state.practiceMode === "chord" ? null : findRoliFirmwareMatch(relPcs, state.root);
 
     if (clearOnly) {
       customOverlayNotes.clear();
       activeHwTargets.clear();
       hoverChordHwNotes.clear();
+      if (lfSession.active) {
+        pushLittlefootFrame(true, true);
+        logHex("ROLI Per-Key Off", `Cleared ${lfSession.keyCount} keys to dark.`);
+        return;
+      }
       syncMidiOverlayNotes(false);
 
-      const pktGlobal = buildRoliSetConfigPacket(devIdx, 34, 0xFF000000);
-      const pktRoot   = buildRoliSetConfigPacket(devIdx, 35, 0xFF000000);
+      const pktGlobal = buildSetConfigPacket(devIdx, 34, 0xFF000000);
+      const pktRoot   = buildSetConfigPacket(devIdx, 35, 0xFF000000);
       lastSentScaleArgb = 0xFF000000;
       lastSentRootArgb = 0xFF000000;
       logHex("ROLI Off (IDs 34, 35)", pktGlobal);
-      await sendRawMidi(pktGlobal);
+      sendRawMidi(pktGlobal);
       await sleep(SYSEX_STEP_MS);
       if (mySeq !== state.syncSeq) return;
-      await sendRawMidi(pktRoot);
+      sendRawMidi(pktRoot);
       return;
     }
 
-    const pktBright = buildRoliSetConfigPacket(devIdx, 36, lum);
+    if (manualTrigger) {
+      lfSession.unsupportedPortKey = "";
+    }
+
+    // Attempt RAM-only LittleFoot per-key RGB565 (zero flash, instant 1-packet frames)
+    const lfReady = await ensureLittlefootSession(devIdx, count, forceReinit || (manualTrigger && !lfSession.active));
+    if (mySeq !== state.syncSeq) return;
+    if (lfReady) {
+      customOverlayNotes.clear();
+      litOverlayNotes.clear();
+      pushLittlefootFrame(false, manualTrigger || forceReinit);
+      if (manualTrigger) {
+        showToast(`Synced ${count}-key RGB (${lum}% brightness)`);
+      }
+      return;
+    }
+
+    // Graceful fallback: stock ROLI setConfig (IDs 20, 22, 27, 34, 35, 36) + Note-On overlay
+    const rawScaleArgb = hexColorToARGB32(scaleHexLuminosity(state.scaleColor, lum));
+    const rawRootArgb  = hexColorToARGB32(scaleHexLuminosity(state.rootColor, lum));
+    const match = state.practiceMode === "chord" ? null : findRoliFirmwareMatch(relPcs, state.root);
+    const pktBright = buildSetConfigPacket(devIdx, 36, lum);
 
     if (match) {
-      // Clear any chord/custom Note-On overlay before illuminating firmware scale
       customOverlayNotes.clear();
       syncMidiOverlayNotes(false);
 
@@ -296,49 +543,48 @@ export async function syncHardwareLights(clearOnly = false, manualTrigger = fals
       const targetRootArgb = match.mode === "exact" ? rawRootArgb : rawScaleArgb;
       const effectiveRootArgb = nudgeArgbForRepaint(targetRootArgb, lastSentRootArgb);
 
-      const pktMode   = buildRoliSetConfigPacket(devIdx, 20, getRoliColorModeId());
-      const pktScale  = buildRoliSetConfigPacket(devIdx, 22, match.scaleId);
-      const pktKey    = buildRoliSetConfigPacket(devIdx, 27, match.key);
-      const pktGlobal = buildRoliSetConfigPacket(devIdx, 34, scaleArgb);
-      const pktRoot   = buildRoliSetConfigPacket(devIdx, 35, effectiveRootArgb);
+      const pktMode   = buildSetConfigPacket(devIdx, 20, getRoliColorModeId());
+      const pktScale  = buildSetConfigPacket(devIdx, 22, match.scaleId);
+      const pktKey    = buildSetConfigPacket(devIdx, 27, match.key);
+      const pktGlobal = buildSetConfigPacket(devIdx, 34, scaleArgb);
+      const pktRoot   = buildSetConfigPacket(devIdx, 35, effectiveRootArgb);
 
-      logHex(`ROLI Sync [${match.mode}: ID20=${getRoliColorModeId()}, ID22=${match.scaleId} ${match.name}, ID27=${NOTE_SHARP[match.key]}, ID36=${lum}%]`, pktScale);
-      await sendRawMidi(pktMode);
+      logHex(`ROLI Stock Sync [${match.mode}: ID20=${getRoliColorModeId()}, ID22=${match.scaleId} ${match.name}, ID27=${NOTE_SHARP[match.key]}, ID36=${lum}%]`, pktScale);
+      sendRawMidi(pktMode);
       await sleep(SYSEX_STEP_MS); if (mySeq !== state.syncSeq) return;
-      await sendRawMidi(pktScale);
+      sendRawMidi(pktScale);
       await sleep(SYSEX_STEP_MS); if (mySeq !== state.syncSeq) return;
-      await sendRawMidi(pktKey);
+      sendRawMidi(pktKey);
       await sleep(SYSEX_STEP_MS); if (mySeq !== state.syncSeq) return;
-      await sendRawMidi(pktGlobal);
+      sendRawMidi(pktGlobal);
       lastSentScaleArgb = scaleArgb;
       await sleep(SYSEX_STEP_MS); if (mySeq !== state.syncSeq) return;
-      await sendRawMidi(pktRoot);
+      sendRawMidi(pktRoot);
       lastSentRootArgb = effectiveRootArgb;
       await sleep(SYSEX_STEP_MS); if (mySeq !== state.syncSeq) return;
-      await sendRawMidi(pktBright);
+      sendRawMidi(pktBright);
 
       if (activeHwTargets.size > 0 || hoverChordHwNotes.size > 0) {
         await sleep(SYSEX_STEP_MS); if (mySeq !== state.syncSeq) return;
         syncMidiOverlayNotes(true);
       }
     } else {
-      // Chords mode or custom scale: dim firmware scale background, apply ID 36 brightness & highlight exact notes via MIDI Note-On
-      const pktGlobal = buildRoliSetConfigPacket(devIdx, 34, 0xFF000000);
-      const pktRoot   = buildRoliSetConfigPacket(devIdx, 35, 0xFF000000);
-      await sendRawMidi(pktGlobal);
+      const pktGlobal = buildSetConfigPacket(devIdx, 34, 0xFF000000);
+      const pktRoot   = buildSetConfigPacket(devIdx, 35, 0xFF000000);
+      sendRawMidi(pktGlobal);
       lastSentScaleArgb = 0xFF000000;
       await sleep(SYSEX_STEP_MS); if (mySeq !== state.syncSeq) return;
-      await sendRawMidi(pktRoot);
+      sendRawMidi(pktRoot);
       lastSentRootArgb = 0xFF000000;
       await sleep(SYSEX_STEP_MS); if (mySeq !== state.syncSeq) return;
-      await sendRawMidi(pktBright);
+      sendRawMidi(pktBright);
       await sleep(SYSEX_STEP_MS); if (mySeq !== state.syncSeq) return;
 
       const midis = getCustomOverlayMidis();
       customOverlayNotes.clear();
       midis.forEach(m => customOverlayNotes.add(m));
       syncMidiOverlayNotes(true);
-      logHex("ROLI Chord/Custom", `Lit ${midis.length} keys at ${lum}% via live Note-On (${midis.map(m => `${NOTE_SHARP[m % 12]}${Math.floor(m / 12) - 1}`).join(" ")})`);
+      logHex("ROLI Stock Chord/Custom", `Lit ${midis.length} keys at ${lum}% via Note-On fallback`);
     }
   } else if (proto === "blocksd_ws") {
     sendBlocksdFrame(clearOnly);
@@ -348,9 +594,9 @@ export async function syncHardwareLights(clearOnly = false, manualTrigger = fals
       const midi = start + i;
       const pc = midi % 12;
       if (!clearOnly && (pc === state.root || scaleSet.has(pc))) {
-        await sendRawMidi([0x90 | ch, midi, pc === state.root ? 127 : 72]);
+        sendRawMidi([0x90 | ch, midi, pc === state.root ? 127 : 72]);
       } else {
-        await sendRawMidi([0x80 | ch, midi, 0]);
+        sendRawMidi([0x80 | ch, midi, 0]);
       }
     }
     logHex("MIDI Mirror", `${clearOnly ? "Cleared" : "Lit"} ${count} keys on Ch ${ch + 1}`);
@@ -358,9 +604,13 @@ export async function syncHardwareLights(clearOnly = false, manualTrigger = fals
 }
 
 export function sendLiveNoteFlash(midi, isOn) {
-  const proto = document.getElementById("selLightProto").value;
+  const proto = document.getElementById("selLightProto")?.value;
   if (proto === "blocksd_ws") {
     sendBlocksdFrame(false);
+    return;
+  }
+  if (proto === "roli_sysex" && lfSession.active) {
+    pushLittlefootFrame(false, false);
     return;
   }
   if (proto === "midi_note" || proto === "roli_sysex") {
@@ -385,22 +635,82 @@ export function setHardwareHoverChordNotes(chordMidis = []) {
   syncMidiOverlayNotes(false);
 }
 
+function handleRoliSysExRx(data) {
+  const decoded = decodeRoliDeviceSysEx(data);
+  if (!decoded) return false;
+  lfSession.lastAckMs = Date.now();
+  let noisyOnly = true;
+
+  for (const msg of decoded.messages) {
+    if (msg.type === "ack" || msg.type === "touch") {
+      continue;
+    }
+    if (msg.type === "program_event") {
+      if (msg.d0 === RENDERER_READY_MARKER &&
+          msg.d1 === KEY_RENDERER_KIND &&
+          lfSession.pendingNonce &&
+          msg.d2 === lfSession.pendingNonce &&
+          lfSession.resolveChallenge) {
+        const res = lfSession.resolveChallenge;
+        lfSession.pendingNonce = 0;
+        lfSession.resolveChallenge = null;
+        res(true);
+      }
+      noisyOnly = false;
+    } else if (msg.type === "config") {
+      if (msg.item === 4 && Number.isInteger(msg.value) && msg.value >= -4 && msg.value <= 4) {
+        const changed = lfSession.hwOctaveOffset !== msg.value;
+        lfSession.hwOctaveOffset = msg.value;
+        if (changed && lfSession.active) pushLittlefootFrame(false, true);
+      }
+      noisyOnly = false;
+    } else if (msg.type === "topology") {
+      noisyOnly = false;
+    } else if (msg.type === "log") {
+      logHex("ROLI VM LOG", msg.text);
+      noisyOnly = false;
+    }
+  }
+  return noisyOnly;
+}
+
 function handleMidiBytes(data) {
   if (!data || data.length === 0) return;
   const status = data[0];
-  if (status === 0xF0) { logHex("RX SysEx", data); return; }
+  if (status === 0xF0) {
+    const handledQuietly = handleRoliSysExRx(data);
+    if (!handledQuietly && !(data[1] === 0x00 && data[2] === 0x21 && data[3] === 0x10 && (data[4] === 0x77 || data[4] === 0x78))) {
+      logHex("RX SysEx", data);
+    }
+    return;
+  }
   const cmd = status & 0xF0;
   const ch = status & 0x0F;
   const d1 = data[1] ?? 0;
   const d2 = data[2] ?? 0;
   const mpe = document.getElementById("chkMpe").checked;
   const voiceId = mpe ? `mpe_ch${ch}_${d1}` : `midi_${d1}`;
+  const proto = document.getElementById("selLightProto")?.value;
 
   if (cmd === 0x90 && d2 > 0) {
     callbacks.onNoteOn(d1, d2 / 127, voiceId);
+    if (proto === "blocksd_ws") sendBlocksdFrame(false);
+    else if (proto === "roli_sysex" && lfSession.active) pushLittlefootFrame(false, false);
     logHex(`RX NoteOn Ch${ch + 1}`, `${NOTE_SHARP[d1 % 12]}${Math.floor(d1 / 12) - 1} (vel ${d2})`);
   } else if (cmd === 0x80 || (cmd === 0x90 && d2 === 0)) {
     callbacks.onNoteOff(d1, voiceId);
+    if (proto === "blocksd_ws") {
+      sendBlocksdFrame(false);
+    } else if (proto === "roli_sysex" && lfSession.active) {
+      pushLittlefootFrame(false, false);
+    } else if ((proto === "roli_sysex" || proto === "midi_note") && getDesiredOverlayNotes().has(d1)) {
+      const flashCh = getLiveFlashChannel(proto);
+      setTimeout(() => {
+        if (getDesiredOverlayNotes().has(d1) && !state.playingMidiNotes.has(d1)) {
+          sendRawMidi([0x90 | flashCh, d1, 115]);
+        }
+      }, 30);
+    }
   } else if (cmd === 0xE0) {
     const bend14 = ((d2 << 7) | d1) - 8192;
     const semis = (bend14 / 8192) * (mpe ? 48 : 2);
@@ -492,19 +802,27 @@ function refreshMidiPorts() {
 
 export function bindSelectedMidiPorts() {
   if (!state.midiAccess) return;
+  const nextOut = state.midiAccess.outputs.get(document.getElementById("selMidiOut").value) || null;
+  const nextOutId = nextOut ? nextOut.id : "";
+  if (lfSession.active && nextOutId !== lastBoundOutId) {
+    teardownLittlefootSession(true);
+  }
   if (state.midiIn) state.midiIn.onmidimessage = null;
   state.midiIn = state.midiAccess.inputs.get(document.getElementById("selMidiIn").value) || null;
-  state.midiOut = state.midiAccess.outputs.get(document.getElementById("selMidiOut").value) || null;
+  state.midiOut = nextOut;
   if (state.midiIn) state.midiIn.onmidimessage = e => handleMidiBytes(e.data);
   updateHwBadge();
 
-  const nextOutId = state.midiOut ? state.midiOut.id : "";
   if (nextOutId && nextOutId !== lastBoundOutId) {
     lastSentScaleArgb = null;
     lastSentRootArgb = null;
+    lfSession.unsupportedPortKey = "";
+    lfSession.hwOctaveOffset = null;
     if (document.getElementById("chkAutoSync")?.checked) {
       scheduleHardwareSync(false, 250);
     }
+  } else if (!nextOutId) {
+    updateFirmwareBanner();
   }
   lastBoundOutId = nextOutId;
 }
@@ -530,13 +848,17 @@ export async function connectBleMidi() {
     await char.startNotifications();
     char.addEventListener("characteristicvaluechanged", e => parseBleMidiPacket(e.target.value));
     device.addEventListener("gattserverdisconnected", () => {
+      teardownLittlefootSession(false);
       state.bleDevice = null; state.bleChar = null;
       document.getElementById("btnBleMidi").classList.remove("btn-emerald");
       updateHwBadge();
+      updateFirmwareBanner();
     });
     state.bleDevice = device; state.bleChar = char;
     lastSentScaleArgb = null;
     lastSentRootArgb = null;
+    lfSession.unsupportedPortKey = "";
+    lfSession.hwOctaveOffset = null;
     document.getElementById("btnBleMidi").classList.add("btn-emerald");
     updateHwBadge();
     logHex("BLE", `Connected to ${device.name}`);
@@ -547,7 +869,7 @@ export async function connectBleMidi() {
 }
 
 export function updateHwBadge() {
-  const badge = document.getElementById("hwStatus");
+  const badge = typeof document !== "undefined" ? document.getElementById("hwStatus") : null;
   if (!badge) return;
   const names = [];
   if (state.midiIn) names.push(state.midiIn.name);
@@ -560,4 +882,20 @@ export function updateHwBadge() {
     badge.className = "pill clickable";
     badge.innerHTML = `<span class="led"></span><span>No Hardware</span>`;
   }
+}
+
+// Cleanly exit RAM-only API mode when leaving/reloading the page, and recover if tab slept >4s
+if (typeof window !== "undefined") {
+  window.addEventListener("pagehide", () => teardownLittlefootSession(true));
+  window.addEventListener("beforeunload", () => teardownLittlefootSession(true));
+}
+if (typeof document !== "undefined") {
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible" && lfSession.active) {
+      const stale = (Date.now() - lfSession.lastAckMs) > 3800;
+      if (stale && document.getElementById("selLightProto")?.value === "roli_sysex") {
+        syncHardwareLights(false, false, true);
+      }
+    }
+  });
 }

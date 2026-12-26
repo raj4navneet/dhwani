@@ -889,6 +889,7 @@ function wireEvents() {
     savePalettePreference();
     document.getElementById("pianoKeys").style.setProperty("--play-color", scaleHexLuminosity(state.playColor));
     renderPlayingState();
+    if (document.getElementById("chkAutoSync").checked) scheduleHardwareSync(false, 80);
   });
   document.getElementById("selLightProto").addEventListener("change", e => {
     const v = e.target.value;
@@ -941,6 +942,7 @@ function wireEvents() {
     if (KB_MAP[k] && !heldKeys.has(k)) {
       heldKeys.add(k);
       onUserNoteOn(KB_MAP[k], 0.8, `kb_${k}`);
+      if (document.getElementById("chkFlashLive").checked) sendLiveNoteFlash(KB_MAP[k], true);
     }
   });
   window.addEventListener("keyup", e => {
@@ -948,6 +950,7 @@ function wireEvents() {
     if (KB_MAP[k]) {
       heldKeys.delete(k);
       onUserNoteOff(KB_MAP[k], `kb_${k}`);
+      if (document.getElementById("chkFlashLive").checked) sendLiveNoteFlash(KB_MAP[k], false);
     }
   });
 }
