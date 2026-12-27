@@ -1007,7 +1007,9 @@ function renderLearnBadgePill() {
 function showBadgeUnlockBanner(payload) {
   const banner = document.getElementById("badgeUnlockBanner");
   if (!banner || !payload?.tier) return;
-  const { type, itemId, itemName, tier, reps } = payload;
+  const { type, itemId, tier } = payload;
+  const displayName = payload.itemName || payload.name;
+  const repCount = payload.reps ?? payload.stats?.reps ?? tier.minReps;
   let item = null;
   if (type === "scale") item = getScaleMeta(itemId);
   else if (type === "chord") item = getChordMeta(itemId);
@@ -1020,8 +1022,8 @@ function showBadgeUnlockBanner(payload) {
     <div class="badge-art" style="width:58px;height:58px;flex-shrink:0;">${svg}</div>
     <div class="badge-unlock-copy">
       <span class="badge-unlock-kicker">★ ${escapeHtml(tier.label)} ${escapeHtml(tier.title)} Forged!</span>
-      <span class="badge-unlock-title">${escapeHtml(itemName || item?.name || "Mastery Badge")}</span>
-      <span class="badge-unlock-sub">${reps}× verified reps • ${escapeHtml(tier.pedagogy.split(":")[0])}</span>
+      <span class="badge-unlock-title">${escapeHtml(displayName || item?.name || "Mastery Badge")}</span>
+      <span class="badge-unlock-sub">${repCount}× verified reps • ${escapeHtml(tier.pedagogy.split(":")[0])}</span>
     </div>
   `;
   banner.classList.add("show");
@@ -1052,9 +1054,11 @@ function renderBadgeCase() {
     card.setAttribute("tabindex", "0");
     card.title = entry.earned
       ? `${entry.name} — ${entry.earned.label} ${entry.earned.title} (${entry.reps}× reps, ${Math.round(entry.bestAcc)}% best acc). ${entry.earned.pedagogy}`
-      : `${entry.name} — ${entry.reps}/${entry.nextTier?.minReps || 5} reps toward ${entry.nextTier?.label || "Bronze"} (≥${entry.nextTier?.minAcc || 85}% acc). Click to practice.`;
+      : `${entry.name} — ${entry.reps === 0 ? "Haven't tried yet 😏" : `${entry.reps}/${entry.nextTier?.minReps || 5} reps toward ${entry.nextTier?.label || "Bronze"}`} (≥${entry.nextTier?.minAcc || 85}% acc). Click to practice.`;
 
-    const tierLabel = entry.earned ? entry.earned.label : "Locked";
+    const tierLabel = entry.earned
+      ? entry.earned.label
+      : (entry.reps > 0 ? "Warming up 😏" : "Haven't tried yet 😏");
     const progText = entry.nextTier
       ? `${entry.reps}/${entry.nextTier.minReps} → ${entry.nextTier.label}`
       : `${entry.reps}× Max Virtuoso`;
