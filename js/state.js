@@ -54,6 +54,7 @@ export const state = {
   useCustomColors: false,
   rootColor: "#ff3b5c",
   scaleColor: "#00c2ff",
+  scaleAltColor: "#2b7cff",
   playColor: "#ffffff",
   luminosity: 100,
   keyTheme: "rainbow",     // "rainbow" | "scale" | "ebony"
@@ -125,11 +126,57 @@ export function scaleHexLuminosity(hex, lumPct = state.luminosity) {
   return `#${r.toString(16).padStart(2, "0")}${g.toString(16).padStart(2, "0")}${b.toString(16).padStart(2, "0")}`;
 }
 
+export function deriveCompanionHex(hex, hueShiftDeg = 22) {
+  const clean = (hex || "#00c2ff").replace("#", "");
+  if (clean.length !== 6) return hex;
+  const r = parseInt(clean.slice(0, 2), 16) / 255;
+  const g = parseInt(clean.slice(2, 4), 16) / 255;
+  const b = parseInt(clean.slice(4, 6), 16) / 255;
+  const max = Math.max(r, g, b), min = Math.min(r, g, b);
+  let h = 0, s = 0;
+  let l = (max + min) / 2;
+  if (max !== min) {
+    const d = max - min;
+    s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+    if (max === r) h = ((g - b) / d + (g < b ? 6 : 0)) * 60;
+    else if (max === g) h = ((b - r) / d + 2) * 60;
+    else h = ((r - g) / d + 4) * 60;
+  }
+  h = (h + hueShiftDeg + 360) % 360;
+  l = l > 0.56 ? Math.max(0.32, l - 0.1) : Math.min(0.74, l + 0.08);
+  const hue2rgb = (p, q, t) => {
+    let tt = t;
+    if (tt < 0) tt += 1;
+    if (tt > 1) tt -= 1;
+    if (tt < 1 / 6) return p + (q - p) * 6 * tt;
+    if (tt < 1 / 2) return q;
+    if (tt < 2 / 3) return p + (q - p) * (2 / 3 - tt) * 6;
+    return p;
+  };
+  let rr, gg, bb;
+  if (s === 0) {
+    rr = gg = bb = l;
+  } else {
+    const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+    const p = 2 * l - q;
+    rr = hue2rgb(p, q, h / 360 + 1 / 3);
+    gg = hue2rgb(p, q, h / 360);
+    bb = hue2rgb(p, q, h / 360 - 1 / 3);
+  }
+  const toHex = v => Math.round(Math.max(0, Math.min(255, v * 255))).toString(16).padStart(2, "0");
+  return `#${toHex(rr)}${toHex(gg)}${toHex(bb)}`;
+}
+
 export function getPitchColor(absPc) {
   const pc = ((absPc % 12) + 12) % 12;
   if (state.keyTheme === "rainbow") return ROLI_RAINBOW[pc];
   if (state.keyTheme === "ebony") return pc === state.root ? "#ff3b5c" : "#faf8f4";
-  return pc === state.root ? state.rootColor : state.scaleColor;
+  const rel = ((pc - state.root) % 12 + 12) % 12;
+  if (rel === 0) return state.rootColor;
+  const relPcs = getActiveRelPcs();
+  const degIdx = relPcs.indexOf(rel);
+  const useAlt = degIdx > 0 ? (degIdx % 2 === 0) : (rel % 2 === 0);
+  return useAlt ? (state.scaleAltColor || deriveCompanionHex(state.scaleColor)) : state.scaleColor;
 }
 
 export function noteNameMidi(midi, useFlats = false) {

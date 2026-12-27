@@ -1,6 +1,6 @@
 import {
   state, NOTE_SHARP, ROLI_RAINBOW,
-  getChordMeta, getActiveRelPcs, getKeyboardBounds, scaleHexLuminosity, showToast
+  getChordMeta, getActiveRelPcs, getKeyboardBounds, getPitchColor, scaleHexLuminosity, showToast
 } from "./state.js";
 import { findRoliFirmwareMatch, getChordVoicingNotes } from "./fingering.js";
 import { setChannelBend, releaseVoiceIds } from "./audio.js";
@@ -183,9 +183,7 @@ export function computeHardwareKeyColors({ clearOnly = false, applyLuminosity = 
     } else if (hoverSet && hoverSet.has(midi)) {
       colors[i] = fmt("#8b5cf6");
     } else if (scaleSet.has(pc)) {
-      if (state.keyTheme === "rainbow") colors[i] = fmt(ROLI_RAINBOW[pc]);
-      else if (state.keyTheme === "ebony") colors[i] = fmt(pc === state.root ? "#ff3b5c" : "#faf8f4");
-      else colors[i] = fmt(pc === state.root ? state.rootColor : state.scaleColor);
+      colors[i] = fmt(getPitchColor(pc));
     } else {
       colors[i] = "#000000";
     }

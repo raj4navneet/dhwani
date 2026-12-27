@@ -1,7 +1,7 @@
 import {
   state, library, NOTE_SHARP, NOTE_FLAT, BLACK_PCS,
   getScaleMeta, getChordMeta, getArpMeta, getActiveRelPcs, getKeyboardBounds,
-  getPitchColor, scaleDegreeToMidi, showToast
+  getPitchColor, deriveCompanionHex, scaleDegreeToMidi, showToast
 } from "./state.js";
 import {
   generateScaleFingerings, getChordFingerings, getArpFingeringsForKey, findRoliFirmwareMatch
@@ -851,6 +851,7 @@ function savePalettePreference() {
       useCustomColors: state.useCustomColors,
       rootColor: state.rootColor,
       scaleColor: state.scaleColor,
+      scaleAltColor: state.scaleAltColor,
       playColor: state.playColor,
       luminosity: state.luminosity
     }));
@@ -871,6 +872,7 @@ function loadPalettePreference() {
       state.useCustomColors = true;
       state.rootColor = saved.rootColor;
       state.scaleColor = saved.scaleColor;
+      state.scaleAltColor = saved.scaleAltColor || deriveCompanionHex(saved.scaleColor);
       state.playColor = saved.playColor;
       updatePaletteUI();
     } else {
@@ -885,9 +887,11 @@ function updatePaletteUI() {
   const pal = getPaletteById(state.paletteId);
   const dotRoot = document.getElementById("palDotRoot");
   const dotScale = document.getElementById("palDotScale");
+  const dotScaleAlt = document.getElementById("palDotScaleAlt");
   const dotPlay = document.getElementById("palDotPlay");
   if (dotRoot) dotRoot.style.background = state.rootColor;
   if (dotScale) dotScale.style.background = state.scaleColor;
+  if (dotScaleAlt) dotScaleAlt.style.background = state.scaleAltColor;
   if (dotPlay) dotPlay.style.background = state.playColor;
 
   const rngLum = document.getElementById("rngLuminosity");
@@ -919,6 +923,7 @@ function applyPaletteById(id, { syncHw = true, switchToScaleTheme = false, toast
   state.useCustomColors = false;
   state.rootColor = pal.root;
   state.scaleColor = pal.scale;
+  state.scaleAltColor = pal.scaleAlt || deriveCompanionHex(pal.scale);
   state.playColor = pal.play;
 
   if (switchToScaleTheme && state.keyTheme !== "scale") {
@@ -1118,6 +1123,7 @@ function wireEvents() {
   });
   document.getElementById("colScale").addEventListener("input", e => {
     state.scaleColor = e.target.value;
+    state.scaleAltColor = deriveCompanionHex(state.scaleColor);
     state.useCustomColors = true;
     updatePaletteUI();
     savePalettePreference();
