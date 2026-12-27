@@ -54,7 +54,7 @@ export const state = {
   useCustomColors: false,
   rootColor: "#ff3b5c",
   scaleColor: "#00c2ff",
-  scaleAltColor: "#2b7cff",
+  scaleAltColor: "#14a6ff",
   playColor: "#ffffff",
   luminosity: 100,
   keyTheme: "rainbow",     // "rainbow" | "scale" | "ebony"
@@ -126,7 +126,7 @@ export function scaleHexLuminosity(hex, lumPct = state.luminosity) {
   return `#${r.toString(16).padStart(2, "0")}${g.toString(16).padStart(2, "0")}${b.toString(16).padStart(2, "0")}`;
 }
 
-export function deriveCompanionHex(hex, hueShiftDeg = 22) {
+export function deriveCompanionHex(hex, hueShiftDeg = 11) {
   const clean = (hex || "#00c2ff").replace("#", "");
   if (clean.length !== 6) return hex;
   const r = parseInt(clean.slice(0, 2), 16) / 255;
@@ -143,7 +143,7 @@ export function deriveCompanionHex(hex, hueShiftDeg = 22) {
     else h = ((r - g) / d + 4) * 60;
   }
   h = (h + hueShiftDeg + 360) % 360;
-  l = l > 0.56 ? Math.max(0.32, l - 0.1) : Math.min(0.74, l + 0.08);
+  l = l > 0.56 ? Math.max(0.36, l - 0.045) : Math.min(0.72, l + 0.04);
   const hue2rgb = (p, q, t) => {
     let tt = t;
     if (tt < 0) tt += 1;
