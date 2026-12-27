@@ -1,0 +1,16 @@
+# Compiled Rust / plugin build artifacts
+target/
+dhwani-bridge/target/
+*.clap
+*.vst3
+*.so
+*.o
+*.rlib
+
+# Local agent / metadata directories
+.agents/
+
+# OS / Editor noise
+.DS_Store
+*.swp
+*~

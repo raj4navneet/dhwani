@@ -785,7 +785,7 @@ export function hasActiveVoice(voiceId) {
 
 export function setChannelBend(ch, semis, mpe) {
   for (const [id, v] of activeVoices.entries()) {
-    if (!mpe || id.startsWith(`mpe_ch${ch}_`)) v.setBend(semis);
+    if (!mpe || id.startsWith(`mpe_ch${ch}_`) || id.startsWith(`bridge_ch${ch}_`)) v.setBend(semis);
   }
 }
 

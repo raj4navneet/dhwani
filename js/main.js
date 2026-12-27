@@ -6,7 +6,7 @@ import {
 import {
   generateScaleFingerings, getChordFingerings, getArpFingeringsForKey, findRoliFirmwareMatch
 } from "./fingering.js";
-import { INSTRUMENTS, normalizeTimbreId, startVoice, stopVoice, hasActiveVoice } from "./audio.js";
+import { INSTRUMENTS, normalizeTimbreId, startVoice, stopVoice, setChannelBend, releaseVoiceIds } from "./audio.js";
 import {
   createEmptyProgress, loadBrowserProgress, saveBrowserProgress, restoreFileHandle,
   writeProgressToLinkedFile, startAutoSaveLoop, exportProgressDownload, pickSaveFileLocation,
@@ -19,6 +19,11 @@ import {
   sendDawNote, bindDawMidiPort, loadDawMidiPreference, saveDawMidiPreference,
   updateDawMidiUI, testDawMidiNote
 } from "./midi-roli.js";
+import {
+  midiArbiter, initBridgeCallbacks, isBridgeConnected, connectBridge, disconnectBridge,
+  startBridgeAutoConnect, loadBridgePreferences, saveBridgePreferences, setBridgePort,
+  getBridgePort, testBridgeNote, refreshBridgeBpmSync
+} from "./bridge.js";
 import { initCircleCallbacks, renderCircle } from "./circle.js";
 import {
   initTutorCallbacks, detectLiveChord, getCurrentItemDisplayName,
@@ -35,15 +40,44 @@ function onUserNoteOn(midi, velNorm, voiceId) {
   evaluateTutorInput(midi);
 }
 
-function onUserNoteOff(midi, voiceId) {
-  if (state.sustainDown) state.sustainedNotes.add(voiceId);
-  else stopVoice(voiceId);
-  state.playingMidiNotes.delete(midi);
+const timedNoteTokens = new Map();
+
+function onUserNoteOff(midi, voiceId, forceStop = false, keepVisual = false) {
+  if (!forceStop && state.sustainDown) state.sustainedNotes.add(voiceId);
+  else {
+    state.sustainedNotes.delete(voiceId);
+    stopVoice(voiceId);
+  }
+  if (!keepVisual) {
+    state.playingMidiNotes.delete(midi);
+  }
   renderPlayingState();
+}
+
+function handleArbitratedNoteOn(source, midi, velNorm, voiceId, flashHw = false) {
+  if (!midiArbiter.noteOn(source, midi)) return;
+  onUserNoteOn(midi, velNorm, voiceId);
+  if (flashHw && document.getElementById("chkFlashLive")?.checked) {
+    sendLiveNoteFlash(midi, true);
+  }
+}
+
+function handleArbitratedNoteOff(source, midi, voiceId, flashHw = false, forceCleanup = false) {
+  if (!forceCleanup && !midiArbiter.noteOff(source, midi)) return;
+  const stillHeld = !forceCleanup && (midiArbiter.isNoteHeld(midi) || timedNoteTokens.has(midi));
+  onUserNoteOff(midi, voiceId, forceCleanup, stillHeld);
+  if (!stillHeld && flashHw && document.getElementById("chkFlashLive")?.checked) {
+    sendLiveNoteFlash(midi, false);
+  }
 }
 
 function triggerTimedNote(midi, durationMs = 340, velocity = 0.8, sendOut = true) {
   const vid = `auto_${midi}_${Math.random()}`;
+  const tok = {};
+  if (timedNoteTokens.has(midi)) {
+    sendDawNote(midi, false, 0);
+  }
+  timedNoteTokens.set(midi, tok);
   startVoice(vid, midi, velocity);
   sendDawNote(midi, true, velocity);
   state.playingMidiNotes.add(midi);
@@ -51,10 +85,14 @@ function triggerTimedNote(midi, durationMs = 340, velocity = 0.8, sendOut = true
   if (sendOut && document.getElementById("chkFlashLive").checked) sendLiveNoteFlash(midi, true);
   setTimeout(() => {
     stopVoice(vid);
+    if (timedNoteTokens.get(midi) !== tok) return;
+    timedNoteTokens.delete(midi);
     sendDawNote(midi, false, 0);
-    state.playingMidiNotes.delete(midi);
-    renderPlayingState();
-    if (sendOut && document.getElementById("chkFlashLive").checked) sendLiveNoteFlash(midi, false);
+    if (!midiArbiter.isNoteHeld(midi)) {
+      state.playingMidiNotes.delete(midi);
+      renderPlayingState();
+      if (sendOut && document.getElementById("chkFlashLive").checked) sendLiveNoteFlash(midi, false);
+    }
   }, durationMs);
 }
 
@@ -407,17 +445,22 @@ function buildPianoDOM() {
 }
 
 function bindVirtualKeyEvents(el, midi) {
+  let isPressed = false;
   const down = e => {
     e.preventDefault();
+    if (isPressed) return;
+    isPressed = true;
     onUserNoteOn(midi, 0.82, `mouse_${midi}`);
     sendDawNote(midi, true, 0.82);
     if (document.getElementById("chkFlashLive").checked) sendLiveNoteFlash(midi, true);
   };
   const up = () => {
-    if (!hasActiveVoice(`mouse_${midi}`) && !state.playingMidiNotes.has(midi)) return;
-    onUserNoteOff(midi, `mouse_${midi}`);
+    if (!isPressed) return;
+    isPressed = false;
+    const keepVisual = midiArbiter.isNoteHeld(midi) || timedNoteTokens.has(midi);
+    onUserNoteOff(midi, `mouse_${midi}`, false, keepVisual);
     sendDawNote(midi, false, 0);
-    if (document.getElementById("chkFlashLive").checked) sendLiveNoteFlash(midi, false);
+    if (!keepVisual && document.getElementById("chkFlashLive").checked) sendLiveNoteFlash(midi, false);
   };
   el.addEventListener("pointerdown", down);
   el.addEventListener("pointerup", up);
@@ -1064,6 +1107,13 @@ function wireEvents() {
   });
   document.getElementById("btnOpenSettings").addEventListener("click", () => openSettingsDrawer(true));
   document.getElementById("hwStatus").addEventListener("click", () => openSettingsDrawer(true));
+  document.getElementById("bridgeStatus").addEventListener("click", () => openSettingsDrawer(true));
+  document.getElementById("bridgeStatus").addEventListener("keydown", e => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      openSettingsDrawer(true);
+    }
+  });
   document.getElementById("btnCloseSettings").addEventListener("click", () => openSettingsDrawer(false));
   document.getElementById("drawerBackdrop").addEventListener("click", () => openSettingsDrawer(false));
 
@@ -1111,7 +1161,7 @@ function wireEvents() {
   });
   document.getElementById("selLabelMode").addEventListener("change", e => { state.labelMode = e.target.value; renderCircle(); });
   document.getElementById("inpBpm").addEventListener("change", e => {
-    state.bpm = Math.max(40, Math.min(200, parseInt(e.target.value, 10) || 84));
+    state.bpm = Math.max(20, Math.min(300, parseInt(e.target.value, 10) || 84));
     renderTutorHeaderStats();
   });
 
@@ -1200,6 +1250,42 @@ function wireEvents() {
   document.getElementById("btnBleMidi").addEventListener("click", connectBleMidi);
   document.getElementById("selMidiIn").addEventListener("change", bindSelectedMidiPorts);
   document.getElementById("selMidiOut").addEventListener("change", bindSelectedMidiPorts);
+
+  document.getElementById("inpBridgePort").addEventListener("change", e => {
+    const nextPort = setBridgePort(e.target.value);
+    e.target.value = String(nextPort);
+    if (isBridgeConnected()) {
+      disconnectBridge(false);
+      connectBridge({ port: nextPort, manual: true });
+    }
+  });
+  document.getElementById("btnBridgeConnect").addEventListener("click", () => {
+    if (isBridgeConnected()) disconnectBridge(true);
+    else connectBridge({ port: setBridgePort(document.getElementById("inpBridgePort").value), manual: true });
+  });
+  document.getElementById("chkBridgeAutoConnect").addEventListener("change", e => {
+    state.bridgeAutoConnect = e.target.checked;
+    saveBridgePreferences();
+    if (state.bridgeAutoConnect && !isBridgeConnected()) {
+      connectBridge({ port: getBridgePort(), manual: false });
+    }
+  });
+  document.getElementById("chkBridgeAutoMute").addEventListener("change", e => {
+    state.bridgeAutoMute = e.target.checked;
+    saveBridgePreferences();
+    if (state.bridgeAutoMute && isBridgeConnected()) {
+      setInstrument("mute", { toast: false, persist: false });
+    } else if (!state.bridgeAutoMute && isBridgeConnected() && !state.dawMidiOut && state.timbre === "mute") {
+      loadInstrumentPreference();
+    }
+  });
+  document.getElementById("chkBridgeBpmSync").addEventListener("change", e => {
+    state.bridgeBpmSync = e.target.checked;
+    saveBridgePreferences();
+    refreshBridgeBpmSync();
+  });
+  document.getElementById("btnTestBridge").addEventListener("click", testBridgeNote);
+
   document.getElementById("selDawMidiOut").addEventListener("change", () => bindDawMidiPort(true));
   document.getElementById("selDawMidiCh").addEventListener("change", e => {
     state.dawMidiChannel = Math.max(1, Math.min(16, parseInt(e.target.value, 10) || 1));
@@ -1296,12 +1382,46 @@ async function boot() {
   library.citations = citeRes;
 
   initMidiCallbacks({
-    onNoteOn: onUserNoteOn,
-    onNoteOff: onUserNoteOff,
+    onNoteOn: (midi, velNorm, voiceId) => handleArbitratedNoteOn("hw", midi, velNorm, voiceId, false),
+    onNoteOff: (midi, voiceId) => handleArbitratedNoteOff("hw", midi, voiceId, false),
     onDawOutChanged: (port, userInitiated) => {
       if (port && state.dawAutoMute) {
         setInstrument("mute", { toast: false, persist: false });
-      } else if (!port && userInitiated && state.timbre === "mute") {
+      } else if (!port && userInitiated && state.timbre === "mute" && !isBridgeConnected()) {
+        loadInstrumentPreference();
+      }
+    }
+  });
+  initBridgeCallbacks({
+    onNoteOn: (midi, velNorm, voiceId) => handleArbitratedNoteOn("bridge", midi, velNorm, voiceId, true),
+    onNoteOff: (midi, voiceId, forceCleanup = false) => handleArbitratedNoteOff("bridge", midi, voiceId, true, forceCleanup),
+    onSustain: down => {
+      state.sustainDown = down;
+      if (!down) {
+        releaseVoiceIds(state.sustainedNotes);
+        state.sustainedNotes.clear();
+      }
+    },
+    onPitchBend: (ch, value14) => {
+      const mpe = document.getElementById("chkMpe")?.checked ?? true;
+      const semis = ((value14 - 8192) / 8192) * (mpe ? 48 : 2);
+      setChannelBend(ch, semis, mpe);
+    },
+    onBpm: bpm => {
+      if (!(state.bridgeBpmSync ?? true)) return;
+      const nextBpm = Math.max(20, Math.min(300, Math.round(bpm)));
+      if (state.bpm !== nextBpm) {
+        state.bpm = nextBpm;
+        const inpBpm = document.getElementById("inpBpm");
+        if (inpBpm) inpBpm.value = String(nextBpm);
+        renderTutorHeaderStats();
+      }
+    },
+    onConnectionChange: connected => {
+      updateDawMidiUI();
+      if (connected && (state.bridgeAutoMute ?? true)) {
+        setInstrument("mute", { toast: false, persist: false });
+      } else if (!connected && !state.dawMidiOut && state.timbre === "mute") {
         loadInstrumentPreference();
       }
     }
@@ -1339,10 +1459,12 @@ async function boot() {
   loadInstrumentPreference();
   loadPalettePreference();
   loadDawMidiPreference();
+  loadBridgePreferences();
   renderAll(false);
   renderLibrary();
   renderProgressView();
   if (navigator.requestMIDIAccess) connectUsbMidi(true);
+  startBridgeAutoConnect();
 }
 
 boot().catch(err => {

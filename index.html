@@ -43,6 +43,7 @@
         <input id="rngLuminosity" type="range" min="10" max="100" step="5" value="100" aria-label="Keyboard LED Luminosity" />
         <span id="lblLuminosity" class="lum-val">100%</span>
       </label>
+      <div id="bridgeStatus" class="pill clickable" role="button" tabindex="0" style="display:none;" title="REAPER Bridge connected (click to configure)"><span class="led"></span><span>REAPER Bridge</span></div>
       <div id="hwStatus" class="pill clickable" title="Open MIDI &amp; Key-Light Settings"><span class="led"></span><span>No Hardware</span></div>
       <button id="btnOpenSettings" class="btn-subtle">⚙ Settings</button>
     </div>
@@ -123,7 +124,7 @@
           <button id="btnMetro" class="btn-subtle" title="Toggle Metronome">⏱ Metro</button>
           <label class="pill" title="Tempo (BPM)">
             BPM
-            <input id="inpBpm" type="number" min="40" max="200" value="84" style="width:50px;padding:1px 4px;border:none;background:transparent;color:var(--ivory);font-weight:800;" />
+            <input id="inpBpm" type="number" min="20" max="300" value="84" style="width:50px;padding:1px 4px;border:none;background:transparent;color:var(--ivory);font-weight:800;" />
           </label>
         </div>
       </div>
@@ -486,6 +487,30 @@
             <button id="btnTestSysEx" class="btn-sm">Push Scale + Colors</button>
           </label>
           <div id="hexLog" class="hex-log">Ready. Connect USB MIDI or Web Bluetooth MIDI.</div>
+        </div>
+      </div>
+
+      <div class="drawer-section">
+        <h3>REAPER Native Bridge (CLAP / VST3)</h3>
+        <div id="drawerBridgeStatus" class="small-hint">Standalone mode (REAPER Bridge not detected on 127.0.0.1:21549).</div>
+        <div class="grid-2">
+          <div class="field">
+            <label for="inpBridgePort">Bridge WebSocket Port</label>
+            <input id="inpBridgePort" type="number" min="1024" max="65535" value="21549" />
+          </div>
+          <div class="field">
+            <label aria-hidden="true">&nbsp;</label>
+            <button id="btnBridgeConnect">🔌 Connect Bridge</button>
+          </div>
+        </div>
+        <div class="check-row">
+          <label><input id="chkBridgeAutoConnect" type="checkbox" checked /> Auto-connect silently when Dhwani Bridge is active in REAPER</label>
+          <label><input id="chkBridgeAutoMute" type="checkbox" checked /> Auto-mute browser synth while REAPER Bridge is connected</label>
+          <label><input id="chkBridgeBpmSync" type="checkbox" checked /> Sync Dhwani BPM to REAPER host tempo</label>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;justify-content:space-between;">
+          <span class="small-hint">Zero-latency bidirectional MIDI + BPM sync.</span>
+          <button id="btnTestBridge" class="btn-sm">♪ Test Bridge Note</button>
         </div>
       </div>
 

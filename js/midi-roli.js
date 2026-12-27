@@ -4,6 +4,7 @@ import {
 } from "./state.js";
 import { findRoliFirmwareMatch, getChordVoicingNotes } from "./fingering.js";
 import { setChannelBend, releaseVoiceIds } from "./audio.js";
+import { isBridgeConnected, sendBridgeNote, sendBridgeCc, sendBridgePitchBend } from "./bridge.js";
 import {
   ROLI_SERIAL_REQUEST,
   DEVICE_CMD,
@@ -699,12 +700,14 @@ function handleMidiBytes(data) {
   if (cmd === 0x90 && d2 > 0) {
     callbacks.onNoteOn(d1, d2 / 127, voiceId);
     if (canForwardHardwareToDaw()) sendDawNote(d1, true, d2 / 127);
+    else if (state.dawMidiThru && isBridgeConnected()) sendBridgeNote(d1, true, d2 / 127, getDawChannelIndex());
     if (proto === "blocksd_ws") sendBlocksdFrame(false);
     else if (proto === "roli_sysex" && lfSession.active) pushLittlefootFrame(false, false);
     logHex(`RX NoteOn Ch${ch + 1}`, `${NOTE_SHARP[d1 % 12]}${Math.floor(d1 / 12) - 1} (vel ${d2})`);
   } else if (cmd === 0x80 || (cmd === 0x90 && d2 === 0)) {
     callbacks.onNoteOff(d1, voiceId);
     if (canForwardHardwareToDaw()) sendDawNote(d1, false, 0);
+    else if (state.dawMidiThru && isBridgeConnected()) sendBridgeNote(d1, false, 0, getDawChannelIndex());
     if (proto === "blocksd_ws") {
       sendBlocksdFrame(false);
     } else if (proto === "roli_sysex" && lfSession.active) {
@@ -722,15 +725,18 @@ function handleMidiBytes(data) {
     const semis = (bend14 / 8192) * (mpe ? 48 : 2);
     setChannelBend(ch, semis, mpe);
     if (canForwardHardwareToDaw()) sendDawRaw([0xE0 | getDawChannelIndex(), d1, d2]);
+    if (state.dawMidiThru && isBridgeConnected()) sendBridgePitchBend((d2 << 7) | d1, getDawChannelIndex());
   } else if (cmd === 0xB0 && d1 === 64) {
     state.sustainDown = d2 >= 64;
     if (canForwardHardwareToDaw()) sendDawRaw([0xB0 | getDawChannelIndex(), 64, d2]);
+    if (state.dawMidiThru && isBridgeConnected()) sendBridgeCc(64, d2, getDawChannelIndex());
     if (!state.sustainDown) {
       releaseVoiceIds(state.sustainedNotes);
       state.sustainedNotes.clear();
     }
-  } else if (cmd === 0xB0 && d1 === 1 && canForwardHardwareToDaw()) {
-    sendDawRaw([0xB0 | getDawChannelIndex(), 1, d2]);
+  } else if (cmd === 0xB0 && d1 === 1) {
+    if (canForwardHardwareToDaw()) sendDawRaw([0xB0 | getDawChannelIndex(), 1, d2]);
+    if (state.dawMidiThru && isBridgeConnected()) sendBridgeCc(1, d2, getDawChannelIndex());
   }
 }
 
@@ -755,6 +761,9 @@ export function sendDawRaw(bytes) {
 }
 
 export function sendDawNote(midi, isOn, velocityNorm = 0.8) {
+  if (isBridgeConnected()) {
+    sendBridgeNote(midi, isOn, velocityNorm, getDawChannelIndex());
+  }
   if (!state.dawMidiOut) return;
   const note = Math.max(0, Math.min(127, Math.round(midi)));
   const ch = getDawChannelIndex();
@@ -830,8 +839,9 @@ export function updateDawMidiUI() {
       statusEl.style.color = "";
     }
     if (topWrap) {
-      topWrap.classList.remove("daw-linked");
-      topWrap.title = "Switch instrument sound";
+      const bridgeActive = isBridgeConnected();
+      topWrap.classList.toggle("daw-linked", bridgeActive);
+      topWrap.title = bridgeActive ? "REAPER Bridge active (browser synth auto-muted)" : "Switch instrument sound";
     }
   }
 }
