@@ -306,17 +306,29 @@
 
     <!-- ==================== VIEW 2: BROWSE (FULL CATALOG) ==================== -->
     <section id="view-library" class="view-panel">
-      <div class="card">
-        <div class="lib-toolbar">
-          <div class="seg-group" id="libTypeSeg">
-            <button class="seg-btn active" data-lib="scale">Scales (<span id="cntScales">0</span>)</button>
-            <button class="seg-btn" data-lib="chord">Chords (<span id="cntChords">0</span>)</button>
-            <button class="seg-btn" data-lib="arpeggio">Arpeggios &amp; Patterns (<span id="cntArps">0</span>)</button>
+      <div class="browse-shell">
+        <div class="browse-header">
+          <div class="browse-header-top">
+            <div class="seg-group browse-type-seg" id="libTypeSeg">
+              <button class="seg-btn active" data-lib="scale">Scales <span class="seg-count" id="cntScales">0</span></button>
+              <button class="seg-btn" data-lib="chord">Chords <span class="seg-count" id="cntChords">0</span></button>
+              <button class="seg-btn" data-lib="arpeggio">Arpeggios <span class="seg-count" id="cntArps">0</span></button>
+            </div>
+            <div class="browse-search-wrap">
+              <svg class="browse-search-ico" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                <circle cx="9" cy="9" r="6" stroke="currentColor" stroke-width="1.6"/>
+                <path d="M13.6 13.6L17.2 17.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+              </svg>
+              <input id="inpLibSearch" class="lib-search" type="search" placeholder="Search scales, chords, eras, ragas, maqams…" autocomplete="off" />
+            </div>
           </div>
-          <input id="inpLibSearch" class="lib-search" type="search" placeholder="Search scales, chords, composers, eras, ragas, maqams…" />
+          <div class="browse-cat-bar">
+            <div id="libCatChips" class="cat-chips" role="tablist" aria-label="Filter by category"></div>
+            <span id="libResultCount" class="browse-count"></span>
+          </div>
         </div>
-        <div id="libCatChips" class="cat-chips"></div>
-        <div id="libGrid" class="lib-grid"></div>
+
+        <div id="libGrid" class="lib-directory"></div>
       </div>
     </section>
 

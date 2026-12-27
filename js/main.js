@@ -1,7 +1,7 @@
 import {
-  state, library, NOTE_SHARP, NOTE_FLAT, BLACK_PCS, ROLI_RAINBOW,
+  state, library, NOTE_SHARP, NOTE_FLAT, BLACK_PCS,
   getScaleMeta, getChordMeta, getArpMeta, getActiveRelPcs, getKeyboardBounds,
-  getPitchColor, showToast
+  getPitchColor, scaleDegreeToMidi, showToast
 } from "./state.js";
 import {
   generateScaleFingerings, getChordFingerings, getArpFingeringsForKey, findRoliFirmwareMatch
@@ -438,30 +438,115 @@ function renderPlayingState() {
 }
 
 /* ================= BROWSE & PROGRESS VIEWS ================= */
-const GROUP_ACCENTS = {
-  "Diatonic & Church Modes": "#00c2ff",
-  "Minor & Jazz Modes": "#8b5cf6",
-  "Pentatonic & Blues": "#ff8a1f",
-  "World, Maqam & Raga": "#ff3b5c",
-  "Symmetrical & Bebop": "#d946ef",
-  "Triads & Suspended": "#2ed573",
-  "Sixth & Seventh": "#00c2ff",
-  "Extended (9, 11, 13)": "#4f6bff",
-  "Altered & Jazz Voicings": "#d946ef",
-  "Essential Arpeggios": "#2ed573",
-  "Classical & Accompaniment": "#ffd60a",
-  "Pop & Ballad Patterns": "#00c2ff",
-  "Jazz & Extended Patterns": "#8b5cf6",
-  "Technique Drills": "#ff3b5c"
+const INTERVAL_DEGREE_LABEL = {
+  0: "1", 1: "♭2", 2: "2", 3: "♭3", 4: "3", 5: "4", 6: "♭5", 7: "5",
+  8: "♭6", 9: "6", 10: "♭7", 11: "7",
+  12: "8", 13: "♭9", 14: "9", 15: "♯9", 16: "3", 17: "11", 18: "♯11",
+  19: "5", 20: "♭13", 21: "13"
 };
 
+let libAuditionTimers = [];
+let libAuditionBtn = null;
+
+function stopLibraryAudition() {
+  libAuditionTimers.forEach(t => clearTimeout(t));
+  libAuditionTimers = [];
+  if (libAuditionBtn) {
+    libAuditionBtn.classList.remove("playing");
+    libAuditionBtn.setAttribute("aria-label", "Preview sound");
+    libAuditionBtn = null;
+  }
+}
+
+function auditionLibraryItem(type, item, btnEl) {
+  const wasSame = libAuditionBtn === btnEl;
+  stopLibraryAudition();
+  if (wasSame) return;
+
+  libAuditionBtn = btnEl;
+  btnEl.classList.add("playing");
+  btnEl.setAttribute("aria-label", "Stop preview");
+
+  const base = 60 + state.root;
+  let notes = [];
+  let stepMs = 135;
+  let durMs = 230;
+
+  if (type === "scale") {
+    notes = [...item.pcs, 12].map(p => base + p);
+    stepMs = item.pcs.length >= 10 ? 95 : 135;
+    durMs = 220;
+  } else if (type === "chord") {
+    notes = item.intervals.map(iv => base + iv);
+    stepMs = 48;
+    durMs = 900;
+  } else {
+    const refPcs = state.scaleAPcs && state.scaleAPcs.length ? state.scaleAPcs : [0, 2, 4, 5, 7, 9, 11];
+    notes = item.degrees.slice(0, 12).map(d => scaleDegreeToMidi(refPcs, state.root, d, 60));
+    stepMs = 145;
+    durMs = 230;
+  }
+
+  notes.forEach((midi, idx) => {
+    const t = setTimeout(() => triggerTimedNote(midi, durMs, 0.72, true), idx * stepMs);
+    libAuditionTimers.push(t);
+  });
+
+  const totalMs = Math.max(0, notes.length - 1) * stepMs + durMs + 60;
+  libAuditionTimers.push(setTimeout(() => {
+    if (libAuditionBtn === btnEl) stopLibraryAudition();
+  }, totalMs));
+}
+
+function escapeHtml(str) {
+  return String(str ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function buildPcStripHtml(pcSet, rootPc, noteTooltip) {
+  let bars = "";
+  for (let i = 0; i < 12; i++) {
+    const cls = ["pc-bar"];
+    if (BLACK_PCS.has(i)) cls.push("blk");
+    if (pcSet.has(i)) cls.push("on");
+    if (i === rootPc && pcSet.has(i)) cls.push("root");
+    bars += `<span class="${cls.join(" ")}"></span>`;
+  }
+  return `<span class="pc-strip" title="${escapeHtml(noteTooltip)}" aria-hidden="true">${bars}</span>`;
+}
+
+function buildLibrarySignatureHtml(type, it) {
+  if (type === "scale") {
+    const pcSet = new Set(it.pcs.map(p => ((p % 12) + 12) % 12));
+    const notesTip = it.pcs.map(p => NOTE_SHARP[(state.root + p) % 12]).join(" · ");
+    const formula = it.pcs.length > 9
+      ? `${it.pcs.length} semitones`
+      : it.pcs.map(p => INTERVAL_DEGREE_LABEL[p] ?? String(p)).join(" ");
+    return `${buildPcStripHtml(pcSet, 0, notesTip)}<span class="lib-formula">${escapeHtml(formula)}</span>`;
+  }
+  if (type === "chord") {
+    const pcSet = new Set(it.intervals.map(iv => ((iv % 12) + 12) % 12));
+    const rootPc = it.intervals.includes(0) ? 0 : -1;
+    const notesTip = it.intervals.map(iv => NOTE_SHARP[(state.root + iv) % 12]).join(" · ");
+    const formula = it.intervals.map(iv => INTERVAL_DEGREE_LABEL[iv] ?? INTERVAL_DEGREE_LABEL[((iv % 12) + 12) % 12]).join(" ");
+    return `${buildPcStripHtml(pcSet, rootPc, notesTip)}<span class="lib-formula">${escapeHtml(formula)}</span>`;
+  }
+  const degPreview = it.degrees.slice(0, 8).map(d => d + 1).join(" · ") + (it.degrees.length > 8 ? " …" : "");
+  return `<span class="lib-formula">${escapeHtml(degPreview)}</span><span class="lib-steps-meta">${it.degrees.length} steps</span>`;
+}
+
 function renderLibrary() {
+  stopLibraryAudition();
   document.getElementById("cntScales").textContent = library.scales.length;
   document.getElementById("cntChords").textContent = library.chords.length;
   document.getElementById("cntArps").textContent   = library.arpeggios.length;
 
   const items = state.libType === "scale" ? library.scales : state.libType === "chord" ? library.chords : library.arpeggios;
   const histBucket = state.libType === "scale" ? library.history.scales : state.libType === "chord" ? library.history.chords : library.history.arpeggios;
+  const typeNoun = state.libType === "scale" ? "scales" : state.libType === "chord" ? "chords" : "arpeggios";
 
   const cats = ["All", ...new Set(items.map(x => x.group))];
   if (!cats.includes(state.libCat)) state.libCat = "All";
@@ -471,6 +556,8 @@ function renderLibrary() {
   cats.forEach(c => {
     const b = document.createElement("button");
     b.className = "cat-chip" + (c === state.libCat ? " active" : "");
+    b.setAttribute("role", "tab");
+    b.setAttribute("aria-selected", c === state.libCat ? "true" : "false");
     b.textContent = c;
     b.addEventListener("click", () => { state.libCat = c; renderLibrary(); });
     catWrap.appendChild(b);
@@ -484,65 +571,147 @@ function renderLibrary() {
     return (it.name + " " + it.group + " " + (it.desc || "") + " " + (it.symbol || "") + " " + h).toLowerCase().includes(q);
   });
 
-  const grid = document.getElementById("libGrid");
-  grid.innerHTML = "";
-  filtered.forEach(it => {
-    const card = document.createElement("div");
-    const isSel = (state.libType === "scale" && state.scaleAId === it.id && state.practiceMode === "scale")
-               || (state.libType === "chord" && state.chordAId === it.id && state.practiceMode === "chord")
-               || (state.libType === "arpeggio" && state.arpId === it.id && state.practiceMode === "arpeggio");
-    card.className = "lib-card" + (isSel ? " selected" : "");
-    card.style.setProperty("--card-accent", GROUP_ACCENTS[it.group] || ROLI_RAINBOW[0]);
+  const countEl = document.getElementById("libResultCount");
+  if (countEl) {
+    countEl.textContent = filtered.length === items.length
+      ? `${items.length} ${typeNoun}`
+      : `${filtered.length} of ${items.length} ${typeNoun}`;
+  }
 
-    let badgeHtml = `<span class="lib-tag">${it.group}</span>`;
-    if (state.libType === "scale") {
-      const m = findRoliFirmwareMatch(it.pcs, 0);
-      badgeHtml = !m ? `<span class="lib-tag">Custom</span>`
-        : m.mode === "exact" ? `<span class="lib-tag exact">ROLI 1:1</span>` : `<span class="lib-tag rotated">ROLI Keys</span>`;
-    } else if (state.libType === "chord") {
-      badgeHtml = `<span class="lib-tag exact">${NOTE_SHARP[state.root]}${it.symbol}</span>`;
-    }
+  const dir = document.getElementById("libGrid");
+  dir.innerHTML = "";
 
-    const keyPrefix = state.libType === "scale" ? `scale:${it.id}:`
-      : state.libType === "chord" ? `chord:${it.id}:` : `arpeggio:${it.id}:`;
-    const totalForItem = Object.values(state.progress.records)
-      .filter(r => r.key.startsWith(keyPrefix))
-      .reduce((acc, r) => acc + r.count, 0);
-    const stars = totalForItem >= 10 ? "★★★" : totalForItem >= 5 ? "★★☆" : totalForItem >= 1 ? "★☆☆" : "☆☆☆";
-    const histText = histBucket[it.id] || "";
-
-    card.innerHTML = `
-      <div>
-        <div class="lib-card-head">
-          <h4>${it.name}</h4>
-          ${badgeHtml}
-        </div>
-        <p style="margin-top:6px;">${it.desc}</p>
-        ${histText ? `<div class="lib-history">📜 ${histText}</div>` : ""}
-      </div>
-      <div class="lib-card-foot">
-        <span>Practiced: <strong style="color:var(--ivory);">${totalForItem}×</strong></span>
-        <span class="stars">${stars}</span>
-      </div>
+  if (filtered.length === 0) {
+    const empty = document.createElement("div");
+    empty.className = "lib-empty";
+    empty.innerHTML = `
+      <p>No ${typeNoun} match "${escapeHtml(state.libQuery.trim())}".</p>
+      <button type="button" class="btn-subtle btn-sm" id="btnClearLibFilter">Clear filter</button>
     `;
-    card.addEventListener("click", () => {
-      setPracticeMode(state.libType);
-      if (state.libType === "scale") {
-        state.scaleAId = it.id;
-        state.scaleAPcs = [...it.pcs];
-        document.getElementById("selScaleA").value = it.id;
-      } else if (state.libType === "chord") {
-        state.chordAId = it.id;
-        document.getElementById("selChordA").value = it.id;
-      } else {
-        state.arpId = it.id;
-        document.getElementById("selArpPattern").value = it.id;
+    dir.appendChild(empty);
+    const clearBtn = empty.querySelector("#btnClearLibFilter");
+    if (clearBtn) {
+      clearBtn.addEventListener("click", () => {
+        state.libQuery = "";
+        state.libCat = "All";
+        const inp = document.getElementById("inpLibSearch");
+        if (inp) inp.value = "";
+        renderLibrary();
+      });
+    }
+    return;
+  }
+
+  const grouped = new Map();
+  filtered.forEach(it => {
+    if (!grouped.has(it.group)) grouped.set(it.group, []);
+    grouped.get(it.group).push(it);
+  });
+
+  const playSvg = `<svg viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><path d="M2.5 1.75L10.5 6L2.5 10.25V1.75Z"/></svg>`;
+
+  grouped.forEach((groupItems, groupName) => {
+    const section = document.createElement("section");
+    section.className = "lib-group";
+
+    const head = document.createElement("div");
+    head.className = "lib-group-head";
+    head.innerHTML = `<h3 class="lib-group-title">${escapeHtml(groupName)}</h3><span class="lib-group-count">${groupItems.length}</span>`;
+    section.appendChild(head);
+
+    const list = document.createElement("div");
+    list.className = "lib-list";
+
+    groupItems.forEach(it => {
+      const row = document.createElement("div");
+      const isSel = (state.libType === "scale" && state.scaleAId === it.id && state.practiceMode === "scale")
+                 || (state.libType === "chord" && state.chordAId === it.id && state.practiceMode === "chord")
+                 || (state.libType === "arpeggio" && state.arpId === it.id && state.practiceMode === "arpeggio");
+      row.className = "lib-row" + (isSel ? " selected" : "");
+      row.setAttribute("role", "button");
+      row.setAttribute("tabindex", "0");
+
+      const keyPrefix = state.libType === "scale" ? `scale:${it.id}:`
+        : state.libType === "chord" ? `chord:${it.id}:` : `arpeggio:${it.id}:`;
+      const totalForItem = Object.values(state.progress.records)
+        .filter(r => r.key.startsWith(keyPrefix))
+        .reduce((acc, r) => acc + r.count, 0);
+
+      const chordSymHtml = state.libType === "chord"
+        ? `<span class="lib-row-symbol">${escapeHtml(NOTE_SHARP[state.root] + (it.symbol || ""))}</span>`
+        : "";
+      const activeTagHtml = isSel ? `<span class="lib-row-active-tag">Active</span>` : "";
+
+      const histText = histBucket[it.id] || "";
+      const primaryText = `${it.name} ${it.group} ${it.desc || ""} ${it.symbol || ""}`.toLowerCase();
+      const histMatchHtml = (q && !primaryText.includes(q) && histText.toLowerCase().includes(q))
+        ? `<div class="lib-row-match">${escapeHtml(histText)}</div>`
+        : "";
+
+      const practicedHtml = totalForItem > 0
+        ? `<span class="lib-practiced${totalForItem >= 5 ? " mastered" : ""}" title="Completed ${totalForItem}×">${totalForItem}×</span>`
+        : "";
+
+      row.innerHTML = `
+        <div class="lib-row-main">
+          <div class="lib-row-title-line">
+            <span class="lib-row-name">${escapeHtml(it.name)}</span>
+            ${chordSymHtml}
+            ${activeTagHtml}
+          </div>
+          <div class="lib-row-desc">${escapeHtml(it.desc || "")}</div>
+          ${histMatchHtml}
+        </div>
+        <div class="lib-row-sig">
+          ${buildLibrarySignatureHtml(state.libType, it)}
+        </div>
+        <div class="lib-row-actions">
+          ${practicedHtml}
+          <button type="button" class="lib-audition-btn" title="Preview in ${escapeHtml(NOTE_SHARP[state.root])}" aria-label="Preview sound">${playSvg}</button>
+          <span class="lib-row-arrow" aria-hidden="true">→</span>
+        </div>
+      `;
+
+      const auditionBtn = row.querySelector(".lib-audition-btn");
+      if (auditionBtn) {
+        auditionBtn.addEventListener("click", e => {
+          e.stopPropagation();
+          auditionLibraryItem(state.libType, it, auditionBtn);
+        });
       }
-      switchView("practice");
-      renderAll(true, 30);
-      showToast(`Loaded: ${it.name}`);
+
+      const openItem = () => {
+        stopLibraryAudition();
+        setPracticeMode(state.libType);
+        if (state.libType === "scale") {
+          state.scaleAId = it.id;
+          state.scaleAPcs = [...it.pcs];
+          document.getElementById("selScaleA").value = it.id;
+        } else if (state.libType === "chord") {
+          state.chordAId = it.id;
+          document.getElementById("selChordA").value = it.id;
+        } else {
+          state.arpId = it.id;
+          document.getElementById("selArpPattern").value = it.id;
+        }
+        switchView("practice");
+        renderAll(true, 30);
+        showToast(`Loaded: ${it.name}`);
+      };
+
+      row.addEventListener("click", openItem);
+      row.addEventListener("keydown", e => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          openItem();
+        }
+      });
+
+      list.appendChild(row);
     });
-    grid.appendChild(card);
+
+    section.appendChild(list);
+    dir.appendChild(section);
   });
 }
 
@@ -780,6 +949,7 @@ function shufflePalette() {
 }
 
 function switchView(view) {
+  if (view !== "library") stopLibraryAudition();
   state.activeView = view;
   document.querySelectorAll(".nav-tab").forEach(b => b.classList.toggle("active", b.dataset.view === view));
   document.querySelectorAll(".view-panel").forEach(p => p.classList.toggle("active", p.id === `view-${view}`));
