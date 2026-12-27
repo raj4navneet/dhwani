@@ -207,6 +207,7 @@
               <span id="learnBadgePill" class="pill learn-badge-pill clickable" role="button" tabindex="0" title="View Collectible Badge Case"></span>
               <span id="practiceCountBadge" class="pill ok">Practiced: 0×</span>
               <span id="masteryStarsBadge" class="pill"><span class="stars">☆☆☆</span></span>
+              <button id="btnLessonLock" class="btn-sm lesson-lock-btn" aria-pressed="false" title="Auto Lesson Switch: ON — Playing a chord (e.g. Cmaj7) auto-switches to that chord. Click to lock current lesson.">🔓 Auto</button>
             </div>
           </div>
 
@@ -626,6 +627,9 @@
                   <span>+<input id="inpBpmStep" type="number" min="1" max="20" value="5" /> BPM on ≥90%</span>
                   <span>Max <input id="inpBpmMax" type="number" min="60" max="200" value="130" /></span>
                 </div>
+              </div>
+              <div class="check-row" style="margin-top:6px;">
+                <label><input id="chkAutoLessonSwitch" type="checkbox" checked /> <strong>Auto Lesson Switch (Live Chord Detection)</strong> — automatically switches to any chord you play (e.g. Cmaj7) unless Lesson Lock (🔒) is active</label>
               </div>
             </div>
           </div>

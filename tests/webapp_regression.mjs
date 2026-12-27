@@ -765,7 +765,50 @@ async function testV3Modules() {
   assert.equal(state.rhBaseOct, 72);
   state.playingMidiNotes.clear();
 
-  console.log(`✓ Dhwani v3 module tests passed (${theoryDrills.length} theory drills, Grand Staff notation, 5 geometric badge types & pedagogy tiers, 1:1 Cascade-Key geometry, Both-Hands L1/L2 x R1/R2 octave switching)`);
+  // 6. Auto Lesson Switch — Live Chord Detection (detectChordMatch)
+  const { detectChordMatch } = await import("../js/tutor.js");
+  const chordsJson = JSON.parse(fs.readFileSync(path.join(ROOT, "data", "chords.json"), "utf8"));
+  library.chords = chordsJson;
+
+  // Cmaj7 root position (C4-E4-G4-B4)
+  const cmaj7 = detectChordMatch(new Set([60, 64, 67, 71]), chordsJson);
+  assert.ok(cmaj7, "Must detect Cmaj7");
+  assert.equal(cmaj7.root, 0);
+  assert.equal(cmaj7.chord.id, "maj7");
+  assert.equal(cmaj7.inversion, 0);
+  assert.equal(cmaj7.isRootPosition, true);
+  assert.equal(cmaj7.displayName, "Cmaj7");
+
+  // Cmaj7 1st inversion (E4-G4-B4-C5)
+  const cmaj7Inv1 = detectChordMatch(new Set([64, 67, 71, 72]), chordsJson);
+  assert.ok(cmaj7Inv1, "Must detect Cmaj7 1st inversion");
+  assert.equal(cmaj7Inv1.root, 0);
+  assert.equal(cmaj7Inv1.chord.id, "maj7");
+  assert.equal(cmaj7Inv1.inversion, 1);
+  assert.equal(cmaj7Inv1.isRootPosition, false);
+
+  // Bass disambiguation: C-E-G-A => C6, whereas A-C-E-G => Am7
+  const c6 = detectChordMatch(new Set([60, 64, 67, 69]), chordsJson);
+  assert.ok(c6, "Must detect C6");
+  assert.equal(c6.root, 0);
+  assert.equal(c6.chord.id, "maj6");
+  const am7 = detectChordMatch(new Set([57, 60, 64, 67]), chordsJson);
+  assert.ok(am7, "Must detect Am7");
+  assert.equal(am7.root, 9);
+  assert.equal(am7.chord.id, "min7");
+
+  // G7 root position (G3-B3-D4-F4)
+  const g7 = detectChordMatch(new Set([55, 59, 62, 65]), chordsJson);
+  assert.ok(g7, "Must detect G7");
+  assert.equal(g7.root, 7);
+  assert.equal(g7.chord.id, "dom7");
+  assert.equal(g7.inversion, 0);
+
+  // Two-note intervals and octaves must return null (no false lesson switching)
+  assert.equal(detectChordMatch(new Set([60, 67]), chordsJson), null, "2-note interval must not trigger chord match");
+  assert.equal(detectChordMatch(new Set([48, 60, 72]), chordsJson), null, "Single pitch-class octaves must not trigger chord match");
+
+  console.log(`✓ Dhwani v3 module tests passed (${theoryDrills.length} theory drills, Grand Staff notation, 5 geometric badge types & pedagogy tiers, 1:1 Cascade-Key geometry, Both-Hands L1/L2 x R1/R2 octave switching, Live Chord Auto-Switch detection)`);
 }
 
 testSyntaxAndStaticIntegrity();

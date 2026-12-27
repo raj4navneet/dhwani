@@ -52,27 +52,59 @@ export function stopDemoPlayback() {
   }
 }
 
+/**
+ * Detect a canonical chord match (root, chord metadata, inversion) from a set of held MIDI notes.
+ * Prioritizes the lowest bass note as candidate root first so C-E-G-A resolves to C6 while A-C-E-G resolves to Am7.
+ * Requires >= 3 distinct pitch classes for unambiguous chord identification.
+ */
+export function detectChordMatch(midiSet, chordsList = library.chords) {
+  if (!midiSet || midiSet.size < 3 || !Array.isArray(chordsList) || chordsList.length === 0) return null;
+  const sorted = [...midiSet].sort((a, b) => a - b);
+  const uniquePcs = [...new Set(sorted.map(m => ((m % 12) + 12) % 12))];
+  if (uniquePcs.length < 3) return null;
+
+  const bassPc = ((sorted[0] % 12) + 12) % 12;
+  // Evaluate bassPc first so root-position chords always win over enharmonic slash inversions (e.g. C6 vs Am7/C)
+  const orderedRoots = [bassPc, ...uniquePcs.filter(p => p !== bassPc)];
+
+  // Skip rootless jazz voicings unless no standard chord matches (avoids confusing rootless shapes with triads/7ths)
+  const standardChords = chordsList.filter(c => !String(c.id || "").startsWith("rootless_"));
+
+  for (const candidateRoot of orderedRoots) {
+    const rel = uniquePcs.map(p => (p - candidateRoot + 12) % 12).sort((a, b) => a - b).join(",");
+    for (const ch of standardChords) {
+      if (!Array.isArray(ch.intervals) || ch.intervals.length < 3) continue;
+      const chordPcs = [...new Set(ch.intervals.map(iv => ((iv % 12) + 12) % 12))].sort((a, b) => a - b);
+      if (chordPcs.join(",") === rel) {
+        const bassRel = (bassPc - candidateRoot + 12) % 12;
+        const invIdx = Math.max(0, chordPcs.indexOf(bassRel));
+        const inversion = Math.min(3, invIdx);
+        const slash = candidateRoot !== bassPc ? `/${NOTE_SHARP[bassPc]}` : "";
+        return {
+          root: candidateRoot,
+          chord: ch,
+          inversion,
+          isRootPosition: candidateRoot === bassPc,
+          displayName: `${NOTE_SHARP[candidateRoot]}${ch.symbol}${slash}`
+        };
+      }
+    }
+  }
+  return null;
+}
+
 export function detectLiveChord(midiSet) {
   if (midiSet.size < 2) return "—";
   const sorted = [...midiSet].sort((a, b) => a - b);
-  const uniquePcs = [...new Set(sorted.map(m => m % 12))];
+  const uniquePcs = [...new Set(sorted.map(m => ((m % 12) + 12) % 12))];
   if (uniquePcs.length === 1) return `${NOTE_SHARP[uniquePcs[0]]} (Octave)`;
   if (uniquePcs.length === 2) {
     const iv = (uniquePcs[1] - uniquePcs[0] + 12) % 12;
     if (iv === 7) return `${NOTE_SHARP[uniquePcs[0]]}5`;
     return `${NOTE_SHARP[uniquePcs[0]]} + ${NOTE_SHARP[uniquePcs[1]]}`;
   }
-  const bassPc = sorted[0] % 12;
-  for (const candidateRoot of uniquePcs) {
-    const rel = uniquePcs.map(p => (p - candidateRoot + 12) % 12).sort((a, b) => a - b).join(",");
-    for (const ch of library.chords) {
-      const cRel = [...new Set(ch.intervals.map(iv => iv % 12))].sort((a, b) => a - b).join(",");
-      if (cRel === rel) {
-        const slash = candidateRoot !== bassPc ? `/${NOTE_SHARP[bassPc]}` : "";
-        return `${NOTE_SHARP[candidateRoot]}${ch.symbol}${slash}`;
-      }
-    }
-  }
+  const match = detectChordMatch(midiSet, library.chords);
+  if (match) return match.displayName;
   return uniquePcs.map(p => NOTE_SHARP[p]).join(" ");
 }
 

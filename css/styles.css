@@ -345,6 +345,31 @@ button.btn-amber { background: rgba(255, 176, 32, 0.16); border-color: rgba(255,
 button.btn-emerald { background: rgba(46, 213, 115, 0.14); border-color: rgba(46, 213, 115, 0.5); color: var(--emerald); }
 button.btn-danger { border-color: rgba(255, 59, 92, 0.45); color: var(--pink); }
 button.btn-sm { padding: 5px 10px; font-size: 0.74rem; border-radius: 999px; }
+button.lesson-lock-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  border-color: rgba(46, 213, 115, 0.42);
+  background: rgba(46, 213, 115, 0.08);
+  color: var(--emerald);
+  transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+}
+button.lesson-lock-btn:hover {
+  border-color: rgba(46, 213, 115, 0.72);
+  background: rgba(46, 213, 115, 0.15);
+}
+button.lesson-lock-btn.is-locked {
+  border-color: rgba(255, 176, 32, 0.62);
+  background: rgba(255, 176, 32, 0.16);
+  color: var(--amber);
+  box-shadow: 0 0 12px rgba(255, 176, 32, 0.18);
+}
+button.lesson-lock-btn.is-locked:hover {
+  border-color: rgba(255, 176, 32, 0.85);
+  background: rgba(255, 176, 32, 0.24);
+}
 
 .pill {
   display: inline-flex;

@@ -28,7 +28,7 @@ import {
 } from "./bridge.js";
 import { initCircleCallbacks, renderCircle } from "./circle.js";
 import {
-  initTutorCallbacks, detectLiveChord, getCurrentItemDisplayName,
+  initTutorCallbacks, detectLiveChord, detectChordMatch, getCurrentItemDisplayName,
   buildTutorSteps, resetTutorRun, renderTutorStage, renderStaffStage, updateTheoryHud,
   renderTutorHeaderStats, applyKeyFingersAndTarget,
   evaluateTutorInput, notifyTutorNoteOff, notifyTutorSustainRelease, completeTutorRun, toggleMetronome, playDemo,
@@ -47,6 +47,113 @@ import {
   initFluidBackground, setFluidBgIntensity, pulseFluidBg, setFluidBgActiveNotes, refreshFluidBgTheme, loadFluidBgPreference
 } from "./fluid-bg.js";
 
+/* ================= AUTO LESSON SWITCH & LESSON LOCK ================= */
+const LESSON_LOCK_STORAGE_KEY = "dhwani_lesson_lock_v1";
+const AUTO_SWITCH_DEBOUNCE_MS = 185;
+const AUTO_SWITCH_COOLDOWN_MS = 900;
+let autoSwitchTimer = null;
+let autoSwitchCooldownUntil = 0;
+
+function updateLessonLockUI() {
+  const locked = !!state.lessonLocked;
+  const btn = document.getElementById("btnLessonLock");
+  if (btn) {
+    btn.classList.toggle("is-locked", locked);
+    btn.setAttribute("aria-pressed", locked ? "true" : "false");
+    btn.textContent = locked ? "🔒 Locked" : "🔓 Auto";
+    btn.title = locked
+      ? "Lesson Locked — Playing chords will NOT switch away from your current scale, chord, arpeggio, song, or theory drill. Click to unlock Auto Lesson Switch."
+      : "Auto Lesson Switch: ON — Playing a chord (e.g. Cmaj7) auto-switches to that chord. Click to lock current lesson.";
+  }
+  const chk = document.getElementById("chkAutoLessonSwitch");
+  if (chk) chk.checked = !locked;
+}
+
+function setLessonLocked(locked, { persist = true, toast = false } = {}) {
+  state.lessonLocked = !!locked;
+  if (state.lessonLocked) cancelPendingAutoLessonSwitch();
+  updateLessonLockUI();
+  if (persist) {
+    try { localStorage.setItem(LESSON_LOCK_STORAGE_KEY, state.lessonLocked ? "1" : "0"); } catch {}
+  }
+  if (toast) {
+    showToast(
+      state.lessonLocked
+        ? "🔒 Lesson Locked — Auto chord switching paused for current lesson"
+        : "🔓 Auto Lesson Switch ON — Play any chord (e.g. Cmaj7) to jump straight to it"
+    );
+  }
+}
+
+function loadLessonLockPreference() {
+  let locked = false;
+  try { locked = localStorage.getItem(LESSON_LOCK_STORAGE_KEY) === "1"; } catch {}
+  setLessonLocked(locked, { persist: false, toast: false });
+}
+
+function cancelPendingAutoLessonSwitch() {
+  if (autoSwitchTimer) {
+    clearTimeout(autoSwitchTimer);
+    autoSwitchTimer = null;
+  }
+}
+
+function heldMatchesTutorChordStep(heldMidis) {
+  if (state.practiceMode !== "song" && state.practiceMode !== "theory" && state.practiceMode !== "chord") {
+    return false;
+  }
+  const heldPcs = new Set([...heldMidis].map(m => ((m % 12) + 12) % 12));
+  const indices = [state.tutorIdx];
+  if (state.tutorIdx > 0) indices.push(state.tutorIdx - 1);
+  for (const idx of indices) {
+    const step = state.tutorSteps?.[idx];
+    if (!step || !Array.isArray(step.notes) || step.notes.length < 3) continue;
+    const reqPcs = [...new Set(step.notes.map(m => ((m % 12) + 12) % 12))];
+    if (reqPcs.length >= 3 && reqPcs.every(pc => heldPcs.has(pc))) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function scheduleAutoLessonSwitch() {
+  cancelPendingAutoLessonSwitch();
+  if (state.lessonLocked) return;
+  if (state.playingMidiNotes.size < 3) return;
+  if (Date.now() < autoSwitchCooldownUntil) return;
+
+  autoSwitchTimer = setTimeout(() => {
+    autoSwitchTimer = null;
+    if (state.lessonLocked) return;
+    if (state.playingMidiNotes.size < 3) return;
+    if (Date.now() < autoSwitchCooldownUntil) return;
+    if (heldMatchesTutorChordStep(state.playingMidiNotes)) return;
+
+    const match = detectChordMatch(state.playingMidiNotes, library.chords);
+    if (!match) return;
+
+    // Never disrupt if already practicing this exact chord + root (allows practicing inversions smoothly)
+    if (state.practiceMode === "chord" && state.chordAId === match.chord.id && state.root === match.root) {
+      return;
+    }
+
+    autoSwitchCooldownUntil = Date.now() + AUTO_SWITCH_COOLDOWN_MS;
+    state.chordAId = match.chord.id;
+    state.root = match.root;
+    state.inversion = match.inversion;
+
+    const selChordA = document.getElementById("selChordA");
+    if (selChordA) selChordA.value = state.chordAId;
+    const selRoot = document.getElementById("selRoot");
+    if (selRoot) selRoot.value = String(state.root);
+    const selInv = document.getElementById("selInversion");
+    if (selInv) selInv.value = String(state.inversion);
+
+    setPracticeMode("chord");
+    showToast(`⚡ Auto-switched → ${match.displayName} (${match.chord.name}) • Click 🔒 to lock`);
+  }, AUTO_SWITCH_DEBOUNCE_MS);
+}
+
 /* ================= NOTE INPUT & TIMED PLAYBACK ================= */
 function midiToNormX(midi) {
   const { start, count } = getKeyboardBounds();
@@ -59,6 +166,7 @@ function onUserNoteOn(midi, velNorm, voiceId) {
   pulseFluidBg(Math.max(0.45, velNorm * 0.95), midiToNormX(midi));
   renderPlayingState();
   evaluateTutorInput(midi);
+  scheduleAutoLessonSwitch();
 }
 
 const timedNoteTokens = new Map();
@@ -71,6 +179,9 @@ function onUserNoteOff(midi, voiceId, forceStop = false, keepVisual = false) {
   }
   if (!keepVisual) {
     state.playingMidiNotes.delete(midi);
+  }
+  if (state.playingMidiNotes.size < 3) {
+    cancelPendingAutoLessonSwitch();
   }
   notifyTutorNoteOff(midi);
   renderPlayingState();
@@ -1684,6 +1795,7 @@ function setNotationView(nview) {
 }
 
 function setPracticeMode(mode) {
+  cancelPendingAutoLessonSwitch();
   stopDemoPlayback();
   stopMelodyLoop();
   state.practiceMode = mode;
@@ -1876,6 +1988,12 @@ function wireEvents() {
   document.getElementById("btnRestartRun").addEventListener("click", () => resetTutorRun());
   initProgressScrubber();
   document.getElementById("btnLogManualRep").addEventListener("click", () => completeTutorRun(true));
+  document.getElementById("btnLessonLock")?.addEventListener("click", () => {
+    setLessonLocked(!state.lessonLocked, { persist: true, toast: true });
+  });
+  document.getElementById("chkAutoLessonSwitch")?.addEventListener("change", e => {
+    setLessonLocked(!e.target.checked, { persist: true, toast: true });
+  });
   document.getElementById("chkShowFingers").addEventListener("change", () => { applyKeyFingersAndTarget(); renderTutorStage(); });
   document.getElementById("btnRotL").addEventListener("click", () => rotateMode(-1));
   document.getElementById("btnRotR").addEventListener("click", () => rotateMode(1));
@@ -2314,6 +2432,7 @@ async function boot() {
   startAutoSaveLoop();
   loadInstrumentPreference();
   loadHumanizePreference();
+  loadLessonLockPreference();
   loadPalettePreference();
   loadDawMidiPreference();
   loadBridgePreferences();

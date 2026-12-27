@@ -48,6 +48,7 @@ export const state = {
   pieceId: "ode_to_joy",
   theoryDrillId: "treble_landmarks",
   theoryHints: true,
+  lessonLocked: false,     // false = Auto Lesson Switch active; true = Lock current scale/chord/arpeggio/song/theory
   circleCollapsed: false,
   badgeFilter: "all",      // "all" | "scale" | "chord" | "arpeggio" | "song" | "theory"
   compareOpen: false,
