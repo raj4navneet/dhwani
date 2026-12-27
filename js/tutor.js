@@ -186,6 +186,7 @@ export function buildTutorSteps() {
     });
   }
 
+  pendingOctSwitch = null;
   state.tutorActive = true;
   state.tutorSteps = steps;
   state.tutorIdx = 0;
@@ -198,6 +199,7 @@ export function buildTutorSteps() {
 }
 
 export function resetTutorRun() {
+  pendingOctSwitch = null;
   state.tutorActive = true;
   state.tutorIdx = 0;
   state.tutorHits = 0;
@@ -496,50 +498,109 @@ function matchesChordOrGroup(reqNotes, heldSet) {
   return false;
 }
 
-export function maybeSwitchDynamicOctave(playedMidi) {
-  if (state.keyCount !== 49) return false;
-  if (((playedMidi % 12) + 12) % 12 !== state.root) return false;
+let pendingOctSwitch = null;
 
-  const curStep = state.tutorSteps[state.tutorIdx];
-  // Never steal a root press that is the exact currently-expected note (e.g., octave turnaround peak)
-  if (state.tutorIdx > 0 && curStep && curStep.notes.includes(playedMidi)) return false;
-  // Mid-run (past step 1), only allow switching if the pressed root isn't part of the current run's notes
-  if (state.tutorIdx > 1 && state.tutorSteps.some(s => s.notes.includes(playedMidi))) return false;
+function commitOctaveSwitch(hand, targetBase, labelMidi) {
+  const isEdge = (hand === "lh" && targetBase === 36) || (hand === "rh" && targetBase === 72);
+  if (hand === "lh") state.lhBaseOct = targetBase;
+  else state.rhBaseOct = targetBase;
+  buildTutorSteps();
+  tutorCbs.onVisualRefresh();
+  showToast(`${hand.toUpperCase()} → ${isEdge ? "Edge" : "Middle"} Octave (${noteNameMidi(labelMidi)})`);
+}
+
+export function maybeSwitchDynamicOctave(playedMidi) {
+  // Never switch octaves while a run is already in progress (protects peak/turnaround & accompaniment notes)
+  if (state.keyCount !== 49 || state.tutorIdx !== 0) {
+    pendingOctSwitch = null;
+    return false;
+  }
+
+  const now = Date.now();
+  const playedPc = ((playedMidi % 12) + 12) % 12;
+
+  // 1. Check pending shared-boundary switch (e.g., C5 was pressed while RH is on C4..C5, or C3 while LH is on C2..C3)
+  if (pendingOctSwitch) {
+    const pend = pendingOctSwitch;
+    const elapsed = now - pend.ts;
+    if (elapsed > 2500) {
+      pendingOctSwitch = null;
+    } else if (playedMidi === pend.rootMidi && elapsed <= 650) {
+      // Explicit quick double-tap on the boundary root while idle -> preview/switch to that octave
+      commitOctaveSwitch(pend.hand, pend.targetBase, pend.rootMidi);
+      return true;
+    } else {
+      const activeAbsPcs = new Set(getActiveRelPcs().map(p => (p + state.root) % 12));
+      const inTargetUpperOct = playedMidi > pend.rootMidi && playedMidi <= pend.rootMidi + 12 && activeAbsPcs.has(playedPc);
+      if (inTargetUpperOct) {
+        // User played root -> next note strictly inside the new octave (e.g., C5 -> D5 or C3 -> D3)
+        commitOctaveSwitch(pend.hand, pend.targetBase, pend.rootMidi);
+        // Preserve Step 0 hit seamlessly for single-note scale/arpeggio runs
+        const firstStep = state.tutorSteps[0];
+        if (firstStep && firstStep.notes.length === 1 && firstStep.notes[0] === pend.rootMidi) {
+          state.tutorIdx = 1;
+          state.tutorHits = 1;
+        }
+        return true;
+      }
+      // Playing downward or back in current octave (e.g., C5 -> B4 or C4) cancels pending switch
+      pendingOctSwitch = null;
+    }
+  }
+
+  if (playedPc !== state.root) return false;
 
   const pressedBase = playedMidi - state.root;
-  let changed = false;
-  let toastMsg = "";
+  const isInCurrentSteps = state.tutorSteps.some(s => s.notes.includes(playedMidi));
 
+  // Left Hand: left edge (36) <-> middle-left (48)
   if (state.hand === "lh" || state.hand === "both") {
     if (pressedBase === 36 && state.lhBaseOct !== 36) {
-      state.lhBaseOct = 36;
-      changed = true;
-      toastMsg = `LH → Edge Octave (${noteNameMidi(playedMidi)})`;
-    } else if (pressedBase === 48 && state.lhBaseOct !== 48) {
-      state.lhBaseOct = 48;
-      changed = true;
-      toastMsg = `LH → Middle Octave (${noteNameMidi(playedMidi)})`;
+      if (!isInCurrentSteps) {
+        commitOctaveSwitch("lh", 36, playedMidi);
+        return true;
+      }
+      pendingOctSwitch = { hand: "lh", targetBase: 36, rootMidi: playedMidi, ts: now };
+      return false;
+    }
+    if (pressedBase === 48 && state.lhBaseOct !== 48) {
+      if (!isInCurrentSteps) {
+        commitOctaveSwitch("lh", 48, playedMidi);
+        return true;
+      }
+      // C3 (48) is the top note of LH C2..C3 — wait for upward confirmation (e.g., D3) or double-tap
+      pendingOctSwitch = { hand: "lh", targetBase: 48, rootMidi: playedMidi, ts: now };
+      return false;
     }
   }
 
+  // Right Hand: middle-right (60) <-> right edge (72)
   if (state.hand === "rh" || state.hand === "both") {
     if (pressedBase === 72 && state.rhBaseOct !== 72) {
-      state.rhBaseOct = 72;
-      changed = true;
-      toastMsg = `RH → Edge Octave (${noteNameMidi(playedMidi)})`;
-    } else if (pressedBase === 60 && state.rhBaseOct !== 60) {
-      state.rhBaseOct = 60;
-      changed = true;
-      toastMsg = `RH → Middle Octave (${noteNameMidi(playedMidi)})`;
+      if (!isInCurrentSteps) {
+        commitOctaveSwitch("rh", 72, playedMidi);
+        return true;
+      }
+      // C5 (72) is the top note of RH C4..C5 — wait for upward confirmation (e.g., D5) or double-tap
+      pendingOctSwitch = { hand: "rh", targetBase: 72, rootMidi: playedMidi, ts: now };
+      return false;
+    }
+    if (pressedBase === 84 && state.root === 0 && state.rhBaseOct !== 72) {
+      // C6 (84) is exclusively in the right-edge octave (never part of C4..C5)
+      commitOctaveSwitch("rh", 72, 72);
+      return true;
+    }
+    if (pressedBase === 60 && state.rhBaseOct !== 60) {
+      if (!isInCurrentSteps) {
+        commitOctaveSwitch("rh", 60, playedMidi);
+        return true;
+      }
+      pendingOctSwitch = { hand: "rh", targetBase: 60, rootMidi: playedMidi, ts: now };
+      return false;
     }
   }
 
-  if (changed) {
-    buildTutorSteps();
-    tutorCbs.onVisualRefresh();
-    if (toastMsg) showToast(toastMsg);
-  }
-  return changed;
+  return false;
 }
 
 export function evaluateTutorInput(playedMidi) {
