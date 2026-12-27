@@ -9,7 +9,7 @@ import {
 import { startVoice, stopVoice, hasActiveVoice } from "./audio.js";
 import {
   createEmptyProgress, loadBrowserProgress, saveBrowserProgress, restoreFileHandle,
-  writeProgressToLinkedFile, exportProgressDownload, pickSaveFileLocation,
+  writeProgressToLinkedFile, startAutoSaveLoop, exportProgressDownload, pickSaveFileLocation,
   openProgressFile, applyLoadedProgressJson, updateFileSyncUI
 } from "./storage.js";
 import {
@@ -1163,6 +1163,9 @@ function wireEvents() {
   document.getElementById("btnOpenProgressFile").addEventListener("click", () => openProgressFile(onProgressLoaded));
   document.getElementById("btnDrawerOpenFile").addEventListener("click", () => openProgressFile(onProgressLoaded));
   document.getElementById("btnSaveNow").addEventListener("click", () => writeProgressToLinkedFile(false));
+  document.getElementById("fileSyncBadge").addEventListener("click", () => {
+    if (state.fileHandle) writeProgressToLinkedFile(false);
+  });
   document.getElementById("btnExportJson").addEventListener("click", exportProgressDownload);
   document.getElementById("hiddenFileInput").addEventListener("change", async e => {
     const file = e.target.files?.[0];
@@ -1256,6 +1259,7 @@ async function boot() {
   wireEvents();
   updateFileSyncUI("none");
   restoreFileHandle();
+  startAutoSaveLoop();
   loadPalettePreference();
   renderAll(false);
   renderLibrary();
