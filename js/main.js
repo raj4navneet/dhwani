@@ -375,7 +375,7 @@ function buildPianoDOM() {
     el.dataset.midi = midi;
     applyKeyStyle(el, pc);
 
-    el.innerHTML = `<span class="k-finger"></span><span class="k-dot"></span><span class="k-label">${NOTE_SHARP[pc]}${pc === 0 ? oct : ""}</span>`;
+    el.innerHTML = `<span class="k-seq"></span><span class="k-finger"></span><span class="k-dot"></span><span class="k-label">${NOTE_SHARP[pc]}${pc === 0 ? oct : ""}</span>`;
     bindVirtualKeyEvents(el, midi);
     container.appendChild(el);
   });
@@ -393,7 +393,7 @@ function buildPianoDOM() {
     el.style.left = `calc(${whiteIndex * whiteWidthPct}% - ${whiteWidthPct * 0.32}%)`;
     applyKeyStyle(el, pc);
 
-    el.innerHTML = `<span class="k-finger"></span><span class="k-dot"></span><span class="k-label">${NOTE_FLAT[pc]}</span>`;
+    el.innerHTML = `<span class="k-seq"></span><span class="k-finger"></span><span class="k-dot"></span><span class="k-label">${NOTE_FLAT[pc]}</span>`;
     bindVirtualKeyEvents(el, midi);
     container.appendChild(el);
   }

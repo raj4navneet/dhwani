@@ -38,7 +38,6 @@
         <input id="rngLuminosity" type="range" min="10" max="100" step="5" value="100" aria-label="Keyboard LED Luminosity" />
         <span id="lblLuminosity" class="lum-val">100%</span>
       </label>
-      <div id="liveChordPill" class="pill ivory-pill" title="Live detected chord from played notes">Chord: —</div>
       <div id="hwStatus" class="pill clickable" title="Open MIDI &amp; Key-Light Settings"><span class="led"></span><span>No Hardware</span></div>
       <button id="btnOpenSettings" class="btn-subtle">⚙ Settings</button>
     </div>
@@ -224,7 +223,11 @@
               <span class="bezel-dot"></span>
             </div>
             <h2 class="card-title">Dhwani • Illuminated Keyboard</h2>
-            <span id="activeNotesReadout" class="pill">Keys: —</span>
+            <span id="activeNotesReadout" class="pill kbd-readout-pill">Keys: —</span>
+            <span id="liveChordPill" class="pill ivory-pill kbd-chord-pill" title="Live detected chord from played notes">Chord: —</span>
+            <span id="arpKeyLegend" class="pill arp-legend-pill" style="display:none;" title="Arpeggio badges: amber #1 = note hit order, circle = finger">
+              <span class="leg-seq">#1</span> Order <span class="leg-sep">·</span> <span class="leg-f">R1</span> Finger
+            </span>
             <span id="nextTargetHint" class="pill warn" style="display:none;">Next: —</span>
           </div>
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">

@@ -84,10 +84,11 @@ function updateTutorPrompt(overrideHtml = null) {
   const cur = state.tutorSteps[Math.min(state.tutorIdx, total - 1)];
   const fText = formatStepFingers(cur);
   const fSuffix = fText ? ` (${fText})` : "";
+  const arpStepPrefix = state.practiceMode === "arpeggio" ? `<span class="prompt-seq">#${Math.min(state.tutorIdx, total - 1) + 1}</span> ` : "";
   if (state.tutorIdx === 0) {
-    el.innerHTML = `Listening — play <strong>${cur.label}</strong>${fSuffix} to record`;
+    el.innerHTML = `Listening — play ${arpStepPrefix}<strong>${cur.label}</strong>${fSuffix} to record`;
   } else {
-    el.innerHTML = `Recording <strong>${cur.sub}</strong> • Play <strong>${cur.label}</strong>${fSuffix}`;
+    el.innerHTML = `Recording <strong>${state.practiceMode === "arpeggio" ? `#${state.tutorIdx + 1}` : cur.sub}</strong> • Play <strong>${cur.label}</strong>${fSuffix}`;
   }
 }
 
@@ -229,6 +230,7 @@ export function renderTutorStage() {
 
 function renderCascadeStage(el) {
   const showF = document.getElementById("chkShowFingers")?.checked ?? true;
+  const isArp = state.practiceMode === "arpeggio";
   el.innerHTML = `
     <div class="cascade-hitline"></div>
     <div class="cascade-lane-labels">${NOTE_SHARP.map(n => `<span>${n}</span>`).join("")}</div>
@@ -261,8 +263,9 @@ function renderCascadeStage(el) {
       block.style.setProperty("--block-color", color);
 
       const noteTxt = NOTE_SHARP[pc];
-      const fTxt = showF && fg.f ? `<span class="cb-f">${fg.hand === "rh" ? "R" : "L"}${fg.f}</span>` : "";
-      block.innerHTML = `<span>${noteTxt}</span>${fTxt}`;
+      const seqTxt = isArp ? `<span class="cb-seq" title="Hit order #${idx + 1}">#${idx + 1}</span>` : "";
+      const fTxt = showF && fg.f ? `<span class="cb-f" title="Finger ${fg.hand === "rh" ? "RH" : "LH"}${fg.f}">${fg.hand === "rh" ? "R" : "L"}${fg.f}</span>` : "";
+      block.innerHTML = `${seqTxt}<span>${noteTxt}</span>${fTxt}`;
       block.addEventListener("click", () => {
         st.notes.forEach((m, i) => setTimeout(() => tutorCbs.onTriggerTimedNote(m, 420, 0.8), i * 18));
       });
@@ -346,14 +349,21 @@ export function buildCompactStepCards(steps, practiceMode, tutorIdx) {
         const allVisited = visitedCount === group.indices.length;
         const status = isCurrent ? "current" : (allVisited ? "done" : visitedCount > 0 ? "done-asc" : "pending");
         const activeStep = isCurrent ? curStep : group.step;
+        const orderNums = group.indices.map(i => i + 1);
+        const seqLabel = isCurrent
+          ? `#${tutorIdx + 1}`
+          : (orderNums.length <= 2 ? `#${orderNums.join(",")}` : `#${orderNums[0]},${orderNums[1]}…`);
+        const seqTitle = `Hit order: ${orderNums.map(n => `#${n}`).join(", ")}`;
         const subLabel = isCurrent
-          ? (movingDown ? "↓ Back" : "↑ Next")
-          : (allVisited ? "✓" : visitedCount > 0 ? `${visitedCount}/${group.indices.length}` : `${group.indices.length}×`);
+          ? (movingDown ? "↓ Back" : "↑ Hit")
+          : (allVisited ? "✓" : orderNums.length > 1 ? `${orderNums.length} hits` : "1 hit");
         return {
           step: activeStep,
           stepIdx: isCurrent ? tutorIdx : group.indices[0],
           status,
           isDescending: isCurrent && movingDown,
+          seqLabel,
+          seqTitle,
           subLabel
         };
       });
@@ -398,12 +408,17 @@ export function renderStepRibbon(ribbon = document.getElementById("stepRibbon"))
     div.style.marginBottom = `${liftPx}px`;
 
     const badges = showF
-      ? st.fingers.map(fg => `<span class="f-badge ${fg.hand}">${fg.hand === "rh" ? "R" : "L"}${fg.f}</span>`).join("")
+      ? st.fingers.map(fg => `<span class="f-badge ${fg.hand}" title="Finger ${fg.hand === "rh" ? "RH" : "LH"}${fg.f}">${fg.hand === "rh" ? "R" : "L"}${fg.f}</span>`).join("")
+      : "";
+
+    const seqHtml = card.seqLabel
+      ? `<span class="st-seq${card.status === "current" ? " is-next" : ""}" title="${card.seqTitle || ""}">${card.seqLabel}</span>`
       : "";
 
     const prefix = card.status === "done" ? "✓ " : "";
     div.innerHTML = `
       <span class="st-bar"></span>
+      ${seqHtml}
       <span class="st-note">${prefix}${st.label}</span>
       <span class="st-sub">${card.subLabel}</span>
       ${badges ? `<div class="st-fingers">${badges}</div>` : ""}
@@ -439,8 +454,9 @@ export function renderTutorHeaderStats() {
   if (state.tutorIdx > 0 && state.tutorIdx < total) {
     const cur = state.tutorSteps[state.tutorIdx];
     const fText = formatStepFingers(cur);
+    const stepTag = state.practiceMode === "arpeggio" ? `#${state.tutorIdx + 1} ` : "";
     nextHint.style.display = "inline-flex";
-    nextHint.textContent = `Next: ${cur.label}${fText ? ` (${fText})` : ""}`;
+    nextHint.textContent = `Next: ${stepTag}${cur.label}${fText ? ` (${fText})` : ""}`;
   } else {
     nextHint.style.display = "none";
   }
@@ -448,6 +464,7 @@ export function renderTutorHeaderStats() {
 
 export function applyKeyFingersAndTarget() {
   const showF = document.getElementById("chkShowFingers").checked;
+  const isArp = state.practiceMode === "arpeggio";
   const midRun = state.tutorIdx > 0 && state.tutorIdx < state.tutorSteps.length;
   const curStep = midRun ? state.tutorSteps[state.tutorIdx] : null;
   const targetSet = new Set(curStep ? curStep.notes : []);
@@ -455,11 +472,16 @@ export function applyKeyFingersAndTarget() {
   // once the user plays Step 0, light each next target note crisp white until completion.
   tutorCbs.onTargetNotesChanged([...targetSet]);
 
+  const arpLegend = document.getElementById("arpKeyLegend");
+  if (arpLegend) arpLegend.style.display = isArp ? "inline-flex" : "none";
+
   const fingerMap = new Map();
   if (curStep) {
     curStep.fingers.forEach(fg => fingerMap.set(fg.midi, fg));
   } else if (state.tutorSteps.length > 0) {
-    const previewCount = state.practiceMode === "chord" ? 1 : Math.min(state.tutorSteps.length, 9);
+    const previewCount = state.practiceMode === "chord"
+      ? 1
+      : (isArp ? state.tutorSteps.length : Math.min(state.tutorSteps.length, 9));
     for (let i = 0; i < previewCount; i++) {
       state.tutorSteps[i].fingers.forEach(fg => {
         if (!fingerMap.has(fg.midi)) fingerMap.set(fg.midi, fg);
@@ -467,17 +489,64 @@ export function applyKeyFingersAndTarget() {
     }
   }
 
+  // Build 1-indexed sequence hit orders per MIDI note for Arpeggio mode
+  const seqMap = new Map();
+  if (isArp) {
+    state.tutorSteps.forEach((st, idx) => {
+      const orderNum = idx + 1;
+      st.notes.forEach(midi => {
+        if (!seqMap.has(midi)) seqMap.set(midi, []);
+        seqMap.get(midi).push(orderNum);
+      });
+    });
+  }
+
   document.querySelectorAll("#pianoKeys [data-midi]").forEach(el => {
     const midi = parseInt(el.dataset.midi, 10);
     el.classList.toggle("tutor-target", targetSet.has(midi));
+
+    const seqBadge = el.querySelector(".k-seq");
+    if (seqBadge) {
+      const orders = isArp ? seqMap.get(midi) : null;
+      if (orders && orders.length > 0) {
+        const curNum = state.tutorIdx + 1;
+        const remaining = midRun ? orders.filter(n => n >= curNum) : orders;
+        const isCurrentTarget = midRun && targetSet.has(midi);
+        const isStart = !midRun && orders.includes(1);
+        const isDone = midRun && remaining.length === 0;
+
+        let text = "";
+        if (isCurrentTarget) {
+          text = `#${curNum}`;
+        } else if (remaining.length > 0) {
+          text = remaining.length <= 2 ? `#${remaining.join(",")}` : `#${remaining[0]},${remaining[1]}…`;
+        } else {
+          text = `#${orders[0]}`;
+        }
+
+        seqBadge.textContent = text;
+        seqBadge.className = "k-seq show" +
+          (isCurrentTarget ? " is-next" : "") +
+          (isStart ? " is-start" : "") +
+          (isDone ? " is-done" : "");
+        seqBadge.title = `Hit order: ${orders.map(n => `#${n}`).join(", ")}`;
+      } else {
+        seqBadge.textContent = "";
+        seqBadge.className = "k-seq";
+        seqBadge.removeAttribute("title");
+      }
+    }
+
     const badge = el.querySelector(".k-finger");
     if (!badge) return;
     const fg = fingerMap.get(midi);
     if (showF && fg) {
-      badge.textContent = fg.f;
-      badge.className = `k-finger show ${fg.hand}`;
+      badge.textContent = isArp ? `${fg.hand === "rh" ? "R" : "L"}${fg.f}` : fg.f;
+      badge.className = `k-finger show ${fg.hand}${isArp ? " arp-f" : ""}`;
+      badge.title = `Finger: ${fg.hand === "rh" ? "Right" : "Left"} ${fg.f}`;
     } else {
       badge.className = "k-finger";
+      badge.removeAttribute("title");
     }
   });
 }
