@@ -496,6 +496,16 @@ async function testV2Modules() {
   assert.ok(piecesWithHolds >= 10, `Expected >=10 pieces with hold bars, got ${piecesWithHolds}`);
   assert.ok(piecesWithBothHands >= 12, `Expected >=12 two-hand pieces, got ${piecesWithBothHands}`);
 
+  // 3b. Interactive Rainbow Progress Bar Scrubber ratio mapping
+  const { computeStepIndexFromRatio } = await import("../js/tutor.js");
+  assert.equal(computeStepIndexFromRatio(0, 30), 0);
+  assert.equal(computeStepIndexFromRatio(1, 30), 29);
+  assert.equal(computeStepIndexFromRatio(0.5, 15), 7);
+  assert.equal(computeStepIndexFromRatio(-0.4, 15), 0);
+  assert.equal(computeStepIndexFromRatio(1.8, 15), 14);
+  assert.equal(computeStepIndexFromRatio(0.5, 1), 0);
+  assert.equal(computeStepIndexFromRatio(0.5, 0), 0);
+
   // 4. Theme Engine (Dark + Light + VS Code-style Custom JSON round-trip)
   const themeStorage = new Map();
   const prevStorage = globalThis.localStorage;

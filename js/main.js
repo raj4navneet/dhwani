@@ -30,7 +30,7 @@ import {
   initTutorCallbacks, detectLiveChord, getCurrentItemDisplayName,
   buildTutorSteps, resetTutorRun, renderTutorStage, renderTutorHeaderStats, applyKeyFingersAndTarget,
   evaluateTutorInput, notifyTutorNoteOff, notifyTutorSustainRelease, completeTutorRun, toggleMetronome, playDemo,
-  stopDemoPlayback, toggleMelodyLoop, stopMelodyLoop, handDetector
+  stopDemoPlayback, toggleMelodyLoop, stopMelodyLoop, initProgressScrubber, handDetector
 } from "./tutor.js";
 import { hydrateWikipediaBox } from "./wikipedia.js";
 import { humanizeNote, humanizeSingleTouch, HUMANIZE_PRESETS } from "./humanize.js";
@@ -1592,6 +1592,7 @@ function wireEvents() {
   document.getElementById("btnMelodyLoop").addEventListener("click", toggleMelodyLoop);
   document.getElementById("btnMetro").addEventListener("click", toggleMetronome);
   document.getElementById("btnRestartRun").addEventListener("click", () => resetTutorRun());
+  initProgressScrubber();
   document.getElementById("btnLogManualRep").addEventListener("click", () => completeTutorRun(true));
   document.getElementById("chkShowFingers").addEventListener("change", () => { applyKeyFingersAndTarget(); renderTutorStage(); });
   document.getElementById("btnRotL").addEventListener("click", () => rotateMode(-1));

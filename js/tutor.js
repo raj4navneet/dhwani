@@ -590,13 +590,155 @@ export function renderStepRibbon(ribbon = document.getElementById("stepRibbon"))
   });
 }
 
+export function computeStepIndexFromRatio(ratio, totalSteps) {
+  if (!Number.isFinite(totalSteps) || totalSteps <= 1) return 0;
+  const clamped = Math.max(0, Math.min(1, Number(ratio) || 0));
+  return Math.round(clamped * (totalSteps - 1));
+}
+
+export function formatStepPreviewLabel(stepIdx) {
+  const total = state.tutorSteps.length;
+  if (total === 0) return "—";
+  const idx = Math.max(0, Math.min(total - 1, stepIdx));
+  const st = state.tutorSteps[idx];
+  if (!st) return `${idx + 1} / ${total}`;
+  if (state.practiceMode === "song" && st.sub) {
+    return `${st.sub} • ${st.label}`;
+  }
+  return `Step ${idx + 1} / ${total} • ${st.label}`;
+}
+
+export function seekTutorStep(targetIdx) {
+  const total = state.tutorSteps.length;
+  if (total === 0) return 0;
+  const nextIdx = Math.max(0, Math.min(total - 1, Math.round(Number(targetIdx) || 0)));
+  clearActiveHold();
+  stopDemoPlayback();
+  state.tutorIdx = nextIdx;
+  if (state.loopRunning) {
+    state.loopStep = nextIdx;
+  }
+  renderTutorStage();
+  renderTutorHeaderStats();
+  applyKeyFingersAndTarget();
+  updateTutorPrompt();
+  tutorCbs.onVisualRefresh();
+  return nextIdx;
+}
+
+export function initProgressScrubber() {
+  const track = typeof document !== "undefined" ? document.getElementById("tutorProgressTrack") : null;
+  if (!track || track.dataset.scrubBound === "1") return;
+  track.dataset.scrubBound = "1";
+
+  const tooltip = document.getElementById("tutorScrubTooltip");
+  let isScrubbing = false;
+
+  const getRatioAndIdx = clientX => {
+    const rect = track.getBoundingClientRect();
+    const width = Math.max(1, rect.width);
+    const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / width));
+    const idx = computeStepIndexFromRatio(ratio, state.tutorSteps.length);
+    return { ratio, idx };
+  };
+
+  const showTooltip = (ratio, idx) => {
+    if (!tooltip || state.tutorSteps.length === 0) return;
+    tooltip.textContent = formatStepPreviewLabel(idx);
+    // Keep tooltip clamped slightly inside edges so it never clips off the card
+    const clampedPct = Math.max(8, Math.min(92, ratio * 100));
+    tooltip.style.left = `${clampedPct.toFixed(1)}%`;
+    tooltip.classList.add("show");
+  };
+
+  const hideTooltip = () => {
+    if (tooltip) tooltip.classList.remove("show");
+  };
+
+  const applyFromClientX = clientX => {
+    if (state.tutorSteps.length === 0) return;
+    const { ratio, idx } = getRatioAndIdx(clientX);
+    const fill = document.getElementById("tutorProgressFill");
+    const thumb = document.getElementById("tutorProgressThumb");
+    const pct = (ratio * 100).toFixed(2);
+    if (fill) fill.style.width = `${pct}%`;
+    if (thumb) thumb.style.left = `${pct}%`;
+    showTooltip(ratio, idx);
+    if (idx !== state.tutorIdx) {
+      seekTutorStep(idx);
+      // Keep visual bar glued directly to pointer position during continuous drag
+      if (fill) fill.style.width = `${pct}%`;
+      if (thumb) thumb.style.left = `${pct}%`;
+    }
+  };
+
+  const endScrub = e => {
+    if (!isScrubbing) return;
+    isScrubbing = false;
+    track.classList.remove("is-scrubbing");
+    if (e && typeof track.releasePointerCapture === "function") {
+      try { track.releasePointerCapture(e.pointerId); } catch {}
+    }
+    hideTooltip();
+    // Snap bar cleanly to the landed step's exact ratio
+    renderTutorHeaderStats();
+  };
+
+  track.addEventListener("pointerdown", e => {
+    if (e.button !== undefined && e.button !== 0 && e.pointerType === "mouse") return;
+    if (state.tutorSteps.length === 0) return;
+    e.preventDefault();
+    isScrubbing = true;
+    track.classList.add("is-scrubbing");
+    if (typeof track.setPointerCapture === "function") {
+      try { track.setPointerCapture(e.pointerId); } catch {}
+    }
+    applyFromClientX(e.clientX);
+  });
+
+  track.addEventListener("pointermove", e => {
+    if (state.tutorSteps.length === 0) return;
+    if (isScrubbing) {
+      e.preventDefault();
+      applyFromClientX(e.clientX);
+    } else if (e.pointerType !== "touch") {
+      const { ratio, idx } = getRatioAndIdx(e.clientX);
+      showTooltip(ratio, idx);
+    }
+  });
+
+  track.addEventListener("pointerup", endScrub);
+  track.addEventListener("pointercancel", endScrub);
+  track.addEventListener("pointerleave", () => {
+    if (!isScrubbing) hideTooltip();
+  });
+
+  track.addEventListener("keydown", e => {
+    const total = state.tutorSteps.length;
+    if (total === 0) return;
+    let next = null;
+    if (e.key === "ArrowRight" || e.key === "ArrowUp") next = state.tutorIdx + 1;
+    else if (e.key === "ArrowLeft" || e.key === "ArrowDown") next = state.tutorIdx - 1;
+    else if (e.key === "PageUp") next = state.tutorIdx + Math.max(2, Math.round(total * 0.1));
+    else if (e.key === "PageDown") next = state.tutorIdx - Math.max(2, Math.round(total * 0.1));
+    else if (e.key === "Home") next = 0;
+    else if (e.key === "End") next = total - 1;
+    if (next !== null) {
+      e.preventDefault();
+      seekTutorStep(next);
+    }
+  });
+}
+
 export function renderTutorHeaderStats() {
   const key = getCurrentItemKey();
   const rec = state.progress.records[key];
   const count = rec ? rec.count : 0;
   const bestBpm = rec && rec.bestBpm ? `${rec.bestBpm}` : "—";
   const total = state.tutorSteps.length;
-  const pct = total > 0 ? Math.round((state.tutorIdx / total) * 100) : 0;
+  const pct = total > 1
+    ? Math.max(0, Math.min(100, (state.tutorIdx / (total - 1)) * 100))
+    : (total === 1 && state.tutorIdx > 0 ? 100 : 0);
   const attempts = state.tutorHits + state.tutorMisses;
   const acc = attempts > 0 ? Math.round((state.tutorHits / attempts) * 100) : 100;
 
@@ -604,7 +746,17 @@ export function renderTutorHeaderStats() {
   document.getElementById("kpiAcc").textContent = `${acc}%`;
   document.getElementById("kpiBpm").textContent = `${state.bpm}`;
   document.getElementById("kpiBestBpm").textContent = bestBpm;
-  document.getElementById("tutorProgressFill").style.width = `${pct}%`;
+  const pctStr = `${pct.toFixed(2)}%`;
+  const fill = document.getElementById("tutorProgressFill");
+  if (fill) fill.style.width = pctStr;
+  const thumb = document.getElementById("tutorProgressThumb");
+  if (thumb) thumb.style.left = pctStr;
+  const track = document.getElementById("tutorProgressTrack");
+  if (track) {
+    track.setAttribute("aria-valuemax", String(Math.max(1, total - 1)));
+    track.setAttribute("aria-valuenow", String(Math.min(state.tutorIdx, Math.max(0, total - 1))));
+    track.setAttribute("aria-valuetext", formatStepPreviewLabel(state.tutorIdx));
+  }
 
   document.getElementById("practiceCountBadge").textContent = `Practiced: ${count}×`;
   const stars = count >= 10 ? "★★★" : count >= 5 ? "★★☆" : count >= 1 ? "★☆☆" : "☆☆☆";

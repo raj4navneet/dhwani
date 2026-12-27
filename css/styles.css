@@ -874,8 +874,90 @@ html[data-fluid-bg="off"] .card {
   75% { transform: translateX(4px); }
 }
 
-.progress-track { width: 100%; height: 5px; border-radius: 999px; background: var(--surface-3); overflow: hidden; }
-.progress-fill { height: 100%; width: 0%; border-radius: 999px; background: var(--spectrum-line); transition: width 0.22s ease; }
+.progress-track {
+  position: relative;
+  width: 100%;
+  padding: 7px 0;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  outline: none;
+}
+.progress-rail {
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--surface-3);
+  overflow: hidden;
+  transition: height 0.14s ease, box-shadow 0.14s ease;
+}
+.progress-track:hover .progress-rail,
+.progress-track:focus-visible .progress-rail,
+.progress-track.is-scrubbing .progress-rail {
+  height: 9px;
+  box-shadow: 0 0 0 1px var(--border-strong);
+}
+.progress-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 999px;
+  background: var(--spectrum-line);
+  transition: width 0.2s ease;
+}
+.progress-track.is-scrubbing .progress-fill {
+  transition: none;
+}
+.progress-thumb {
+  position: absolute;
+  top: 50%;
+  left: 0%;
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  background: var(--ivory);
+  border: 2px solid var(--bg-elevated);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45), 0 0 0 1px var(--border-strong);
+  transform: translate(-50%, -50%) scale(0.72);
+  opacity: 0.72;
+  pointer-events: none;
+  transition: left 0.2s ease, transform 0.14s ease, opacity 0.14s ease, box-shadow 0.14s ease;
+}
+.progress-track:hover .progress-thumb,
+.progress-track:focus-visible .progress-thumb {
+  transform: translate(-50%, -50%) scale(1);
+  opacity: 1;
+}
+.progress-track.is-scrubbing .progress-thumb {
+  transform: translate(-50%, -50%) scale(1.18);
+  opacity: 1;
+  box-shadow: 0 0 0 3px rgba(0, 194, 255, 0.35), 0 3px 14px rgba(0, 0, 0, 0.55);
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+.progress-tooltip {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: 0%;
+  transform: translateX(-50%) translateY(4px);
+  padding: 4px 9px;
+  border-radius: 8px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-strong);
+  color: var(--ivory);
+  font-family: var(--mono);
+  font-size: 0.69rem;
+  font-weight: 700;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.38);
+  transition: opacity 0.12s ease, transform 0.12s ease;
+  z-index: 20;
+}
+.progress-tooltip.show {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
 
 .tutor-footer-bar {
   display: flex;

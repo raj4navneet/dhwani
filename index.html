@@ -231,7 +231,13 @@
                 <!-- Compact Root-to-Root Ping-Pong Step Cards View -->
                 <div id="stepRibbon" class="step-ribbon" style="display:none;" aria-label="Step Cards View"></div>
 
-                <div class="progress-track"><div id="tutorProgressFill" class="progress-fill"></div></div>
+                <div id="tutorProgressTrack" class="progress-track" role="slider" tabindex="0" aria-label="Scrub through song or practice steps" aria-valuemin="0" aria-valuemax="1" aria-valuenow="0" title="Click or drag along the rainbow bar to jump to any bar or step">
+                  <div class="progress-rail">
+                    <div id="tutorProgressFill" class="progress-fill"></div>
+                  </div>
+                  <div id="tutorProgressThumb" class="progress-thumb" aria-hidden="true"></div>
+                  <div id="tutorScrubTooltip" class="progress-tooltip" aria-hidden="true"></div>
+                </div>
               </div>
 
               <div class="tutor-footer-bar">
