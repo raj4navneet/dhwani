@@ -44,7 +44,7 @@ import {
   saveCustomTheme, deleteCustomTheme, exportThemeJson, parseThemeJson
 } from "./themes.js";
 import {
-  initFluidBackground, setFluidBgIntensity, pulseFluidBg, refreshFluidBgTheme, loadFluidBgPreference
+  initFluidBackground, setFluidBgIntensity, pulseFluidBg, setFluidBgActiveNotes, refreshFluidBgTheme, loadFluidBgPreference
 } from "./fluid-bg.js";
 
 /* ================= NOTE INPUT & TIMED PLAYBACK ================= */
@@ -56,7 +56,7 @@ function midiToNormX(midi) {
 function onUserNoteOn(midi, velNorm, voiceId) {
   startVoice(voiceId, midi, velNorm);
   state.playingMidiNotes.add(midi);
-  pulseFluidBg(velNorm * 0.56, midiToNormX(midi));
+  pulseFluidBg(Math.max(0.45, velNorm * 0.95), midiToNormX(midi));
   renderPlayingState();
   evaluateTutorInput(midi);
 }
@@ -106,7 +106,7 @@ function triggerTimedNote(midi, durationMs = 340, velocity = null, sendOut = tru
   startVoice(vid, midi, vel);
   sendDawNote(midi, true, vel);
   state.playingMidiNotes.add(midi);
-  pulseFluidBg(vel * 0.44, midiToNormX(midi));
+  pulseFluidBg(Math.max(0.42, vel * 0.9), midiToNormX(midi));
   renderPlayingState();
   if (sendOut && document.getElementById("chkFlashLive")?.checked) sendLiveNoteFlash(midi, true);
   setTimeout(() => {
@@ -570,6 +570,7 @@ function renderPlayingState() {
     readout.textContent = `Keys: ${list.join("  ")}`;
   }
   document.getElementById("liveChordPill").textContent = `Chord: ${detectLiveChord(state.playingMidiNotes)}`;
+  setFluidBgActiveNotes(state.playingMidiNotes.size);
   renderCircle();
   updateTheoryHud();
   if (state.notationView === "staff") {
