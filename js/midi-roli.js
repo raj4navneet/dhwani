@@ -26,11 +26,15 @@ const SYSEX_STEP_MS = 45;
 const LF_PING_INTERVAL_MS = 380;
 const LF_CHALLENGE_TIMEOUT_MS = 550;
 
-let callbacks = { onNoteOn: () => {}, onNoteOff: () => {} };
+let callbacks = { onNoteOn: () => {}, onNoteOff: () => {}, onDawOutChanged: () => {} };
 let lastSentScaleArgb = null;
 let lastSentRootArgb = null;
 let lastBoundOutId = "";
 let bleWriteChain = Promise.resolve();
+
+const DAW_MIDI_STORAGE_KEY = "dhwani_daw_midi_v1";
+let savedDawPortName = "";
+const activeDawNotes = new Set();
 
 const activeHwTargets = new Set();
 const customOverlayNotes = new Set();
@@ -694,11 +698,13 @@ function handleMidiBytes(data) {
 
   if (cmd === 0x90 && d2 > 0) {
     callbacks.onNoteOn(d1, d2 / 127, voiceId);
+    if (canForwardHardwareToDaw()) sendDawNote(d1, true, d2 / 127);
     if (proto === "blocksd_ws") sendBlocksdFrame(false);
     else if (proto === "roli_sysex" && lfSession.active) pushLittlefootFrame(false, false);
     logHex(`RX NoteOn Ch${ch + 1}`, `${NOTE_SHARP[d1 % 12]}${Math.floor(d1 / 12) - 1} (vel ${d2})`);
   } else if (cmd === 0x80 || (cmd === 0x90 && d2 === 0)) {
     callbacks.onNoteOff(d1, voiceId);
+    if (canForwardHardwareToDaw()) sendDawNote(d1, false, 0);
     if (proto === "blocksd_ws") {
       sendBlocksdFrame(false);
     } else if (proto === "roli_sysex" && lfSession.active) {
@@ -715,13 +721,155 @@ function handleMidiBytes(data) {
     const bend14 = ((d2 << 7) | d1) - 8192;
     const semis = (bend14 / 8192) * (mpe ? 48 : 2);
     setChannelBend(ch, semis, mpe);
+    if (canForwardHardwareToDaw()) sendDawRaw([0xE0 | getDawChannelIndex(), d1, d2]);
   } else if (cmd === 0xB0 && d1 === 64) {
     state.sustainDown = d2 >= 64;
+    if (canForwardHardwareToDaw()) sendDawRaw([0xB0 | getDawChannelIndex(), 64, d2]);
     if (!state.sustainDown) {
       releaseVoiceIds(state.sustainedNotes);
       state.sustainedNotes.clear();
     }
+  } else if (cmd === 0xB0 && d1 === 1 && canForwardHardwareToDaw()) {
+    sendDawRaw([0xB0 | getDawChannelIndex(), 1, d2]);
   }
+}
+
+/* ================= DAW / EXTERNAL SYNTH MIDI OUTPUT (REAPER) ================= */
+
+function getDawChannelIndex() {
+  return Math.max(0, Math.min(15, (parseInt(state.dawMidiChannel, 10) || 1) - 1));
+}
+
+function canForwardHardwareToDaw() {
+  if (!state.dawMidiThru || !state.dawMidiOut) return false;
+  // Prevent infinite loopback when Midi Through / virtual port is selected on both In and DAW Out
+  if (state.midiIn && (state.midiIn.id === state.dawMidiOut.id || state.midiIn.name === state.dawMidiOut.name)) {
+    return false;
+  }
+  return true;
+}
+
+export function sendDawRaw(bytes) {
+  if (!state.dawMidiOut) return;
+  try { state.dawMidiOut.send(bytes); } catch {}
+}
+
+export function sendDawNote(midi, isOn, velocityNorm = 0.8) {
+  if (!state.dawMidiOut) return;
+  const note = Math.max(0, Math.min(127, Math.round(midi)));
+  const ch = getDawChannelIndex();
+  if (isOn) {
+    const vel = Math.max(1, Math.min(127, Math.round((velocityNorm || 0.8) * 127)));
+    activeDawNotes.add(note);
+    sendDawRaw([0x90 | ch, note, vel]);
+  } else {
+    activeDawNotes.delete(note);
+    sendDawRaw([0x80 | ch, note, 0]);
+  }
+}
+
+export function sendDawPanic(port = state.dawMidiOut) {
+  if (!port) return;
+  const ch = getDawChannelIndex();
+  try {
+    activeDawNotes.forEach(note => port.send([0x80 | ch, note, 0]));
+    port.send([0xB0 | ch, 64, 0]);
+    port.send([0xB0 | ch, 123, 0]);
+  } catch {}
+  activeDawNotes.clear();
+}
+
+export function saveDawMidiPreference() {
+  try {
+    localStorage.setItem(DAW_MIDI_STORAGE_KEY, JSON.stringify({
+      portName: savedDawPortName,
+      channel: state.dawMidiChannel,
+      thru: state.dawMidiThru,
+      autoMute: state.dawAutoMute
+    }));
+  } catch {}
+}
+
+export function loadDawMidiPreference() {
+  try {
+    const raw = localStorage.getItem(DAW_MIDI_STORAGE_KEY);
+    if (!raw) { updateDawMidiUI(); return; }
+    const saved = JSON.parse(raw);
+    savedDawPortName = typeof saved.portName === "string" ? saved.portName : "";
+    if (typeof saved.channel === "number" && saved.channel >= 1 && saved.channel <= 16) {
+      state.dawMidiChannel = Math.round(saved.channel);
+    }
+    if (typeof saved.thru === "boolean") state.dawMidiThru = saved.thru;
+    if (typeof saved.autoMute === "boolean") state.dawAutoMute = saved.autoMute;
+  } catch {}
+  const selCh = typeof document !== "undefined" ? document.getElementById("selDawMidiCh") : null;
+  const chkThru = typeof document !== "undefined" ? document.getElementById("chkDawMidiThru") : null;
+  const chkMute = typeof document !== "undefined" ? document.getElementById("chkDawAutoMute") : null;
+  if (selCh) selCh.value = String(state.dawMidiChannel);
+  if (chkThru) chkThru.checked = state.dawMidiThru;
+  if (chkMute) chkMute.checked = state.dawAutoMute;
+  updateDawMidiUI();
+}
+
+export function updateDawMidiUI() {
+  if (typeof document === "undefined") return;
+  const statusEl = document.getElementById("dawMidiStatus");
+  const topWrap = document.querySelector(".inst-select-wrap");
+  if (state.dawMidiOut) {
+    if (statusEl) {
+      statusEl.textContent = `Active: Sending MIDI to "${state.dawMidiOut.name}" (Ch ${state.dawMidiChannel})${state.dawMidiThru ? " + Hardware Thru" : ""}.`;
+      statusEl.style.color = "var(--emerald)";
+    }
+    if (topWrap) {
+      topWrap.classList.add("daw-linked");
+      topWrap.title = `DAW MIDI Out active: ${state.dawMidiOut.name} (Ch ${state.dawMidiChannel})`;
+    }
+  } else {
+    if (statusEl) {
+      statusEl.textContent = "Route Demo, Loop, Chords & Virtual Keys directly to REAPER VSTs via a virtual MIDI port (e.g. Midi Through).";
+      statusEl.style.color = "";
+    }
+    if (topWrap) {
+      topWrap.classList.remove("daw-linked");
+      topWrap.title = "Switch instrument sound";
+    }
+  }
+}
+
+export function bindDawMidiPort(userInitiated = false) {
+  const selDaw = typeof document !== "undefined" ? document.getElementById("selDawMidiOut") : null;
+  const prevOut = state.dawMidiOut;
+  const nextOut = (state.midiAccess && selDaw && selDaw.value)
+    ? (state.midiAccess.outputs.get(selDaw.value) || null)
+    : null;
+
+  if (prevOut && prevOut !== nextOut) sendDawPanic(prevOut);
+  state.dawMidiOut = nextOut;
+  if (userInitiated) {
+    savedDawPortName = nextOut ? nextOut.name : "";
+    saveDawMidiPreference();
+    if (nextOut) {
+      logHex("DAW MIDI", `Bound DAW Synth Out -> ${nextOut.name} (Ch ${state.dawMidiChannel})`);
+      showToast(`DAW Out: ${nextOut.name}`);
+    } else {
+      logHex("DAW MIDI", "Disconnected DAW Synth Out (using internal audio)");
+    }
+  }
+  updateDawMidiUI();
+  callbacks.onDawOutChanged(nextOut, userInitiated);
+}
+
+export function testDawMidiNote() {
+  if (!state.dawMidiOut) {
+    showToast("Select a DAW / Synth MIDI Port first (e.g. Midi Through Port-0).");
+    return;
+  }
+  const notes = [60, 64, 67, 72];
+  notes.forEach((n, idx) => {
+    setTimeout(() => sendDawNote(n, true, 0.8), idx * 90);
+    setTimeout(() => sendDawNote(n, false, 0), idx * 90 + 360);
+  });
+  showToast(`Sent test chord → ${state.dawMidiOut.name} (Ch ${state.dawMidiChannel})`);
 }
 
 function parseBleMidiPacket(dataView) {
@@ -788,16 +936,33 @@ function refreshMidiPorts() {
   if (!state.midiAccess) return;
   const selIn = document.getElementById("selMidiIn");
   const selOut = document.getElementById("selMidiOut");
-  const prevIn = selIn.value, prevOut = selOut.value;
+  const selDaw = document.getElementById("selDawMidiOut");
+  const prevIn = selIn.value, prevOut = selOut.value, prevDaw = selDaw ? selDaw.value : "";
   const inputs = [...state.midiAccess.inputs.values()];
   const outputs = [...state.midiAccess.outputs.values()];
   selIn.innerHTML = '<option value="">— None —</option>';
   selOut.innerHTML = '<option value="">— None —</option>';
+  if (selDaw) selDaw.innerHTML = '<option value="">— None (Internal Audio) —</option>';
   inputs.forEach(p => selIn.add(new Option(`${p.name}${p.manufacturer ? ` (${p.manufacturer})` : ""}`, p.id)));
-  outputs.forEach(p => selOut.add(new Option(`${p.name}${p.manufacturer ? ` (${p.manufacturer})` : ""}`, p.id)));
+  outputs.forEach(p => {
+    const label = `${p.name}${p.manufacturer ? ` (${p.manufacturer})` : ""}`;
+    selOut.add(new Option(label, p.id));
+    if (selDaw) selDaw.add(new Option(label, p.id));
+  });
   selIn.value = pickBestPortId(inputs, prevIn);
   selOut.value = pickBestPortId(outputs, prevOut);
+  if (selDaw) {
+    if (prevDaw && outputs.some(p => p.id === prevDaw)) {
+      selDaw.value = prevDaw;
+    } else if (savedDawPortName) {
+      const restored = outputs.find(p => p.name === savedDawPortName);
+      selDaw.value = restored ? restored.id : "";
+    } else {
+      selDaw.value = "";
+    }
+  }
   bindSelectedMidiPorts();
+  bindDawMidiPort(false);
 }
 
 export function bindSelectedMidiPorts() {
@@ -886,8 +1051,8 @@ export function updateHwBadge() {
 
 // Cleanly exit RAM-only API mode when leaving/reloading the page, and recover if tab slept >4s
 if (typeof window !== "undefined") {
-  window.addEventListener("pagehide", () => teardownLittlefootSession(true));
-  window.addEventListener("beforeunload", () => teardownLittlefootSession(true));
+  window.addEventListener("pagehide", () => { sendDawPanic(); teardownLittlefootSession(true); });
+  window.addEventListener("beforeunload", () => { sendDawPanic(); teardownLittlefootSession(true); });
 }
 if (typeof document !== "undefined") {
   document.addEventListener("visibilitychange", () => {

@@ -490,6 +490,34 @@
       </div>
 
       <div class="drawer-section">
+        <h3>DAW / External Synth MIDI Out (REAPER)</h3>
+        <div id="dawMidiStatus" class="small-hint">Route Demo, Loop, Chords &amp; Virtual Keys directly to REAPER VSTs via a virtual MIDI port (e.g. Midi Through).</div>
+        <div class="grid-2">
+          <div class="field">
+            <label for="selDawMidiOut">DAW / Synth Port</label>
+            <select id="selDawMidiOut"><option value="">— None (Internal Audio) —</option></select>
+          </div>
+          <div class="field">
+            <label for="selDawMidiCh">MIDI Channel</label>
+            <select id="selDawMidiCh">
+              <option value="1">Ch 1</option><option value="2">Ch 2</option><option value="3">Ch 3</option><option value="4">Ch 4</option>
+              <option value="5">Ch 5</option><option value="6">Ch 6</option><option value="7">Ch 7</option><option value="8">Ch 8</option>
+              <option value="9">Ch 9</option><option value="10">Ch 10</option><option value="11">Ch 11</option><option value="12">Ch 12</option>
+              <option value="13">Ch 13</option><option value="14">Ch 14</option><option value="15">Ch 15</option><option value="16">Ch 16</option>
+            </select>
+          </div>
+        </div>
+        <div class="check-row">
+          <label><input id="chkDawAutoMute" type="checkbox" checked /> Auto-mute browser synth when DAW MIDI Out is active</label>
+          <label title="Leave OFF if REAPER already listens directly to your ROLI Piano; turn ON only if REAPER listens solely to the virtual MIDI port"><input id="chkDawMidiThru" type="checkbox" /> Forward live hardware MIDI to DAW (MIDI Thru)</label>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;justify-content:space-between;">
+          <span class="small-hint">Independent from ROLI LED port.</span>
+          <button id="btnTestDawMidi" class="btn-sm">♪ Test DAW Note</button>
+        </div>
+      </div>
+
+      <div class="drawer-section">
         <h3>Appearance, Audio &amp; Keyboard</h3>
         <div class="field">
           <label for="selUiTheme">Theme</label>

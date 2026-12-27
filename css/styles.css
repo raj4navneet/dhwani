@@ -168,6 +168,13 @@ html[data-theme="classic-blue"] header.topbar {
   border-color: var(--ivory);
   background: var(--surface-3);
 }
+.inst-select-wrap.daw-linked {
+  border-color: rgba(46, 213, 115, 0.52);
+  background: rgba(46, 213, 115, 0.08);
+}
+.inst-select-wrap.daw-linked .inst-ico {
+  color: var(--emerald);
+}
 .inst-ico {
   font-size: 0.8rem;
   color: var(--muted);
