@@ -30,7 +30,7 @@ let ctxB = null;
 
 let rafId = null;
 let intensity = "subtle"; // "off" | "subtle" | "vivid"
-let startPerfMs = 0;
+let wavePhase = 0.85;     // Advances ONLY when sound/notes are playing!
 let lastFramePerfMs = 0;
 let reducedMotion = false;
 let initialized = false;
@@ -74,12 +74,12 @@ function resizeCanvas() {
   }
 }
 
-function evaluateSheet(u, v, tSec, nowMs) {
-  // Smooth organic 3D cloth wave folds & diagonal silk creases (like macro optical lens)
-  const w1 = Math.sin(u * 4.4 + v * 2.8 - tSec * 0.42) * 0.56;
-  const w2 = Math.cos(u * 2.9 - v * 5.2 + tSec * 0.31) * 0.44;
+function evaluateSheet(u, v, phase, nowMs) {
+  // Smooth organic 3D cloth wave folds & diagonal silk creases (still until phase advances from sound!)
+  const w1 = Math.sin(u * 4.4 + v * 2.8 - phase * 0.42) * 0.56;
+  const w2 = Math.cos(u * 2.9 - v * 5.2 + phase * 0.31) * 0.44;
   // Diagonal crease fold running across the sheet
-  const creaseArg = (u * 3.8 + v * 3.1) - 2.6 + Math.sin(tSec * 0.24) * 0.55;
+  const creaseArg = (u * 3.8 + v * 3.1) - 2.6 + Math.sin(phase * 0.24) * 0.55;
   const crease = Math.exp(-creaseArg * creaseArg * 1.15) * Math.sin(creaseArg * 3.2) * 0.65;
 
   let z = w1 + w2 + crease;
@@ -89,18 +89,18 @@ function evaluateSheet(u, v, tSec, nowMs) {
   for (let i = 0; i < ripples.length; i++) {
     const rp = ripples[i];
     const age = (nowMs - rp.bornMs) * 0.001;
-    if (age < 0 || age > 3.2) continue;
+    if (age < 0 || age > 1.85) continue;
 
     const dx = u - rp.u;
     const dy = (v - rp.v) * 0.68;
     const dist = Math.sqrt(dx * dx + dy * dy);
-    const speed = 0.46 + rp.pitchRatio * 0.14;
+    const speed = 0.54 + rp.pitchRatio * 0.16;
     const front = age * speed;
     const delta = dist - front;
 
-    // Smooth wave packet with bright leading crest & decaying tail
-    const ringEnv = Math.exp(-(delta * delta) * 34) * Math.exp(-age * 0.92);
-    const wakeEnv = dist < front ? Math.exp(-(front - dist) * 5.5) * Math.exp(-age * 1.25) * 0.35 : 0;
+    // Smooth wave packet with bright leading crest & crisp acoustic decay
+    const ringEnv = Math.exp(-(delta * delta) * 34) * Math.exp(-age * 1.55);
+    const wakeEnv = dist < front ? Math.exp(-(front - dist) * 6.0) * Math.exp(-age * 1.85) * 0.35 : 0;
     const amp = (ringEnv + wakeEnv) * rp.strength;
 
     z += Math.sin(delta * 22) * amp * 1.45;
@@ -119,32 +119,43 @@ function tintChannel(targetCtx, sourceCanvas, colorStyle, w, h) {
   targetCtx.globalCompositeOperation = "source-over";
 }
 
-function renderFrame() {
+function hasActiveMotion() {
+  return !reducedMotion && (ripples.length > 0 || heldNoteCount > 0 || activeEnergy > 0.004);
+}
+
+function renderFrame(forceImmediate = false) {
   if (!canvas || !ctx || !bufMask || !ctxMask) return;
   if (intensity === "off") {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
+    rafId = null;
     return;
   }
 
   const nowMs = typeof performance !== "undefined" ? performance.now() : Date.now();
-  // Smooth ~30fps cap for silky motion with minimal CPU/GPU footprint
-  if (lastFramePerfMs && (nowMs - lastFramePerfMs) < 30 && !reducedMotion) {
-    rafId = requestAnimationFrame(renderFrame);
+  // Smooth ~30fps cap while actively animating
+  if (!forceImmediate && lastFramePerfMs && (nowMs - lastFramePerfMs) < 30 && !reducedMotion) {
+    rafId = requestAnimationFrame(() => renderFrame(false));
     return;
   }
-  const dtSec = lastFramePerfMs ? Math.min(0.1, (nowMs - lastFramePerfMs) * 0.001) : 0.033;
+  const dtSec = lastFramePerfMs ? Math.min(0.08, Math.max(0.001, (nowMs - lastFramePerfMs) * 0.001)) : 0.033;
   lastFramePerfMs = nowMs;
 
-  // Smooth attack/release musical energy envelope
-  const heldFloor = Math.min(0.55, heldNoteCount * 0.14);
-  activeEnergy = Math.max(heldFloor, activeEnergy * Math.exp(-dtSec * 2.1));
-
   // Prune finished acoustic ripples
-  while (ripples.length > 0 && (nowMs - ripples[0].bornMs) > 3300) {
+  while (ripples.length > 0 && (nowMs - ripples[0].bornMs) > 1900) {
     ripples.shift();
   }
 
-  const tSec = (nowMs - startPerfMs) * 0.001;
+  // Advance musical energy envelope & cloth phase STRICTLY when sound/notes are playing!
+  const heldFloor = Math.min(0.55, heldNoteCount * 0.16);
+  activeEnergy = Math.max(heldFloor, activeEnergy * Math.exp(-dtSec * 2.9));
+  if (activeEnergy < 0.004 && heldNoteCount === 0 && ripples.length === 0) {
+    activeEnergy = 0;
+  }
+  if (activeEnergy > 0) {
+    wavePhase += dtSec * (activeEnergy * 1.55);
+  }
+
+  const tSec = wavePhase;
   const w = canvas.width;
   const h = canvas.height;
   const bw = bufMask.width;
@@ -290,10 +301,20 @@ function renderFrame() {
 
   ctx.globalCompositeOperation = "source-over";
 
-  if (!reducedMotion && !document.hidden && intensity !== "off") {
-    rafId = requestAnimationFrame(renderFrame);
+  if (!document.hidden && intensity !== "off" && hasActiveMotion()) {
+    rafId = requestAnimationFrame(() => renderFrame(false));
   } else {
     rafId = null;
+    lastFramePerfMs = 0;
+  }
+}
+
+function ensureAnimating() {
+  if (!canvas || !ctx || intensity === "off" || reducedMotion) return;
+  if (typeof document !== "undefined" && document.hidden) return;
+  if (!rafId) {
+    lastFramePerfMs = 0;
+    rafId = requestAnimationFrame(() => renderFrame(false));
   }
 }
 
@@ -325,8 +346,9 @@ export function setFluidBgIntensity(mode, { persist = true } = {}) {
     rafId = null;
   }
   if (next !== "off" && canvas && ctx) {
+    // Draw one crisp still frame immediately; only animate continuously while notes are playing!
     lastFramePerfMs = 0;
-    rafId = requestAnimationFrame(renderFrame);
+    renderFrame(true);
   } else if (ctx && canvas) {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
   }
@@ -349,10 +371,10 @@ export function pulseFluidBg(strength = 0.5, normX = null) {
     : (0.2 + Math.random() * 0.6);
   // Launch ripples across the visible upper/mid sheet band aligned with the played key X
   const v = 0.22 + (1 - Math.abs(u - 0.5)) * 0.34 + (Math.random() - 0.5) * 0.16;
-  const clampedStrength = Math.max(0.32, Math.min(1.0, (Number(strength) || 0.5) * 1.25));
+  const clampedStrength = Math.max(0.35, Math.min(1.0, (Number(strength) || 0.5) * 1.28));
 
   lastNoteNormX = u;
-  activeEnergy = Math.min(1.15, activeEnergy + clampedStrength * 0.55);
+  activeEnergy = Math.min(1.2, activeEnergy + clampedStrength * 0.58);
   ripples.push({
     u,
     v: Math.max(0.1, Math.min(0.85, v)),
@@ -362,24 +384,24 @@ export function pulseFluidBg(strength = 0.5, normX = null) {
   });
   if (ripples.length > 12) ripples.shift();
 
-  // Wake animation loop if idle
-  if (!rafId && canvas && ctx && !document.hidden) {
-    rafId = requestAnimationFrame(renderFrame);
-  }
+  ensureAnimating();
 }
 
 /**
  * Inform the sheet how many notes are currently held (user or Demo/Loop) so sustained
- * chords maintain a subtle living chromatic shimmer until released.
+ * chords maintain gentle motion until released — then settle completely still.
  */
 export function setFluidBgActiveNotes(count = 0) {
   heldNoteCount = Math.max(0, Number(count) || 0);
+  if (heldNoteCount > 0) {
+    ensureAnimating();
+  }
 }
 
 export function refreshFluidBgTheme() {
   if (!canvas || !ctx || intensity === "off") return;
-  if (reducedMotion || !rafId) {
-    renderFrame();
+  if (!rafId) {
+    renderFrame(true);
   }
 }
 
@@ -391,21 +413,19 @@ export function initFluidBackground() {
   if (!ctx) return;
 
   initialized = true;
-  startPerfMs = typeof performance !== "undefined" ? performance.now() : Date.now();
   reducedMotion = Boolean(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   resizeCanvas();
 
   window.addEventListener("resize", () => {
     resizeCanvas();
-    if (reducedMotion && intensity !== "off") renderFrame();
+    if (intensity !== "off" && !rafId) renderFrame(true);
   });
 
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) {
       if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
-    } else if (intensity !== "off" && !reducedMotion && !rafId) {
-      lastFramePerfMs = 0;
-      rafId = requestAnimationFrame(renderFrame);
+    } else if (intensity !== "off" && hasActiveMotion()) {
+      ensureAnimating();
     }
   });
 
