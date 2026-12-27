@@ -250,6 +250,14 @@ function formatClockTime(dt) {
   }
 }
 
+function escapeHtml(str) {
+  return String(str ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
 export function updateFileSyncUI(status = "none") {
   const badge = document.getElementById("fileSyncBadge");
   const info = document.getElementById("filePathInfo");
@@ -258,17 +266,18 @@ export function updateFileSyncUI(status = "none") {
   if (!badge || !info || !drawer) return;
 
   if (state.fileHandle && state.fileName) {
+    const safeName = escapeHtml(state.fileName);
     if (status === "saved") {
       const timeSuffix = lastSyncedAt ? ` • Last saved ${formatClockTime(lastSyncedAt)}` : "";
       badge.className = "pill ok";
       badge.title = "Auto-saving every 30s to your linked file";
-      badge.innerHTML = `<span class="led"></span><span>Linked: ${state.fileName} • Auto-save 30s</span>`;
+      badge.innerHTML = `<span class="led"></span><span>Linked: ${safeName} • Auto-save 30s</span>`;
       info.textContent = `Auto-saving every 30s (and after every rep) to "${state.fileName}"${timeSuffix}.`;
       drawer.textContent = `Linked local file: ${state.fileName} (auto-save 30s${timeSuffix}).`;
     } else if (status === "needs-perm" || status === "linked-idle") {
       badge.className = "pill warn clickable";
       badge.title = "Click to re-grant write permission and resume 30s auto-save";
-      badge.innerHTML = `<span class="led"></span><span>Linked: ${state.fileName} (Click to resume auto-save)</span>`;
+      badge.innerHTML = `<span class="led"></span><span>Linked: ${safeName} (Click to resume auto-save)</span>`;
       info.textContent = `Previously linked to "${state.fileName}". Click "Save Now" (or the badge) once to resume 30s auto-saving.`;
       drawer.textContent = `Previously linked: ${state.fileName}. Click Save Now in Progress tab to resume 30s auto-save.`;
     } else {

@@ -1,19 +1,39 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="ebony" data-color-mode="dark" data-fluid-bg="subtle">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Dhwani</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Dhwani — Interactive Piano &amp; Music Studio</title>
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
   <link rel="stylesheet" href="./css/styles.css" />
 </head>
 <body>
+  <!-- Gemini Nano Banana 3–inspired Moving Fluid Chromatic-Aberration Background -->
+  <canvas id="fluidBgCanvas" class="fluid-bg-canvas" aria-hidden="true"></canvas>
+
   <!-- ================= TOPBAR ================= -->
   <header class="topbar">
     <div class="brand">
-      <div class="brand-mark"><span>D</span></div>
-      <div>
+      <div class="brand-mark" title="Dhwani (ध्वनि — Sound &amp; Resonance)">
+        <svg class="brand-svg" viewBox="0 0 40 40" width="36" height="36" aria-hidden="true">
+          <defs>
+            <linearGradient id="brandSpecGrad" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stop-color="#ff3b5c" />
+              <stop offset="28%" stop-color="#ffb020" />
+              <stop offset="56%" stop-color="#2ed573" />
+              <stop offset="80%" stop-color="#00c2ff" />
+              <stop offset="100%" stop-color="#d946ef" />
+            </linearGradient>
+          </defs>
+          <text class="brand-glyph-ghost r" x="19.3" y="25.6" text-anchor="middle">ध्व</text>
+          <text class="brand-glyph-ghost c" x="20.7" y="25.6" text-anchor="middle">ध्व</text>
+          <text class="brand-glyph-main" x="20" y="25.6" text-anchor="middle">ध्व</text>
+          <rect x="6" y="32.5" width="28" height="3" rx="1.5" fill="url(#brandSpecGrad)" />
+        </svg>
+      </div>
+      <div class="brand-copy">
         <h1>Dhwani</h1>
-        <small>Interactive Piano &amp; Scale Practice</small>
+        <small>Interactive Piano &amp; Practice Studio</small>
       </div>
     </div>
 
@@ -21,6 +41,7 @@
       <button class="nav-tab active" data-view="practice">Learn</button>
       <button class="nav-tab" data-view="library">Browse</button>
       <button class="nav-tab" data-view="progress">Progress</button>
+      <button class="nav-tab" data-view="settings">Settings</button>
     </nav>
 
     <div class="top-right">
@@ -39,13 +60,13 @@
         <span aria-hidden="true">🔀</span>
       </button>
       <label class="pill lum-control" title="Keyboard LED Luminosity — dims physical ROLI key LEDs for late-night playing (does not dim on-screen UI)">
-        <span aria-hidden="true">☀</span>
+        <span aria-hidden="true">◐</span>
         <input id="rngLuminosity" type="range" min="10" max="100" step="5" value="100" aria-label="Keyboard LED Luminosity" />
         <span id="lblLuminosity" class="lum-val">100%</span>
       </label>
+      <button id="btnQuickThemeMode" class="btn-subtle theme-mode-btn" title="Toggle Dark / Light Mode" aria-label="Toggle Dark or Light Mode">☀</button>
       <div id="bridgeStatus" class="pill clickable" role="button" tabindex="0" style="display:none;" title="REAPER Bridge connected (click to configure)"><span class="led"></span><span>REAPER Bridge</span></div>
-      <div id="hwStatus" class="pill clickable" title="Open MIDI &amp; Key-Light Settings"><span class="led"></span><span>No Hardware</span></div>
-      <button id="btnOpenSettings" class="btn-subtle">⚙ Settings</button>
+      <div id="hwStatus" class="pill clickable" role="button" tabindex="0" title="Open Hardware &amp; Key-Light Settings"><span class="led"></span><span>No Hardware</span></div>
     </div>
   </header>
 
@@ -57,201 +78,206 @@
         <div class="practice-main">
           <!-- Lesson Control Bar -->
           <div class="card practice-bar">
-        <div class="bar-cluster">
-          <div class="seg-group" id="modeSeg" title="Exercise type">
-            <button class="seg-btn active" data-mode="scale">Scales</button>
-            <button class="seg-btn" data-mode="chord">Chords</button>
-            <button class="seg-btn" data-mode="arpeggio">Arpeggios</button>
-          </div>
+            <div class="bar-cluster">
+              <div class="seg-group" id="modeSeg" title="Exercise type">
+                <button class="seg-btn active" data-mode="scale">Scales</button>
+                <button class="seg-btn" data-mode="chord">Chords</button>
+                <button class="seg-btn" data-mode="arpeggio">Arpeggios</button>
+                <button class="seg-btn" data-mode="song">Songs</button>
+              </div>
 
-          <select id="selScaleA" title="Selected Scale" style="max-width:250px;"></select>
-          <select id="selChordA" title="Selected Chord" style="display:none;max-width:230px;"></select>
-          <select id="selArpPattern" title="Arpeggio Pattern" style="display:none;max-width:210px;"></select>
-          <select id="selRoot" title="Root Pitch"></select>
-          <select id="selInversion" title="Chord Inversion" style="display:none;">
-            <option value="0">Root Pos</option>
-            <option value="1">1st Inv</option>
-            <option value="2">2nd Inv</option>
-            <option value="3">3rd Inv</option>
-          </select>
-        </div>
-
-        <div class="bar-cluster">
-          <div class="seg-group" id="handSeg" title="Hand selection (LH left • RH right • Both)">
-            <button class="seg-btn hand-btn" data-hand="lh" title="Left Hand (LH)" aria-label="Left Hand (LH)">
-              <svg class="hand-icon" viewBox="0 0 32 32" width="22" height="22" aria-hidden="true">
-                <defs>
-                  <mask id="handMaskLH">
-                    <rect width="32" height="32" fill="white" />
-                    <text x="14" y="24.2" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="8.6" font-weight="900" letter-spacing="-0.4" fill="black">LH</text>
-                  </mask>
-                </defs>
-                <g fill="currentColor" mask="url(#handMaskLH)">
-                  <rect x="4.8" y="8.2" width="3.5" height="10.2" rx="1.75" />
-                  <rect x="9.1" y="4.8" width="3.7" height="12.8" rx="1.85" />
-                  <rect x="13.6" y="3.4" width="3.8" height="14.0" rx="1.9" />
-                  <rect x="18.2" y="5.6" width="3.7" height="12.2" rx="1.85" />
-                  <path d="M 22.1 17.4 L 26.6 13.4 C 27.6 12.5 29.1 13.1 29.1 14.4 C 29.1 15.0 28.8 15.5 28.4 15.9 L 23.8 21.8 Z" />
-                  <rect x="4.8" y="14.4" width="17.8" height="14.2" rx="5.6" />
-                </g>
-              </svg>
-            </button>
-            <button class="seg-btn hand-btn active" data-hand="rh" title="Right Hand (RH)" aria-label="Right Hand (RH)">
-              <svg class="hand-icon" viewBox="0 0 32 32" width="22" height="22" aria-hidden="true">
-                <defs>
-                  <mask id="handMaskRH">
-                    <rect width="32" height="32" fill="white" />
-                    <text x="18" y="24.2" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="8.6" font-weight="900" letter-spacing="-0.4" fill="black">RH</text>
-                  </mask>
-                </defs>
-                <g fill="currentColor" mask="url(#handMaskRH)">
-                  <rect x="23.7" y="8.2" width="3.5" height="10.2" rx="1.75" />
-                  <rect x="19.2" y="4.8" width="3.7" height="12.8" rx="1.85" />
-                  <rect x="14.6" y="3.4" width="3.8" height="14.0" rx="1.9" />
-                  <rect x="10.1" y="5.6" width="3.7" height="12.2" rx="1.85" />
-                  <path d="M 9.9 17.4 L 5.4 13.4 C 4.4 12.5 2.9 13.1 2.9 14.4 C 2.9 15.0 3.2 15.5 3.6 15.9 L 8.2 21.8 Z" />
-                  <rect x="9.4" y="14.4" width="17.8" height="14.2" rx="5.6" />
-                </g>
-              </svg>
-            </button>
-            <button class="seg-btn hand-btn hand-both" data-hand="both" title="Both Hands (LH + RH)" aria-label="Both Hands">
-              <span>Both</span>
-            </button>
-          </div>
-
-          <button id="btnDemo" class="btn-subtle">♪ Demo</button>
-          <button id="btnMelodyLoop" class="btn-subtle">∞ Loop</button>
-          <button id="btnMetro" class="btn-subtle" title="Toggle Metronome">⏱ Metro</button>
-          <label class="pill" title="Tempo (BPM)">
-            BPM
-            <input id="inpBpm" type="number" min="20" max="300" value="84" style="width:50px;padding:1px 4px;border:none;background:transparent;color:var(--ivory);font-weight:800;" />
-          </label>
-        </div>
-      </div>
-
-      <!-- Focused Interactive Stage: Circle + Cascade/Step Cards Player -->
-      <div class="practice-grid">
-        <!-- LEFT: Concentric Octave Circle -->
-        <section class="card circle-card">
-          <div class="card-head">
-            <h2 class="card-title">12-Tone Octave Circle (C-1 – C5+)</h2>
-            <div style="display:flex;gap:6px;flex-wrap:wrap;">
-              <select id="selLabelMode" title="Node label style">
-                <option value="notes">Notes (C, D♭…)</option>
-                <option value="solfege">Solfège (Do…)</option>
-                <option value="degrees">Degrees (1, ♭2…)</option>
-                <option value="semitones">Semitones (0–11)</option>
+              <select id="selScaleA" title="Selected Scale" class="lesson-select"></select>
+              <select id="selChordA" title="Selected Chord" class="lesson-select" style="display:none;"></select>
+              <select id="selArpPattern" title="Arpeggio Pattern" class="lesson-select" style="display:none;"></select>
+              <select id="selPiece" title="Practice Piece / Song" class="lesson-select lesson-select-wide" style="display:none;"></select>
+              <select id="selRoot" title="Root Pitch"></select>
+              <select id="selInversion" title="Chord Inversion" style="display:none;">
+                <option value="0">Root Pos</option>
+                <option value="1">1st Inv</option>
+                <option value="2">2nd Inv</option>
+                <option value="3">3rd Inv</option>
               </select>
-              <button id="btnRotL" class="btn-sm" title="Rotate mode left">⟲</button>
-              <button id="btnRotR" class="btn-sm" title="Rotate mode right">⟳</button>
-              <button id="btnCompare" class="btn-sm">⇄ Compare</button>
-              <button id="btnSpider" class="btn-sm" title="Toggle Spider Mode (inward-curved web lines)">🕸 Spider</button>
+            </div>
+
+            <div class="bar-cluster">
+              <div class="seg-group" id="handSeg" title="Auto detects LH (left 2 octaves), RH (right 2 octaves), or Both — or lock manually">
+                <button class="seg-btn hand-btn hand-auto active" data-hand="auto" title="Auto-Detect Hand (Left 2 octaves = LH, Right 2 octaves = RH, Both when playing together)">
+                  <span>Auto</span>
+                  <span id="autoHandBadge" class="auto-hand-tag">RH</span>
+                </button>
+                <button class="seg-btn hand-btn" data-hand="lh" title="Lock Left Hand (LH)" aria-label="Left Hand (LH)">
+                  <svg class="hand-icon" viewBox="0 0 32 32" width="20" height="20" aria-hidden="true">
+                    <defs>
+                      <mask id="handMaskLH">
+                        <rect width="32" height="32" fill="white" />
+                        <text x="14" y="24.2" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="8.6" font-weight="900" letter-spacing="-0.4" fill="black">LH</text>
+                      </mask>
+                    </defs>
+                    <g fill="currentColor" mask="url(#handMaskLH)">
+                      <rect x="4.8" y="8.2" width="3.5" height="10.2" rx="1.75" />
+                      <rect x="9.1" y="4.8" width="3.7" height="12.8" rx="1.85" />
+                      <rect x="13.6" y="3.4" width="3.8" height="14.0" rx="1.9" />
+                      <rect x="18.2" y="5.6" width="3.7" height="12.2" rx="1.85" />
+                      <path d="M 22.1 17.4 L 26.6 13.4 C 27.6 12.5 29.1 13.1 29.1 14.4 C 29.1 15.0 28.8 15.5 28.4 15.9 L 23.8 21.8 Z" />
+                      <rect x="4.8" y="14.4" width="17.8" height="14.2" rx="5.6" />
+                    </g>
+                  </svg>
+                </button>
+                <button class="seg-btn hand-btn" data-hand="rh" title="Lock Right Hand (RH)" aria-label="Right Hand (RH)">
+                  <svg class="hand-icon" viewBox="0 0 32 32" width="20" height="20" aria-hidden="true">
+                    <defs>
+                      <mask id="handMaskRH">
+                        <rect width="32" height="32" fill="white" />
+                        <text x="18" y="24.2" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="8.6" font-weight="900" letter-spacing="-0.4" fill="black">RH</text>
+                      </mask>
+                    </defs>
+                    <g fill="currentColor" mask="url(#handMaskRH)">
+                      <rect x="23.7" y="8.2" width="3.5" height="10.2" rx="1.75" />
+                      <rect x="19.2" y="4.8" width="3.7" height="12.8" rx="1.85" />
+                      <rect x="14.6" y="3.4" width="3.8" height="14.0" rx="1.9" />
+                      <rect x="10.1" y="5.6" width="3.7" height="12.2" rx="1.85" />
+                      <path d="M 9.9 17.4 L 5.4 13.4 C 4.4 12.5 2.9 13.1 2.9 14.4 C 2.9 15.0 3.2 15.5 3.6 15.9 L 8.2 21.8 Z" />
+                      <rect x="9.4" y="14.4" width="17.8" height="14.2" rx="5.6" />
+                    </g>
+                  </svg>
+                </button>
+                <button class="seg-btn hand-btn hand-both" data-hand="both" title="Lock Both Hands (LH + RH)" aria-label="Both Hands">
+                  <span>Both</span>
+                </button>
+              </div>
+
+              <button id="btnDemo" class="btn-subtle">♪ Demo</button>
+              <button id="btnMelodyLoop" class="btn-subtle">∞ Loop</button>
+              <button id="btnMetro" class="btn-subtle" title="Toggle Metronome">⏱ Metro</button>
+              <label class="pill bpm-pill" title="Tempo (BPM)">
+                BPM
+                <input id="inpBpm" type="number" min="20" max="300" value="84" />
+              </label>
             </div>
           </div>
 
-          <div class="circle-stage">
-            <svg id="circleSvg" viewBox="-228 -228 456 456" aria-label="12-tone pitch class circle with octave rings"></svg>
-            <div id="circleTitle" class="circle-title"></div>
+          <!-- Focused Interactive Stage: Circle + Cascade/Step Cards Player -->
+          <div class="practice-grid">
+            <!-- LEFT: Concentric Octave Circle -->
+            <section class="card circle-card">
+              <div class="card-head">
+                <h2 class="card-title">12-Tone Octave Circle (C-1 – C5+)</h2>
+                <div class="head-controls">
+                  <select id="selLabelMode" title="Node label style">
+                    <option value="notes">Notes (C, D♭…)</option>
+                    <option value="solfege">Solfège (Do…)</option>
+                    <option value="degrees">Degrees (1, ♭2…)</option>
+                    <option value="semitones">Semitones (0–11)</option>
+                  </select>
+                  <button id="btnRotL" class="btn-sm" title="Rotate mode left">⟲</button>
+                  <button id="btnRotR" class="btn-sm" title="Rotate mode right">⟳</button>
+                  <button id="btnCompare" class="btn-sm">⇄ Compare</button>
+                  <button id="btnSpider" class="btn-sm" title="Toggle Spider Mode (inward-curved web lines)">🕸 Spider</button>
+                </div>
+              </div>
+
+              <div class="circle-stage">
+                <svg id="circleSvg" viewBox="-228 -228 456 456" aria-label="12-tone pitch class circle with octave rings"></svg>
+                <div id="circleTitle" class="circle-title"></div>
+              </div>
+
+              <div id="compareBox" class="compare-row">
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                  <span style="font-size:0.74rem;font-weight:700;color:var(--amber);">Scale B:</span>
+                  <select id="selScaleB" style="max-width:210px;"></select>
+                </div>
+                <div id="compareSummary" class="small-hint"></div>
+              </div>
+            </section>
+
+            <!-- RIGHT: Dhwani Guided Player (Cascade + Step Cards) -->
+            <section class="card tutor-card">
+              <div class="card-head" style="margin-bottom:0;">
+                <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                  <h2 class="card-title">Guided Practice</h2>
+                  <div class="seg-group" id="viewModeSeg" title="Playing view">
+                    <button class="seg-btn active" data-nview="cascade">Cascade</button>
+                    <button class="seg-btn" data-nview="steps">Step Cards</button>
+                  </div>
+                </div>
+                <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+                  <span id="practiceCountBadge" class="pill ok">Practiced: 0×</span>
+                  <span id="masteryStarsBadge" class="pill"><span class="stars">☆☆☆</span></span>
+                </div>
+              </div>
+
+              <div class="kpi-strip">
+                <div class="kpi"><label>Progress</label><div id="kpiStep" class="val">0 / 0</div></div>
+                <div class="kpi"><label>Accuracy</label><div id="kpiAcc" class="val emerald">100%</div></div>
+                <div class="kpi"><label>Tempo</label><div id="kpiBpm" class="val">84</div></div>
+                <div class="kpi"><label>Best BPM</label><div id="kpiBestBpm" class="val amber">—</div></div>
+              </div>
+
+              <div class="stage-wrap">
+                <div class="stage-top">
+                  <div class="tutor-banner">
+                    <span id="beatPulse" class="beat-pulse listening"></span>
+                    <span id="tutorPrompt">Listening — play the first note on your keyboard</span>
+                  </div>
+                  <div style="display:flex;gap:6px;">
+                    <button id="btnRestartRun" class="btn-sm" title="Restart current exercise">↺ Restart</button>
+                    <button id="btnLogManualRep" class="btn-sm btn-emerald" title="Manually count a completed practice rep">+1 Rep</button>
+                  </div>
+                </div>
+
+                <!-- Cascade View (Vertical Falling Note Blocks + Hold Bars) -->
+                <div id="cascadeStage" class="cascade-stage" aria-label="Cascade View"></div>
+
+                <!-- Compact Root-to-Root Ping-Pong Step Cards View -->
+                <div id="stepRibbon" class="step-ribbon" style="display:none;" aria-label="Step Cards View"></div>
+
+                <div class="progress-track"><div id="tutorProgressFill" class="progress-fill"></div></div>
+              </div>
+
+              <div class="tutor-footer-bar">
+                <label class="inline-check"><input id="chkShowFingers" type="checkbox" checked /> Finger Numbers</label>
+                <span class="zone-legend" title="Left 2 octaves (C2–B3) map to Left Hand; Right 2 octaves (C4–C6) map to Right Hand">
+                  <span class="zone-dot lh"></span>LH C2–B3
+                  <span class="zone-sep">·</span>
+                  <span class="zone-dot rh"></span>RH C4–C6
+                </span>
+              </div>
+            </section>
           </div>
 
-          <div id="compareBox" class="compare-row">
-            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-              <span style="font-size:0.74rem;font-weight:700;color:var(--amber);">Scale B:</span>
-              <select id="selScaleB" style="max-width:210px;"></select>
-            </div>
-            <div id="compareSummary" class="small-hint"></div>
-          </div>
-        </section>
-
-        <!-- RIGHT: Dhwani Guided Player (Cascade + Step Cards) -->
-        <section class="card tutor-card">
-          <div class="card-head" style="margin-bottom:0;">
-            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-              <h2 class="card-title">Guided Practice</h2>
-              <div class="seg-group" id="viewModeSeg" title="Playing view">
-                <button class="seg-btn active" data-nview="cascade">Cascade</button>
-                <button class="seg-btn" data-nview="steps">Step Cards</button>
+          <!-- FULL-WIDTH ILLUMINATED KEYBOARD -->
+          <section class="card piano-dock">
+            <div class="card-head" style="margin-bottom:0;">
+              <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                <div class="piano-bezel-dots" title="Hardware Indicators">
+                  <span class="bezel-dot power"></span>
+                  <span class="bezel-dot bt"></span>
+                  <span class="bezel-dot"></span>
+                  <span class="bezel-dot"></span>
+                </div>
+                <h2 class="card-title">Dhwani • Illuminated Keyboard</h2>
+                <span id="activeNotesReadout" class="pill kbd-readout-pill">Keys: —</span>
+                <span id="liveChordPill" class="pill ivory-pill kbd-chord-pill" title="Live detected chord from played notes">Chord: —</span>
+                <span id="arpKeyLegend" class="pill arp-legend-pill" style="display:none;" title="Arpeggio badges: amber #1 = note hit order, circle = finger">
+                  <span class="leg-seq">#1</span> Order <span class="leg-sep">·</span> <span class="leg-f">R1</span> Finger
+                </span>
+                <span id="nextTargetHint" class="pill warn" style="display:none;">Next: —</span>
+              </div>
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <div class="seg-group" id="keyThemeSeg" title="Key illumination style">
+                  <button class="seg-btn active" data-ktheme="rainbow">Rainbow</button>
+                  <button class="seg-btn" data-ktheme="scale">Scale &amp; Root</button>
+                  <button class="seg-btn" data-ktheme="ebony">Ebony &amp; Ivory</button>
+                </div>
               </div>
             </div>
-            <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
-              <span id="practiceCountBadge" class="pill ok">Practiced: 0×</span>
-              <span id="masteryStarsBadge" class="pill"><span class="stars">☆☆☆</span></span>
+            <div class="piano-scroll">
+              <div id="pianoKeys" class="piano-keys" data-keytheme="rainbow"></div>
             </div>
-          </div>
-
-          <div class="kpi-strip">
-            <div class="kpi"><label>Progress</label><div id="kpiStep" class="val">0 / 0</div></div>
-            <div class="kpi"><label>Accuracy</label><div id="kpiAcc" class="val emerald">100%</div></div>
-            <div class="kpi"><label>Tempo</label><div id="kpiBpm" class="val">84</div></div>
-            <div class="kpi"><label>Best BPM</label><div id="kpiBestBpm" class="val amber">—</div></div>
-          </div>
-
-          <div class="stage-wrap">
-            <div class="stage-top">
-              <div class="tutor-banner">
-                <span id="beatPulse" class="beat-pulse listening"></span>
-                <span id="tutorPrompt">Listening — play the first note on your keyboard to record</span>
-              </div>
-              <div style="display:flex;gap:6px;">
-                <button id="btnRestartRun" class="btn-sm" title="Restart current exercise">↺ Restart</button>
-                <button id="btnLogManualRep" class="btn-sm btn-emerald" title="Manually count a completed practice rep">+1 Rep</button>
-              </div>
-            </div>
-
-            <!-- Cascade View (Vertical Falling Note Blocks) -->
-            <div id="cascadeStage" class="cascade-stage" aria-label="Cascade View"></div>
-
-            <!-- Compact Root-to-Root Ping-Pong Step Cards View -->
-            <div id="stepRibbon" class="step-ribbon" style="display:none;" aria-label="Root-to-Root Step Cards View"></div>
-
-            <div class="progress-track"><div id="tutorProgressFill" class="progress-fill"></div></div>
-          </div>
-
-          <div class="autobpm-bar">
-            <label><input id="chkAutoBpm" type="checkbox" checked /><strong>Auto-BPM Step-Up</strong></label>
-            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-              <span>+<input id="inpBpmStep" type="number" min="1" max="20" value="5" /> BPM on ≥90%</span>
-              <span>Max <input id="inpBpmMax" type="number" min="60" max="200" value="130" /></span>
-              <label><input id="chkShowFingers" type="checkbox" checked /> Finger Numbers</label>
-            </div>
-          </div>
-        </section>
-      </div>
-
-      <!-- FULL-WIDTH ILLUMINATED KEYBOARD -->
-      <section class="card piano-dock">
-        <div class="card-head" style="margin-bottom:0;">
-          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-            <div class="piano-bezel-dots" title="Hardware Indicators">
-              <span class="bezel-dot power"></span>
-              <span class="bezel-dot bt"></span>
-              <span class="bezel-dot"></span>
-              <span class="bezel-dot"></span>
-            </div>
-            <h2 class="card-title">Dhwani • Illuminated Keyboard</h2>
-            <span id="activeNotesReadout" class="pill kbd-readout-pill">Keys: —</span>
-            <span id="liveChordPill" class="pill ivory-pill kbd-chord-pill" title="Live detected chord from played notes">Chord: —</span>
-            <span id="arpKeyLegend" class="pill arp-legend-pill" style="display:none;" title="Arpeggio badges: amber #1 = note hit order, circle = finger">
-              <span class="leg-seq">#1</span> Order <span class="leg-sep">·</span> <span class="leg-f">R1</span> Finger
-            </span>
-            <span id="nextTargetHint" class="pill warn" style="display:none;">Next: —</span>
-          </div>
-          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-            <div class="seg-group" id="keyThemeSeg" title="Key illumination style">
-              <button class="seg-btn active" data-ktheme="rainbow">Rainbow</button>
-              <button class="seg-btn" data-ktheme="scale">Scale &amp; Root</button>
-              <button class="seg-btn" data-ktheme="ebony">Ebony &amp; Ivory</button>
-            </div>
-          </div>
-        </div>
-        <div class="piano-scroll">
-          <div id="pianoKeys" class="piano-keys" data-keytheme="rainbow"></div>
-        </div>
-      </section>
-
+          </section>
         </div><!-- /.practice-main -->
 
-        <!-- RIGHT COLUMN: TOP-TO-BOTTOM LESSON GUIDE, WIKIPEDIA HISTORY, POPULAR SONGS & CITATIONS -->
+        <!-- RIGHT COLUMN: ROOMY LESSON GUIDE, WIKIPEDIA HISTORY, POPULAR SONGS & CITATIONS -->
         <aside class="card guide-sidebar" aria-label="Lesson Guide, History and Verified Technique">
           <div class="guide-sidebar-head">
             <h2 class="card-title">Lesson Guide, History &amp; Verified Technique</h2>
@@ -284,12 +310,12 @@
 
           <div id="techniqueTip" class="small-hint guide-tip"></div>
 
-          <div class="field">
+          <div class="field guide-section-field">
             <label>Interval Steps</label>
             <div id="intervalStrip" class="interval-strip"></div>
           </div>
 
-          <div class="field">
+          <div class="field guide-section-field">
             <label id="chordRowLabel">Diatonic Chords (Hover to preview • Click to play)</label>
             <div id="chordRow" class="chord-row"></div>
           </div>
@@ -313,7 +339,7 @@
       </div><!-- /.practice-layout -->
     </section>
 
-    <!-- ==================== VIEW 2: BROWSE (FULL CATALOG) ==================== -->
+    <!-- ==================== VIEW 2: BROWSE (2-COLUMN EDITORIAL DIRECTORY) ==================== -->
     <section id="view-library" class="view-panel">
       <div class="browse-shell">
         <div class="browse-header">
@@ -322,13 +348,14 @@
               <button class="seg-btn active" data-lib="scale">Scales <span class="seg-count" id="cntScales">0</span></button>
               <button class="seg-btn" data-lib="chord">Chords <span class="seg-count" id="cntChords">0</span></button>
               <button class="seg-btn" data-lib="arpeggio">Arpeggios <span class="seg-count" id="cntArps">0</span></button>
+              <button class="seg-btn" data-lib="song">Songs &amp; Pieces <span class="seg-count" id="cntSongs">0</span></button>
             </div>
             <div class="browse-search-wrap">
               <svg class="browse-search-ico" viewBox="0 0 20 20" fill="none" aria-hidden="true">
                 <circle cx="9" cy="9" r="6" stroke="currentColor" stroke-width="1.6"/>
                 <path d="M13.6 13.6L17.2 17.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
               </svg>
-              <input id="inpLibSearch" class="lib-search" type="search" placeholder="Search scales, chords, eras, ragas, maqams…" autocomplete="off" />
+              <input id="inpLibSearch" class="lib-search" type="search" placeholder="Search scales, chords, songs, composers, ragas…" autocomplete="off" />
             </div>
           </div>
           <div class="browse-cat-bar">
@@ -351,7 +378,7 @@
 
         <div class="file-banner">
           <div>
-            <strong style="font-size:0.88rem;display:block;margin-bottom:3px;color:var(--ivory);">Local Progress File (User-Chosen Location)</strong>
+            <strong style="font-size:0.9rem;display:block;margin-bottom:4px;color:var(--ivory);">Local Progress File (User-Chosen Location)</strong>
             <span id="filePathInfo" class="small-hint">Choose a local file to auto-save your practice counts, BPM records, and session history on disk.</span>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
@@ -362,7 +389,7 @@
           </div>
         </div>
 
-        <div class="prog-grid" style="margin-top:14px;">
+        <div class="prog-grid" style="margin-top:16px;">
           <div class="kpi"><label>Total Practice Reps</label><div id="statTotalReps" class="val">0</div></div>
           <div class="kpi"><label>Unique Items Practiced</label><div id="statUnique" class="val">0</div></div>
           <div class="kpi"><label>Daily Streak</label><div id="statStreak" class="val emerald">0 days</div></div>
@@ -372,7 +399,7 @@
 
       <div class="card">
         <div class="card-head">
-          <h2 class="card-title">Practiced Scales, Chords &amp; Arpeggios</h2>
+          <h2 class="card-title">Practiced Scales, Chords, Arpeggios &amp; Songs</h2>
           <button id="btnResetProgress" class="btn-sm btn-danger">Reset All Progress</button>
         </div>
         <div class="prog-table-wrap">
@@ -399,196 +426,343 @@
         <div id="historyList" class="small-hint">No practice sessions logged yet.</div>
       </div>
     </section>
+
+    <!-- ==================== VIEW 4: SETTINGS TAB (CLEAN CATEGORIZED WORKSPACE) ==================== -->
+    <section id="view-settings" class="view-panel">
+      <div class="settings-shell">
+        <aside class="card settings-nav" aria-label="Settings Categories">
+          <div class="settings-nav-title">Settings</div>
+          <button class="settings-nav-btn active" data-scat="hardware">
+            <span class="snav-ico" aria-hidden="true">🎹</span>
+            <span><strong>Hardware &amp; Key Lights</strong><small>ROLI MIDI, LEDs &amp; Palettes</small></span>
+          </button>
+          <button class="settings-nav-btn" data-scat="audio">
+            <span class="snav-ico" aria-hidden="true">♪</span>
+            <span><strong>Audio &amp; Practice Feel</strong><small>Humanize, Instruments &amp; Auto-BPM</small></span>
+          </button>
+          <button class="settings-nav-btn" data-scat="reaper">
+            <span class="snav-ico" aria-hidden="true">⚡</span>
+            <span><strong>REAPER Bridge &amp; DAW</strong><small>Native CLAP/VST3 &amp; Virtual MIDI</small></span>
+          </button>
+          <button class="settings-nav-btn" data-scat="appearance">
+            <span class="snav-ico" aria-hidden="true">🎨</span>
+            <span><strong>Themes &amp; Background</strong><small>Light Mode, Fluid Prism &amp; Custom JSON</small></span>
+          </button>
+          <button class="settings-nav-btn" data-scat="storage">
+            <span class="snav-ico" aria-hidden="true">💾</span>
+            <span><strong>Data &amp; Standards</strong><small>Obsidian Auto-Save &amp; Fingering Refs</small></span>
+          </button>
+        </aside>
+
+        <div class="settings-content">
+          <!-- CATEGORY 1: HARDWARE & KEY LIGHTS -->
+          <div class="settings-pane active" data-spane="hardware">
+            <div class="card settings-card">
+              <div class="card-head">
+                <div>
+                  <h2 class="card-title">ROLI Piano / LUMI Key-Light Controller</h2>
+                  <p class="settings-sub">RAM-only per-key RGB565 with automatic multi-tab LED leadership arbitration so open tabs never clash.</p>
+                </div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                  <button id="btnPushLights" class="btn-ivory">💡 Sync Lights</button>
+                  <button id="btnClearLights" class="btn-subtle">Off</button>
+                </div>
+              </div>
+
+              <div class="grid-2">
+                <button id="btnUsbMidi" class="usb-btn">🔌 Connect USB MIDI</button>
+                <button id="btnBleMidi" class="bt-btn">ᛒ Connect Web BLE MIDI</button>
+              </div>
+
+              <div id="fwMatchBanner" class="fw-banner"></div>
+
+              <div class="grid-2">
+                <div class="field">
+                  <label for="selMidiIn">MIDI Input Port</label>
+                  <select id="selMidiIn"><option value="">— None —</option></select>
+                </div>
+                <div class="field">
+                  <label for="selMidiOut">MIDI Output Port</label>
+                  <select id="selMidiOut"><option value="">— None —</option></select>
+                </div>
+              </div>
+
+              <div class="grid-2">
+                <div class="field">
+                  <label for="selLightProto">Lighting Protocol</label>
+                  <select id="selLightProto">
+                    <option value="roli_sysex">ROLI Per-Key RGB + SysEx (RAM-only)</option>
+                    <option value="blocksd_ws">blocksd WebSocket (Per-Key RGB)</option>
+                    <option value="midi_note">MIDI Note-On Mirror</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="inpDeviceTarget" id="lblDeviceTarget">ROLI Topology Index</label>
+                  <input id="inpDeviceTarget" type="text" value="0" />
+                </div>
+              </div>
+
+              <div class="grid-2">
+                <div class="field">
+                  <label for="selKeyRange">Hardware Keyboard Range</label>
+                  <select id="selKeyRange">
+                    <option value="49">ROLI Piano — 49 Keys (C2–C6)</option>
+                    <option value="24">Piano M / LUMI — 24 Keys (C3–B4)</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="selPalette">
+                    <span>Key-Light Color Palette</span>
+                    <span id="paletteOverrideTag" class="override-tag" style="display:none;">Custom Override</span>
+                  </label>
+                  <div style="display:flex;gap:6px;align-items:center;">
+                    <select id="selPalette" style="flex:1;"></select>
+                    <button id="btnDrawerShufflePalette" class="btn-sm" title="Shuffle color palette">🔀</button>
+                    <button id="btnResetPaletteOverride" class="btn-sm" title="Reset custom color override" style="display:none;">Reset</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="field">
+                <label>Custom Key-Light Color Override (Root / Scale / Play)</label>
+                <div class="color-row">
+                  <label class="color-pick">Root (ID 35) <input id="colRoot" type="color" value="#ff3b5c" /></label>
+                  <label class="color-pick">Scale (ID 34) <input id="colScale" type="color" value="#00c2ff" /></label>
+                  <label class="color-pick">Preview Play <input id="colPlay" type="color" value="#ffffff" /></label>
+                </div>
+              </div>
+
+              <div class="check-row">
+                <label><input id="chkAutoSync" type="checkbox" checked /> Auto-sync scale, root &amp; colors to hardware</label>
+                <label><input id="chkFlashLive" type="checkbox" checked /> Mirror demo/loop notes to hardware LEDs</label>
+                <label><input id="chkMpe" type="checkbox" checked /> MPE multi-channel pitch bend input</label>
+              </div>
+            </div>
+
+            <div class="card settings-card">
+              <div class="card-head" style="margin-bottom:6px;">
+                <h3 class="card-title">Raw MIDI / SysEx Telemetry Log</h3>
+                <button id="btnTestSysEx" class="btn-sm">Push Scale + Colors</button>
+              </div>
+              <div id="hexLog" class="hex-log">Ready. Connect USB MIDI or Web Bluetooth MIDI.</div>
+            </div>
+          </div>
+
+          <!-- CATEGORY 2: AUDIO & PRACTICE FEEL -->
+          <div class="settings-pane" data-spane="audio">
+            <div class="card settings-card">
+              <div class="card-head">
+                <div>
+                  <h2 class="card-title">Audio &amp; Humanized Playback</h2>
+                  <p class="settings-sub">Give Demo, Loop, Chords, and Song previews natural pianist phrasing, metric weighting, and subtle timing breath instead of robotic 100% velocity.</p>
+                </div>
+              </div>
+              <div class="grid-2">
+                <div class="field">
+                  <label for="selTimbre">Built-In Instrument</label>
+                  <select id="selTimbre"></select>
+                </div>
+                <div class="field">
+                  <label for="selHumanizePreset">Playback Humanization Feel</label>
+                  <select id="selHumanizePreset">
+                    <option value="natural">Concert Natural (Recommended)</option>
+                    <option value="expressive">Expressive Rubato</option>
+                    <option value="subtle">Subtle Studio</option>
+                    <option value="strict">Strict Quantized (No Jitter)</option>
+                  </select>
+                </div>
+              </div>
+              <div class="small-hint" id="humanizeDescHint">
+                Shapes downbeats, softens LH accompaniment below RH melody, rolls simultaneous chord voices naturally (10–20ms), and caps peak dynamics cleanly below harsh 100% MIDI velocity.
+              </div>
+            </div>
+
+            <div class="card settings-card">
+              <div class="card-head">
+                <div>
+                  <h2 class="card-title">Practice Progression &amp; Auto-BPM</h2>
+                  <p class="settings-sub">Configure automatic tempo progression after high-accuracy practice completions.</p>
+                </div>
+              </div>
+              <div class="autobpm-bar">
+                <label><input id="chkAutoBpm" type="checkbox" /><strong>Auto-BPM Step-Up</strong></label>
+                <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                  <span>+<input id="inpBpmStep" type="number" min="1" max="20" value="5" /> BPM on ≥90%</span>
+                  <span>Max <input id="inpBpmMax" type="number" min="60" max="200" value="130" /></span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- CATEGORY 3: REAPER BRIDGE & DAW -->
+          <div class="settings-pane" data-spane="reaper">
+            <div class="card settings-card">
+              <div class="card-head">
+                <div>
+                  <h2 class="card-title">REAPER Native Bridge (CLAP / VST3)</h2>
+                  <p class="settings-sub">Drop <strong>Dhwani Bridge</strong> in Slot 1 above any REAPER VST instrument for zero-latency bidirectional MIDI + host BPM sync.</p>
+                </div>
+                <button id="btnTestBridge" class="btn-sm">♪ Test Bridge Note</button>
+              </div>
+              <div id="drawerBridgeStatus" class="fw-banner">Standalone mode (REAPER Bridge not detected on 127.0.0.1:21549).</div>
+              <div class="grid-2">
+                <div class="field">
+                  <label for="inpBridgePort">Bridge WebSocket Port</label>
+                  <input id="inpBridgePort" type="number" min="1024" max="65535" value="21549" />
+                </div>
+                <div class="field">
+                  <label aria-hidden="true">&nbsp;</label>
+                  <button id="btnBridgeConnect">🔌 Connect Bridge</button>
+                </div>
+              </div>
+              <div class="check-row">
+                <label><input id="chkBridgeAutoConnect" type="checkbox" checked /> Auto-connect silently when Dhwani Bridge is active in REAPER</label>
+                <label><input id="chkBridgeAutoMute" type="checkbox" checked /> Auto-mute browser synth while REAPER Bridge is connected</label>
+                <label><input id="chkBridgeBpmSync" type="checkbox" checked /> Sync Dhwani BPM to REAPER host tempo</label>
+              </div>
+            </div>
+
+            <div class="card settings-card">
+              <div class="card-head">
+                <div>
+                  <h2 class="card-title">External Synth / Virtual MIDI Out</h2>
+                  <p class="settings-sub">Optional standalone MIDI port routing for hardware synths or DAWs without the native plugin.</p>
+                </div>
+                <button id="btnTestDawMidi" class="btn-sm">♪ Test DAW Note</button>
+              </div>
+              <div id="dawMidiStatus" class="small-hint">Independent from ROLI LED port.</div>
+              <div class="grid-2">
+                <div class="field">
+                  <label for="selDawMidiOut">DAW / Synth Port</label>
+                  <select id="selDawMidiOut"><option value="">— None (Internal Audio) —</option></select>
+                </div>
+                <div class="field">
+                  <label for="selDawMidiCh">MIDI Channel</label>
+                  <select id="selDawMidiCh">
+                    <option value="1">Ch 1</option><option value="2">Ch 2</option><option value="3">Ch 3</option><option value="4">Ch 4</option>
+                    <option value="5">Ch 5</option><option value="6">Ch 6</option><option value="7">Ch 7</option><option value="8">Ch 8</option>
+                    <option value="9">Ch 9</option><option value="10">Ch 10</option><option value="11">Ch 11</option><option value="12">Ch 12</option>
+                    <option value="13">Ch 13</option><option value="14">Ch 14</option><option value="15">Ch 15</option><option value="16">Ch 16</option>
+                  </select>
+                </div>
+              </div>
+              <div class="check-row">
+                <label><input id="chkDawAutoMute" type="checkbox" checked /> Auto-mute browser synth when DAW MIDI Out is active</label>
+                <label><input id="chkDawMidiThru" type="checkbox" /> Forward live hardware MIDI to DAW (MIDI Thru)</label>
+              </div>
+            </div>
+          </div>
+
+          <!-- CATEGORY 4: APPEARANCE, LIGHT MODE, FLUID BG & VS CODE-STYLE THEME EDITOR -->
+          <div class="settings-pane" data-spane="appearance">
+            <div class="card settings-card">
+              <div class="card-head">
+                <div>
+                  <h2 class="card-title">Color Theme &amp; Fluid Chromatic Background</h2>
+                  <p class="settings-sub">Switch between curated Dark &amp; Light themes and tune the moving chromatic-aberration prism backdrop.</p>
+                </div>
+              </div>
+
+              <div class="grid-2">
+                <div class="field">
+                  <label for="selUiTheme">Active Color Theme</label>
+                  <select id="selUiTheme"></select>
+                </div>
+                <div class="field">
+                  <label for="selFluidBg">Moving Fluid Chromatic Backdrop</label>
+                  <select id="selFluidBg">
+                    <option value="subtle">Subtle Prism (Recommended)</option>
+                    <option value="vivid">Vivid Chromatic Dispersion</option>
+                    <option value="off">Off (Solid Canvas)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div id="themeSwatchRow" class="theme-swatch-grid"></div>
+            </div>
+
+            <div class="card settings-card">
+              <div class="card-head">
+                <div>
+                  <h2 class="card-title">Custom Theme Editor (VS Code–Style JSON &amp; Visual Tokens)</h2>
+                  <p class="settings-sub">Fork any built-in theme, tweak individual surface/typography/prism tokens live, and save or export as a portable <code>.json</code> theme.</p>
+                </div>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                  <button id="btnExportThemeJson" class="btn-sm">⬇ Export JSON</button>
+                  <button id="btnImportThemeJson" class="btn-sm">⬆ Import JSON</button>
+                </div>
+              </div>
+
+              <div class="grid-2">
+                <div class="field">
+                  <label for="inpThemeName">Custom Theme Name</label>
+                  <input id="inpThemeName" type="text" placeholder="e.g. Obsidian Sakura" />
+                </div>
+                <div class="field">
+                  <label for="selThemeBaseType">Base Mode (Contrast &amp; Borders)</label>
+                  <select id="selThemeBaseType">
+                    <option value="dark">Dark Mode</option>
+                    <option value="light">Light Mode</option>
+                  </select>
+                </div>
+              </div>
+
+              <div id="themeEditorTokens" class="theme-token-grid"></div>
+
+              <div class="field">
+                <label for="txtThemeJson">
+                  <span>Theme JSON (Live Editable)</span>
+                  <button id="btnApplyThemeJson" class="btn-sm">Apply JSON</button>
+                </label>
+                <textarea id="txtThemeJson" class="theme-json-area" rows="15" spellcheck="false"></textarea>
+              </div>
+
+              <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:space-between;align-items:center;">
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                  <button id="btnSaveCustomTheme" class="btn-ivory">💾 Save Custom Theme</button>
+                  <button id="btnResetThemeDraft" class="btn-subtle">↺ Reload Current</button>
+                </div>
+                <button id="btnDeleteCustomTheme" class="btn-sm btn-danger" style="display:none;">Delete Custom Theme</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- CATEGORY 5: DATA & FINGERING STANDARDS -->
+          <div class="settings-pane" data-spane="storage">
+            <div class="card settings-card">
+              <div class="card-head">
+                <div>
+                  <h2 class="card-title">Local Data &amp; Obsidian Progress Auto-Save</h2>
+                  <p class="settings-sub">Link a local JSON file (such as inside your Obsidian vault) for automatic 30-second persistence.</p>
+                </div>
+              </div>
+              <div id="drawerFileStatus" class="fw-banner">No local file linked yet (auto-saving to browser storage).</div>
+              <div class="grid-2">
+                <button id="btnDrawerPickFile" class="btn-ivory">💾 Choose Save Location…</button>
+                <button id="btnDrawerOpenFile" class="btn-subtle">📂 Open Progress File…</button>
+              </div>
+              <div class="check-row">
+                <label><input id="chkAutoFileSave" type="checkbox" checked /> Auto-save to linked local file every 30s &amp; after every rep</label>
+              </div>
+            </div>
+
+            <div class="card settings-card">
+              <h2 class="card-title">Fingering Standards &amp; Pedagogical Sources</h2>
+              <div class="small-hint" style="line-height:1.62;">
+                <strong>Tier 1 (✓ ABRSM / Alfred):</strong> Verified 12-key RH/LH tables for Major, Natural/Harmonic/Melodic Minor, Chromatic, and standard Triad/7th inversions.<br>
+                <strong>Tier 2 (↻ Parent Rotation):</strong> Church, Melodic Minor, and Harmonic Minor modes (incl. Maqam Hijaz) rotated from their verified parent scale.<br>
+                <strong>Tier 3 (⚙ Ergonomic Solver):</strong> Dynamic-programming solver keeping thumbs/pinkies off black keys for pentatonics, world scales, and custom polygons.<br>
+                <strong>Repertoire &amp; References:</strong> ROLI Learn classical progression, Pianote, Walk That Bass, Open Music Theory, Ian Ring, and MaqamWorld.
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
   </div>
 
   <input id="hiddenFileInput" type="file" accept=".json,application/json" style="display:none;" />
-
-  <!-- ==================== SLIDE-OUT SETTINGS SIDE MENU ==================== -->
-  <div id="drawerBackdrop" class="drawer-backdrop"></div>
-  <aside id="settingsDrawer" class="settings-drawer" aria-label="Dhwani and MIDI Hardware Settings">
-    <div class="drawer-head">
-      <h2>⚙ Dhwani &amp; Hardware Settings</h2>
-      <button id="btnCloseSettings" class="btn-sm">✕ Close</button>
-    </div>
-
-    <div class="drawer-body">
-      <div class="drawer-section">
-        <div class="card-head" style="margin-bottom:0;">
-          <h3>ROLI Piano / LUMI Key-Light Controller</h3>
-          <div style="display:flex;gap:6px;">
-            <button id="btnPushLights" class="btn-sm btn-ivory" style="padding:5px 12px;">💡 Sync</button>
-            <button id="btnClearLights" class="btn-sm">Off</button>
-          </div>
-        </div>
-
-        <div class="grid-2">
-          <button id="btnUsbMidi" class="usb-btn">🔌 Connect MIDI</button>
-          <button id="btnBleMidi" class="bt-btn">ᛒ Web BLE MIDI</button>
-        </div>
-
-        <div id="fwMatchBanner" class="fw-banner"></div>
-
-        <div class="grid-2">
-          <div class="field">
-            <label for="selMidiIn">MIDI Input Port</label>
-            <select id="selMidiIn"><option value="">— None —</option></select>
-          </div>
-          <div class="field">
-            <label for="selMidiOut">MIDI Output Port</label>
-            <select id="selMidiOut"><option value="">— None —</option></select>
-          </div>
-        </div>
-
-        <div class="grid-2">
-          <div class="field">
-            <label for="selLightProto">Lighting Protocol</label>
-            <select id="selLightProto">
-              <option value="roli_sysex">ROLI Per-Key RGB + SysEx (RAM-only)</option>
-              <option value="blocksd_ws">blocksd WebSocket (Per-Key RGB)</option>
-              <option value="midi_note">MIDI Note-On Mirror</option>
-            </select>
-          </div>
-          <div class="field">
-            <label for="inpDeviceTarget" id="lblDeviceTarget">ROLI Topology Index</label>
-            <input id="inpDeviceTarget" type="text" value="0" />
-          </div>
-        </div>
-
-        <div class="field">
-          <label for="selPalette">
-            <span>Color Palette Library</span>
-            <span id="paletteOverrideTag" class="override-tag" style="display:none;">Custom Override</span>
-          </label>
-          <div style="display:flex;gap:6px;align-items:center;">
-            <select id="selPalette" style="flex:1;"></select>
-            <button id="btnDrawerShufflePalette" class="btn-sm" title="Shuffle color palette">🔀</button>
-            <button id="btnResetPaletteOverride" class="btn-sm" title="Reset custom color override back to palette" style="display:none;">Reset</button>
-          </div>
-        </div>
-
-        <div class="field">
-          <label>Custom Color Override (Root / Scale / Play)</label>
-          <div class="color-row">
-            <label class="color-pick">Root (ID 35) <input id="colRoot" type="color" value="#ff3b5c" /></label>
-            <label class="color-pick">Scale (ID 34) <input id="colScale" type="color" value="#00c2ff" /></label>
-            <label class="color-pick">Preview Play <input id="colPlay" type="color" value="#ffffff" /></label>
-          </div>
-        </div>
-
-        <div class="check-row">
-          <label><input id="chkAutoSync" type="checkbox" checked /> Auto-sync scale, root &amp; colors to hardware</label>
-          <label><input id="chkFlashLive" type="checkbox" checked /> Mirror demo/loop notes to MIDI Out</label>
-          <label><input id="chkMpe" type="checkbox" checked /> MPE multi-channel pitch bend input</label>
-        </div>
-
-        <div class="field">
-          <label>
-            <span>Raw MIDI / SysEx Log</span>
-            <button id="btnTestSysEx" class="btn-sm">Push Scale + Colors</button>
-          </label>
-          <div id="hexLog" class="hex-log">Ready. Connect USB MIDI or Web Bluetooth MIDI.</div>
-        </div>
-      </div>
-
-      <div class="drawer-section">
-        <h3>REAPER Native Bridge (CLAP / VST3)</h3>
-        <div id="drawerBridgeStatus" class="small-hint">Standalone mode (REAPER Bridge not detected on 127.0.0.1:21549).</div>
-        <div class="grid-2">
-          <div class="field">
-            <label for="inpBridgePort">Bridge WebSocket Port</label>
-            <input id="inpBridgePort" type="number" min="1024" max="65535" value="21549" />
-          </div>
-          <div class="field">
-            <label aria-hidden="true">&nbsp;</label>
-            <button id="btnBridgeConnect">🔌 Connect Bridge</button>
-          </div>
-        </div>
-        <div class="check-row">
-          <label><input id="chkBridgeAutoConnect" type="checkbox" checked /> Auto-connect silently when Dhwani Bridge is active in REAPER</label>
-          <label><input id="chkBridgeAutoMute" type="checkbox" checked /> Auto-mute browser synth while REAPER Bridge is connected</label>
-          <label><input id="chkBridgeBpmSync" type="checkbox" checked /> Sync Dhwani BPM to REAPER host tempo</label>
-        </div>
-        <div style="display:flex;gap:8px;align-items:center;justify-content:space-between;">
-          <span class="small-hint">Zero-latency bidirectional MIDI + BPM sync.</span>
-          <button id="btnTestBridge" class="btn-sm">♪ Test Bridge Note</button>
-        </div>
-      </div>
-
-      <div class="drawer-section">
-        <h3>DAW / External Synth MIDI Out (REAPER)</h3>
-        <div id="dawMidiStatus" class="small-hint">Route Demo, Loop, Chords &amp; Virtual Keys directly to REAPER VSTs via a virtual MIDI port (e.g. Midi Through).</div>
-        <div class="grid-2">
-          <div class="field">
-            <label for="selDawMidiOut">DAW / Synth Port</label>
-            <select id="selDawMidiOut"><option value="">— None (Internal Audio) —</option></select>
-          </div>
-          <div class="field">
-            <label for="selDawMidiCh">MIDI Channel</label>
-            <select id="selDawMidiCh">
-              <option value="1">Ch 1</option><option value="2">Ch 2</option><option value="3">Ch 3</option><option value="4">Ch 4</option>
-              <option value="5">Ch 5</option><option value="6">Ch 6</option><option value="7">Ch 7</option><option value="8">Ch 8</option>
-              <option value="9">Ch 9</option><option value="10">Ch 10</option><option value="11">Ch 11</option><option value="12">Ch 12</option>
-              <option value="13">Ch 13</option><option value="14">Ch 14</option><option value="15">Ch 15</option><option value="16">Ch 16</option>
-            </select>
-          </div>
-        </div>
-        <div class="check-row">
-          <label><input id="chkDawAutoMute" type="checkbox" checked /> Auto-mute browser synth when DAW MIDI Out is active</label>
-          <label title="Leave OFF if REAPER already listens directly to your ROLI Piano; turn ON only if REAPER listens solely to the virtual MIDI port"><input id="chkDawMidiThru" type="checkbox" /> Forward live hardware MIDI to DAW (MIDI Thru)</label>
-        </div>
-        <div style="display:flex;gap:8px;align-items:center;justify-content:space-between;">
-          <span class="small-hint">Independent from ROLI LED port.</span>
-          <button id="btnTestDawMidi" class="btn-sm">♪ Test DAW Note</button>
-        </div>
-      </div>
-
-      <div class="drawer-section">
-        <h3>Appearance, Audio &amp; Keyboard</h3>
-        <div class="field">
-          <label for="selUiTheme">Theme</label>
-          <select id="selUiTheme">
-            <option value="ebony">Ebony &amp; Ivory (Obsidian)</option>
-            <option value="classic-blue">Midnight Blue</option>
-          </select>
-        </div>
-        <div class="grid-2">
-          <div class="field">
-            <label for="selTimbre">Instrument</label>
-            <select id="selTimbre"></select>
-          </div>
-          <div class="field">
-            <label for="selKeyRange">Keyboard Range</label>
-            <select id="selKeyRange">
-              <option value="49">ROLI Piano — 49 Keys (C2–C6)</option>
-              <option value="24">Piano M / LUMI — 24 Keys (C3–B4)</option>
-            </select>
-          </div>
-        </div>
-      </div>
-
-      <div class="drawer-section">
-        <h3>Local Data &amp; Progress File</h3>
-        <div id="drawerFileStatus" class="small-hint">No local file linked yet (auto-saving to browser storage).</div>
-        <div class="grid-2">
-          <button id="btnDrawerPickFile" class="btn-ivory" style="padding:7px 12px;">💾 Choose Location…</button>
-          <button id="btnDrawerOpenFile">📂 Open File…</button>
-        </div>
-        <div class="check-row">
-          <label><input id="chkAutoFileSave" type="checkbox" checked /> Auto-save to linked local file every 30s &amp; after every rep</label>
-        </div>
-      </div>
-
-      <div class="drawer-section">
-        <h3>Fingering Standards &amp; Sources</h3>
-        <div class="small-hint" style="line-height:1.45;">
-          <strong>Tier 1 (✓ ABRSM / Alfred):</strong> Verified 12-key RH/LH tables for Major, Natural/Harmonic/Melodic Minor, Chromatic, and standard Triad/7th inversions.<br>
-          <strong>Tier 2 (↻ Parent Rotation):</strong> Church, Melodic Minor, and Harmonic Minor modes (incl. Maqam Hijaz) rotated from their verified parent scale.<br>
-          <strong>Tier 3 (⚙ Ergonomic Solver):</strong> Dynamic-programming solver keeping thumbs/pinkies off black keys for pentatonics, world scales, and custom polygons.<br>
-          <strong>Consistent Backlinks:</strong> Pianote, Walk That Bass / The Jazz Piano Site, Open Music Theory, Ian Ring, and MaqamWorld.
-        </div>
-      </div>
-    </div>
-  </aside>
+  <input id="hiddenThemeInput" type="file" accept=".json,application/json" style="display:none;" />
 
   <div id="toast" class="toast"></div>
   <script type="module" src="./js/main.js"></script>

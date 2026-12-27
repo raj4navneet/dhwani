@@ -1,6 +1,6 @@
 import {
   state, library, NOTE_SHARP, ROLI_RAINBOW,
-  getScaleMeta, getChordMeta, getArpMeta, getActiveRelPcs, getPitchColor,
+  getScaleMeta, getChordMeta, getArpMeta, getPieceMeta, getActiveRelPcs, getPitchColor,
   scaleDegreeToMidi, noteNameMidi, showToast
 } from "./state.js";
 import {
@@ -8,16 +8,44 @@ import {
 } from "./fingering.js";
 import { ensureAudio, playMetroClick } from "./audio.js";
 import { saveBrowserProgress, writeProgressToLinkedFile } from "./storage.js";
+import { humanizeNote } from "./humanize.js";
+import { createAutoHandDetector } from "./hand-detector.js";
+
+export const handDetector = createAutoHandDetector();
+
+let activeHoldState = null; // { stepIdx, reqNotes, startTs, targetMs, timerId, rafId }
+let demoPlaying = false;
 
 let tutorCbs = {
   onTriggerTimedNote: () => {},
   onVisualRefresh: () => {},
   onProgressUpdated: () => {},
-  onTargetNotesChanged: () => {}
+  onTargetNotesChanged: () => {},
+  onHandAutoChanged: () => {}
 };
 
 export function initTutorCallbacks(cbs) {
   tutorCbs = { ...tutorCbs, ...cbs };
+}
+
+export function clearActiveHold() {
+  if (!activeHoldState) return;
+  if (activeHoldState.timerId) clearTimeout(activeHoldState.timerId);
+  if (activeHoldState.rafId && typeof cancelAnimationFrame !== "undefined") {
+    cancelAnimationFrame(activeHoldState.rafId);
+  }
+  activeHoldState = null;
+}
+
+export function stopDemoPlayback() {
+  state.demoTimers.forEach(clearTimeout);
+  state.demoTimers = [];
+  demoPlaying = false;
+  const btn = typeof document !== "undefined" ? document.getElementById("btnDemo") : null;
+  if (btn) {
+    btn.classList.remove("btn-active");
+    btn.textContent = "♪ Demo";
+  }
 }
 
 export function detectLiveChord(midiSet) {
@@ -45,12 +73,20 @@ export function detectLiveChord(midiSet) {
 }
 
 export function getCurrentItemKey() {
+  if (state.practiceMode === "song") {
+    const piece = getPieceMeta(state.pieceId);
+    return `song:${piece ? piece.id : state.pieceId}`;
+  }
   if (state.practiceMode === "chord") return `chord:${state.chordAId}:${state.root}`;
   if (state.practiceMode === "arpeggio") return `arpeggio:${state.arpId}:${state.scaleAId}:${state.root}`;
   return `scale:${state.scaleAId}:${state.root}`;
 }
 
 export function getCurrentItemDisplayName() {
+  if (state.practiceMode === "song") {
+    const piece = getPieceMeta(state.pieceId);
+    return piece ? `${piece.name} — ${piece.composer}` : "Practice Piece";
+  }
   const rootName = NOTE_SHARP[state.root];
   if (state.practiceMode === "chord") {
     const ch = getChordMeta(state.chordAId);
@@ -78,29 +114,87 @@ function updateTutorPrompt(overrideHtml = null) {
   }
   const total = state.tutorSteps.length;
   if (total === 0) {
-    el.textContent = "Listening — play keys on your ROLI Piano";
+    el.textContent = "Listening — play keys on your keyboard";
     return;
   }
   const cur = state.tutorSteps[Math.min(state.tutorIdx, total - 1)];
   const fText = formatStepFingers(cur);
   const fSuffix = fText ? ` (${fText})` : "";
   const arpStepPrefix = state.practiceMode === "arpeggio" ? `<span class="prompt-seq">#${Math.min(state.tutorIdx, total - 1) + 1}</span> ` : "";
+  const holdBadge = cur.requiresHold ? ` <span class="prompt-hold">HOLD ${cur.holdBeats}b</span>` : "";
   if (state.tutorIdx === 0) {
-    el.innerHTML = `Listening — play ${arpStepPrefix}<strong>${cur.label}</strong>${fSuffix} to record`;
+    el.innerHTML = `Listening — play ${arpStepPrefix}<strong>${cur.label}</strong>${fSuffix}${holdBadge} to begin`;
   } else {
-    el.innerHTML = `Recording <strong>${state.practiceMode === "arpeggio" ? `#${state.tutorIdx + 1}` : cur.sub}</strong> • Play <strong>${cur.label}</strong>${fSuffix}`;
+    el.innerHTML = `Playing <strong>${state.practiceMode === "arpeggio" ? `#${state.tutorIdx + 1}` : cur.sub}</strong> • Play <strong>${cur.label}</strong>${fSuffix}${holdBadge}`;
   }
 }
 
+export function buildSongSteps(piece, hand = "both") {
+  if (!piece || !Array.isArray(piece.events) || piece.events.length === 0) return [];
+  const filtered = piece.events.filter(ev => hand === "both" || ev.hand === hand);
+  const source = filtered.length > 0 ? filtered : piece.events;
+  const sorted = [...source].sort((a, b) => (a.beat - b.beat) || (a.midi - b.midi));
+
+  const groups = [];
+  for (const ev of sorted) {
+    const last = groups[groups.length - 1];
+    if (last && Math.abs(ev.beat - last.beat) <= 0.04) {
+      last.events.push(ev);
+    } else {
+      groups.push({ beat: ev.beat, events: [ev] });
+    }
+  }
+
+  const beatsPerBar = parseInt(String(piece.timeSig || "4/4").split("/")[0], 10) || 4;
+  return groups.map((g, idx) => {
+    const notes = [];
+    const fingers = [];
+    let maxDur = 0.5;
+    for (const ev of g.events) {
+      if (!notes.includes(ev.midi)) {
+        notes.push(ev.midi);
+        fingers.push({ midi: ev.midi, f: ev.f || "", hand: ev.hand || (ev.midi < 60 ? "lh" : "rh"), dur: ev.dur || 1 });
+      }
+      if ((ev.dur || 1) > maxDur) maxDur = ev.dur || 1;
+    }
+    const nextGroup = groups[idx + 1];
+    const gapToNext = nextGroup ? Math.max(0.25, nextGroup.beat - g.beat) : maxDur;
+    const effectiveHoldBeats = Math.min(maxDur, gapToNext);
+    const holdNotes = fingers.filter(fg => (fg.dur || 1) >= 1.5).map(fg => fg.midi);
+    const barNum = Math.floor(g.beat / beatsPerBar) + 1;
+    const beatInBar = Math.round((g.beat % beatsPerBar) * 10) / 10 + 1;
+    const label = notes.length <= 2
+      ? notes.map(m => noteNameMidi(m)).join(" + ")
+      : `${noteNameMidi(notes[0])}–${noteNameMidi(notes[notes.length - 1])} (${notes.length})`;
+    return {
+      notes,
+      holdNotes: holdNotes.length ? holdNotes : notes,
+      fingers,
+      beat: g.beat,
+      dur: maxDur,
+      holdBeats: Math.round(effectiveHoldBeats * 10) / 10,
+      requiresHold: effectiveHoldBeats >= 1.5,
+      label,
+      sub: `Bar ${barNum}.${Number.isInteger(beatInBar) ? beatInBar : beatInBar.toFixed(1)}`,
+      stepIndex: idx
+    };
+  });
+}
+
 export function buildTutorSteps() {
+  clearActiveHold();
   const steps = [];
   const sc = getScaleMeta(state.scaleAId);
   const pcs = [...state.scaleAPcs].sort((a, b) => a - b);
-  const useFlats = sc.useFlats;
+  const useFlats = sc ? sc.useFlats : false;
   const lhBase = state.keyCount === 49 ? (state.lhBaseOct ?? 48) : 48;
   const rhBase = state.keyCount === 49 ? (state.rhBaseOct ?? 60) : 60;
 
-  if (state.practiceMode === "scale") {
+  if (state.practiceMode === "song") {
+    const piece = getPieceMeta(state.pieceId);
+    const songSteps = buildSongSteps(piece, state.hand);
+    steps.push(...songSteps);
+  } else if (state.practiceMode === "scale") {
     const fData = generateScaleFingerings(pcs, state.root);
     const ascRel = [...pcs, 12];
     const descRel = [...pcs].reverse();
@@ -115,15 +209,18 @@ export function buildTutorSteps() {
       const notes = [];
       if (state.hand === "rh" || state.hand === "both") {
         notes.push(rhMidi);
-        fingers.push({ midi: rhMidi, f: rhFull[idx] || 1, hand: "rh" });
+        fingers.push({ midi: rhMidi, f: rhFull[idx] || 1, hand: "rh", dur: 0.75 });
       }
       if (state.hand === "lh" || state.hand === "both") {
         notes.push(lhMidi);
-        fingers.push({ midi: lhMidi, f: lhFull[idx] || 5, hand: "lh" });
+        fingers.push({ midi: lhMidi, f: lhFull[idx] || 5, hand: "lh", dur: 0.75 });
       }
       steps.push({
         notes,
         fingers,
+        dur: 0.75,
+        holdBeats: 0.75,
+        requiresHold: false,
         label: state.hand === "both"
           ? `${noteNameMidi(lhMidi, useFlats)} + ${noteNameMidi(rhMidi, useFlats)}`
           : noteNameMidi(notes[0], useFlats),
@@ -148,14 +245,17 @@ export function buildTutorSteps() {
       if (state.hand === "lh" || state.hand === "both") {
         const lhPlay = state.hand === "both" ? [lhBase + state.root] : lhNotes;
         const lhPlayF = state.hand === "both" ? [5] : lhF;
-        lhPlay.forEach((m, i) => { notes.push(m); fingers.push({ midi: m, f: lhPlayF[i] || 5, hand: "lh" }); });
+        lhPlay.forEach((m, i) => { notes.push(m); fingers.push({ midi: m, f: lhPlayF[i] || 5, hand: "lh", dur: 1.5 }); });
       }
       if (state.hand === "rh" || state.hand === "both") {
-        rhNotes.forEach((m, i) => { notes.push(m); fingers.push({ midi: m, f: rhF[i] || 1, hand: "rh" }); });
+        rhNotes.forEach((m, i) => { notes.push(m); fingers.push({ midi: m, f: rhF[i] || 1, hand: "rh", dur: 1.5 }); });
       }
       steps.push({
         notes,
         fingers,
+        dur: 1.5,
+        holdBeats: 1.5,
+        requiresHold: false,
         label: `${NOTE_SHARP[state.root]}${ch.symbol}`,
         sub: invLabels[inv] || `Inv ${inv}`
       });
@@ -170,15 +270,18 @@ export function buildTutorSteps() {
       const fingers = [];
       if (state.hand === "lh" || state.hand === "both") {
         notes.push(lhMidi);
-        fingers.push({ midi: lhMidi, f: arpF.lhF[idx % arpF.lhF.length] || 5, hand: "lh" });
+        fingers.push({ midi: lhMidi, f: arpF.lhF[idx % arpF.lhF.length] || 5, hand: "lh", dur: 0.75 });
       }
       if (state.hand === "rh" || state.hand === "both") {
         notes.push(rhMidi);
-        fingers.push({ midi: rhMidi, f: arpF.rhF[idx % arpF.rhF.length] || 1, hand: "rh" });
+        fingers.push({ midi: rhMidi, f: arpF.rhF[idx % arpF.rhF.length] || 1, hand: "rh", dur: 0.75 });
       }
       steps.push({
         notes,
         fingers,
+        dur: 0.75,
+        holdBeats: 0.75,
+        requiresHold: false,
         label: state.hand === "both"
           ? `${noteNameMidi(lhMidi, useFlats)} + ${noteNameMidi(rhMidi, useFlats)}`
           : noteNameMidi(notes[0], useFlats),
@@ -200,6 +303,7 @@ export function buildTutorSteps() {
 }
 
 export function resetTutorRun() {
+  clearActiveHold();
   pendingOctSwitch = null;
   state.tutorActive = true;
   state.tutorIdx = 0;
@@ -231,43 +335,81 @@ export function renderTutorStage() {
 function renderCascadeStage(el) {
   const showF = document.getElementById("chkShowFingers")?.checked ?? true;
   const isArp = state.practiceMode === "arpeggio";
+  const isSong = state.practiceMode === "song";
   el.innerHTML = `
     <div class="cascade-hitline"></div>
     <div class="cascade-lane-labels">${NOTE_SHARP.map(n => `<span>${n}</span>`).join("")}</div>
   `;
 
-  const visibleCount = 5;
+  const visibleCount = isSong ? 6 : 5;
   const startIdx = Math.min(state.tutorIdx, Math.max(0, state.tutorSteps.length - 1));
+  const stepSpacing = isSong ? 44 : 38;
+
   for (let offset = 0; offset < visibleCount; offset++) {
     const idx = startIdx + offset;
     if (idx >= state.tutorSteps.length) break;
     const st = state.tutorSteps[idx];
-    const bottomPx = 30 + offset * 37;
-    const opacity = Math.max(0.28, 1 - offset * 0.17);
+    const bottomPx = 30 + offset * stepSpacing;
+    const opacity = Math.max(0.28, 1 - offset * 0.14);
     const isCurrent = offset === 0;
 
-    const uniqueFingers = st.fingers.length > 0 ? st.fingers : st.notes.map(m => ({ midi: m, f: "", hand: "rh" }));
-    const renderItems = uniqueFingers.length <= 4 ? uniqueFingers : [uniqueFingers[0], uniqueFingers[uniqueFingers.length - 1]];
+    const uniqueFingers = st.fingers.length > 0 ? st.fingers : st.notes.map(m => ({ midi: m, f: "", hand: m < 60 ? "lh" : "rh", dur: st.dur || 1 }));
+    const renderItems = uniqueFingers.slice(0, 8);
 
+    const pcCounts = new Map();
     renderItems.forEach(fg => {
       const pc = ((fg.midi % 12) + 12) % 12;
-      const leftPct = ((pc + 0.5) / 12) * 100;
+      pcCounts.set(pc, (pcCounts.get(pc) || 0) + 1);
+    });
+
+    renderItems.forEach((fg) => {
+      const pc = ((fg.midi % 12) + 12) % 12;
+      const hasSamePcCollision = (pcCounts.get(pc) || 0) > 1;
+      const collisionShift = hasSamePcCollision ? (fg.hand === "lh" ? -4.8 : 4.8) : 0;
+      const leftPct = ((pc + 0.5) / 12) * 100 + collisionShift;
       const color = state.keyTheme === "ebony" ? "#faf8f4" : (state.keyTheme === "scale" ? getPitchColor(pc) : ROLI_RAINBOW[pc]);
+      const dur = fg.dur || st.dur || 0.75;
+      const isHold = isSong && dur >= 1.5;
+      const holdBarH = isHold ? Math.min(72, Math.max(36, Math.round(dur * 16))) : 0;
+
       const block = document.createElement("div");
-      block.className = "cascade-block" + (isCurrent ? " is-current" : "");
-      block.dataset.idx = idx;
+      block.className = "cascade-block"
+        + (isCurrent ? " is-current" : "")
+        + (isHold ? " is-hold" : "")
+        + (fg.hand === "lh" ? " hand-lh" : " hand-rh");
+      block.dataset.idx = String(idx);
+      block.dataset.midi = String(fg.midi);
       block.style.left = `${Math.max(7, Math.min(93, leftPct))}%`;
       block.style.bottom = `${bottomPx}px`;
       block.style.opacity = String(opacity);
       block.style.background = color;
       block.style.setProperty("--block-color", color);
+      if (hasSamePcCollision) {
+        block.style.zIndex = fg.hand === "rh" ? (isCurrent ? "6" : "4") : (isCurrent ? "5" : "2");
+      }
+      if (isHold) {
+        block.style.height = `${holdBarH}px`;
+      }
 
-      const noteTxt = NOTE_SHARP[pc];
+      const noteTxt = isSong ? noteNameMidi(fg.midi) : NOTE_SHARP[pc];
       const seqTxt = isArp ? `<span class="cb-seq" title="Hit order #${idx + 1}">#${idx + 1}</span>` : "";
       const fTxt = showF && fg.f ? `<span class="cb-f" title="Finger ${fg.hand === "rh" ? "RH" : "LH"}${fg.f}">${fg.hand === "rh" ? "R" : "L"}${fg.f}</span>` : "";
-      block.innerHTML = `${seqTxt}<span>${noteTxt}</span>${fTxt}`;
+      const holdTxt = isHold ? `<span class="cb-hold-tag">${Math.round(dur * 10) / 10}b</span>` : "";
+      const holdFillHtml = isHold ? `<span class="cb-hold-fill"></span>` : "";
+
+      block.innerHTML = `${holdFillHtml}<span class="cb-content">${seqTxt}<span>${noteTxt}</span>${fTxt}${holdTxt}</span>`;
       block.addEventListener("click", () => {
-        st.notes.forEach((m, i) => setTimeout(() => tutorCbs.onTriggerTimedNote(m, 420, 0.8), i * 18));
+        const msPerBeat = 60000 / Math.max(20, state.bpm);
+        st.notes.forEach((m, i) => {
+          const h = humanizeNote({
+            midi: m,
+            chordIndex: i,
+            chordSize: st.notes.length,
+            presetId: state.humanizePreset
+          });
+          const noteDur = Math.max(220, Math.round((dur * msPerBeat * 0.9) * h.durationScale));
+          setTimeout(() => tutorCbs.onTriggerTimedNote(m, noteDur, h.velocity), h.delayMs);
+        });
       });
       el.appendChild(block);
     });
@@ -281,6 +423,24 @@ function renderCascadeStage(el) {
  */
 export function buildCompactStepCards(steps, practiceMode, tutorIdx) {
   if (!steps.length) return [];
+
+  if (practiceMode === "song") {
+    const windowSize = 8;
+    const winStart = Math.max(0, Math.min(steps.length - windowSize, tutorIdx - 1));
+    const slice = steps.slice(winStart, winStart + windowSize);
+    return slice.map((st, offset) => {
+      const idx = winStart + offset;
+      return {
+        step: st,
+        stepIdx: idx,
+        status: idx < tutorIdx ? "done" : (idx === tutorIdx ? "current" : "pending"),
+        isDescending: false,
+        seqLabel: st.requiresHold ? `HOLD ${st.holdBeats}b` : st.sub,
+        seqTitle: st.requiresHold ? `Hold for ${st.holdBeats} beats` : st.sub,
+        subLabel: st.sub
+      };
+    });
+  }
 
   if (practiceMode === "scale") {
     const ascLen = Math.floor((steps.length + 1) / 2);
@@ -672,8 +832,109 @@ export function maybeSwitchDynamicOctave(playedMidi) {
   return false;
 }
 
+function startHoldCountdown(step) {
+  clearActiveHold();
+  const msPerBeat = 60000 / Math.max(20, state.bpm);
+  const targetMs = Math.max(260, Math.min(1800, Math.round((step.holdBeats || 1.5) * msPerBeat * 0.65)));
+  const startTs = performance.now ? performance.now() : Date.now();
+  const stepIdx = state.tutorIdx;
+
+  const paintProgress = () => {
+    if (!activeHoldState || activeHoldState.stepIdx !== stepIdx) return;
+    const now = performance.now ? performance.now() : Date.now();
+    const pct = Math.max(0, Math.min(100, ((now - startTs) / targetMs) * 100));
+    document.querySelectorAll(`.cascade-block[data-idx="${stepIdx}"]`).forEach(b => {
+      b.classList.add("is-holding");
+      const fill = b.querySelector(".cb-hold-fill");
+      if (fill) fill.style.height = `${pct.toFixed(1)}%`;
+    });
+    if (pct < 100 && typeof requestAnimationFrame !== "undefined") {
+      activeHoldState.rafId = requestAnimationFrame(paintProgress);
+    }
+  };
+
+  const timerId = setTimeout(() => {
+    if (!activeHoldState || activeHoldState.stepIdx !== stepIdx) return;
+    clearActiveHold();
+    state.tutorHits++;
+    advanceTutorStep();
+  }, targetMs);
+
+  activeHoldState = {
+    stepIdx,
+    reqNotes: [...(step.holdNotes || step.notes)],
+    startTs,
+    targetMs,
+    timerId,
+    rafId: null
+  };
+  updateTutorPrompt(`Holding <strong>${step.label}</strong> <span class="prompt-hold">HOLD ${step.holdBeats}b…</span>`);
+  paintProgress();
+}
+
+function cancelActiveHoldVisual() {
+  if (!activeHoldState) return;
+  const idx = activeHoldState.stepIdx;
+  clearActiveHold();
+  document.querySelectorAll(`.cascade-block[data-idx="${idx}"]`).forEach(b => {
+    b.classList.remove("is-holding");
+    const fill = b.querySelector(".cb-hold-fill");
+    if (fill) fill.style.height = "0%";
+  });
+  updateTutorPrompt();
+}
+
+export function notifyTutorNoteOff(midi) {
+  handDetector.noteOff(midi);
+  if (!activeHoldState) return;
+  // Sustain pedal (CC64) keeps the hold alive even if fingers lift!
+  if (state.sustainDown) return;
+  if (activeHoldState.reqNotes.includes(midi)) {
+    const stillSatisfied = matchesChordOrGroup(activeHoldState.reqNotes, state.playingMidiNotes);
+    if (!stillSatisfied) cancelActiveHoldVisual();
+  }
+}
+
+export function notifyTutorSustainRelease() {
+  if (!activeHoldState) return;
+  const stillSatisfied = matchesChordOrGroup(activeHoldState.reqNotes, state.playingMidiNotes);
+  if (!stillSatisfied) cancelActiveHoldVisual();
+}
+
 export function evaluateTutorInput(playedMidi) {
-  maybeSwitchDynamicOctave(playedMidi);
+  // 1. Spotless Auto-Hand Detection (Left 2 octaves = LH, Right 2 octaves = RH, bi-manual = Both)
+  if (state.handMode === "auto") {
+    const curStepBefore = state.tutorSteps[state.tutorIdx];
+    const det = handDetector.noteOn(playedMidi, {
+      isRunInProgress: state.tutorIdx > 0,
+      activeTargetMidis: curStepBefore ? curStepBefore.notes : []
+    });
+    if (det.changed && det.hand !== state.hand) {
+      state.hand = det.hand;
+      buildTutorSteps();
+      tutorCbs.onHandAutoChanged(det.hand, det.reason);
+    }
+  }
+
+  // Dynamic edge <-> middle octave targeting for scales/chords/arpeggios
+  if (state.practiceMode !== "song") {
+    maybeSwitchDynamicOctave(playedMidi);
+  }
+  if (state.tutorIdx >= state.tutorSteps.length) return;
+
+  // If a sustained hold note is currently active and the player smoothly moves on to the NEXT step's target,
+  // accept the held note cleanly so fluent rubato playing never jams.
+  if (activeHoldState && activeHoldState.stepIdx === state.tutorIdx) {
+    const nextStep = state.tutorSteps[state.tutorIdx + 1];
+    if (nextStep && nextStep.notes.includes(playedMidi)) {
+      clearActiveHold();
+      state.tutorHits++;
+      advanceTutorStep();
+      // Fall through to evaluate playedMidi against the newly advanced step!
+    } else {
+      return;
+    }
+  }
   if (state.tutorIdx >= state.tutorSteps.length) return;
 
   const step = state.tutorSteps[state.tutorIdx];
@@ -685,8 +946,12 @@ export function evaluateTutorInput(playedMidi) {
     const exactOk = playedMidi === targetMidi;
     const pcFallbackOk = state.keyCount === 24 && (playedMidi % 12) === (targetMidi % 12);
     if (exactOk || pcFallbackOk) {
-      state.tutorHits++;
-      advanceTutorStep();
+      if (state.practiceMode === "song" && step.requiresHold) {
+        startHoldCountdown(step);
+      } else {
+        state.tutorHits++;
+        advanceTutorStep();
+      }
     } else if (isRunInProgress) {
       state.tutorMisses++;
       flashWrongStep();
@@ -697,8 +962,12 @@ export function evaluateTutorInput(playedMidi) {
     const allHeld = matchesChordOrGroup(reqNotes, held);
     const isOneOfTargets = reqNotes.some(req => req === playedMidi || (req % 12) === (playedMidi % 12));
     if (allHeld) {
-      state.tutorHits++;
-      advanceTutorStep();
+      if (state.practiceMode === "song" && step.requiresHold) {
+        startHoldCountdown(step);
+      } else {
+        state.tutorHits++;
+        advanceTutorStep();
+      }
     } else if (isRunInProgress && !isOneOfTargets) {
       state.tutorMisses++;
       flashWrongStep();
@@ -716,6 +985,7 @@ function flashWrongStep() {
 }
 
 function advanceTutorStep() {
+  clearActiveHold();
   state.tutorIdx++;
   if (state.tutorIdx >= state.tutorSteps.length) {
     completeTutorRun(false);
@@ -729,6 +999,7 @@ function advanceTutorStep() {
 }
 
 export function completeTutorRun(manual = false) {
+  clearActiveHold();
   const attempts = state.tutorHits + state.tutorMisses;
   const acc = manual ? 100 : (attempts > 0 ? Math.round((state.tutorHits / attempts) * 100) : 100);
   const completedBpm = state.bpm;
@@ -783,6 +1054,7 @@ function recordPracticeCompletion(acc, bpm) {
       scaleId: state.scaleAId,
       chordId: state.chordAId,
       arpId: state.arpId,
+      pieceId: state.pieceId,
       root: state.root,
       name: getCurrentItemDisplayName(),
       count: 0,
@@ -843,15 +1115,97 @@ export function toggleMetronome() {
 }
 
 export function playDemo() {
-  state.demoTimers.forEach(clearTimeout);
-  state.demoTimers = [];
-  const stepMs = Math.round((60000 / state.bpm) * (state.practiceMode === "chord" ? 1.1 : 0.55));
+  if (demoPlaying) {
+    stopDemoPlayback();
+    return;
+  }
+  stopDemoPlayback();
+  stopMelodyLoop();
+  demoPlaying = true;
+  const btn = typeof document !== "undefined" ? document.getElementById("btnDemo") : null;
+  if (btn) {
+    btn.classList.add("btn-active");
+    btn.textContent = "■ Stop";
+  }
+
+  const msPerBeat = 60000 / Math.max(20, state.bpm);
+
+  // Authentic score-timed humanized playback for Real Songs / Practice Pieces
+  if (state.practiceMode === "song") {
+    const piece = getPieceMeta(state.pieceId);
+    if (!piece || !Array.isArray(piece.events) || piece.events.length === 0) {
+      stopDemoPlayback();
+      return;
+    }
+    const beatsPerBar = parseInt(String(piece.timeSig || "4/4").split("/")[0], 10) || 4;
+    const playEvents = (state.handMode === "auto" || state.hand === "both")
+      ? piece.events
+      : piece.events.filter(ev => ev.hand === state.hand);
+    const activeEvents = playEvents.length > 0 ? playEvents : piece.events;
+    const sorted = [...activeEvents].sort((a, b) => (a.beat - b.beat) || (a.midi - b.midi));
+    let maxEndMs = 0;
+
+    sorted.forEach((ev, idx) => {
+      const startMs = Math.round(ev.beat * msPerBeat);
+      const rawDurMs = Math.max(160, Math.round((ev.dur || 1) * msPerBeat * 0.94));
+      const sameBeatEvents = sorted.filter(x => Math.abs(x.beat - ev.beat) <= 0.04);
+      const chordIdx = sameBeatEvents.indexOf(ev);
+      const h = humanizeNote({
+        midi: ev.midi,
+        stepIndex: idx,
+        totalSteps: sorted.length,
+        beatInBar: ev.beat % beatsPerBar,
+        beatsPerBar,
+        hand: ev.hand,
+        chordIndex: Math.max(0, chordIdx),
+        chordSize: sameBeatEvents.length,
+        isCadence: idx >= sorted.length - 2,
+        presetId: state.humanizePreset
+      });
+      const durMs = Math.max(150, Math.round(rawDurMs * h.durationScale));
+      const fireAt = startMs + h.delayMs;
+      maxEndMs = Math.max(maxEndMs, fireAt + durMs);
+      const t = setTimeout(() => {
+        tutorCbs.onTriggerTimedNote(ev.midi, durMs, h.velocity);
+      }, fireAt);
+      state.demoTimers.push(t);
+    });
+
+    state.demoTimers.push(setTimeout(() => stopDemoPlayback(), maxEndMs + 140));
+    return;
+  }
+
+  // Humanized Demo for Scales, Chords & Arpeggios
+  const stepMs = Math.round(msPerBeat * (state.practiceMode === "chord" ? 1.15 : 0.55));
+  const total = state.tutorSteps.length;
+  let maxEndMs = 0;
+
   state.tutorSteps.forEach((st, idx) => {
-    const t = setTimeout(() => {
-      st.notes.forEach((m, j) => setTimeout(() => tutorCbs.onTriggerTimedNote(m, stepMs * 0.9, 0.8), j * 18));
-    }, idx * stepMs);
-    state.demoTimers.push(t);
+    const isCadence = idx === total - 1;
+    st.notes.forEach((m, j) => {
+      const h = humanizeNote({
+        midi: m,
+        stepIndex: idx,
+        totalSteps: total,
+        beatInBar: (idx * (state.practiceMode === "chord" ? 1 : 0.5)) % 4,
+        beatsPerBar: 4,
+        chordIndex: j,
+        chordSize: st.notes.length,
+        isCadence,
+        presetId: state.humanizePreset
+      });
+      const baseDur = stepMs * (isCadence ? 1.35 : 0.92);
+      const durMs = Math.max(140, Math.round(baseDur * h.durationScale));
+      const fireAt = idx * stepMs + h.delayMs;
+      maxEndMs = Math.max(maxEndMs, fireAt + durMs);
+      const t = setTimeout(() => {
+        tutorCbs.onTriggerTimedNote(m, durMs, h.velocity);
+      }, fireAt);
+      state.demoTimers.push(t);
+    });
   });
+
+  state.demoTimers.push(setTimeout(() => stopDemoPlayback(), maxEndMs + 120));
 }
 
 const MELODY_PATTERN = [
@@ -861,28 +1215,104 @@ const MELODY_PATTERN = [
   { deg: 0, dur: 2 }
 ];
 
+let loopVoiceTimers = [];
+
+export function stopMelodyLoop() {
+  state.loopRunning = false;
+  clearTimeout(state.loopTimer);
+  loopVoiceTimers.forEach(clearTimeout);
+  loopVoiceTimers = [];
+  const btn = typeof document !== "undefined" ? document.getElementById("btnMelodyLoop") : null;
+  if (btn) {
+    btn.classList.remove("btn-active");
+    btn.textContent = "∞ Loop";
+  }
+}
+
 export function toggleMelodyLoop() {
   const btn = document.getElementById("btnMelodyLoop");
   if (state.loopRunning) {
-    state.loopRunning = false;
-    clearTimeout(state.loopTimer);
-    btn.classList.remove("btn-active");
-    btn.textContent = "∞ Loop";
+    stopMelodyLoop();
     return;
   }
+  stopDemoPlayback();
   state.loopRunning = true;
   state.loopStep = 0;
-  btn.classList.add("btn-active");
-  btn.textContent = "■ Stop";
+  if (btn) {
+    btn.classList.add("btn-active");
+    btn.textContent = "■ Stop";
+  }
+
+  let beatCursor = 0;
   const next = () => {
     if (!state.loopRunning) return;
-    const item = MELODY_PATTERN[state.loopStep % MELODY_PATTERN.length];
-    const durMs = item.dur * (60000 / state.bpm);
+    const msPerBeat = 60000 / Math.max(20, state.bpm);
+
+    // In Song mode, loop the active practice piece's grouped steps with per-voice duration & humanized dynamics!
+    if (state.practiceMode === "song" && state.tutorSteps.length > 0) {
+      const piece = getPieceMeta(state.pieceId);
+      const beatsPerBar = parseInt(String(piece?.timeSig || "4/4").split("/")[0], 10) || 4;
+      const idx = state.loopStep % state.tutorSteps.length;
+      const cur = state.tutorSteps[idx];
+      const nxt = state.tutorSteps[(idx + 1) % state.tutorSteps.length];
+      const gapBeats = idx + 1 < state.tutorSteps.length
+        ? Math.max(0.25, (nxt.beat ?? 0) - (cur.beat ?? 0))
+        : Math.max(1.5, cur.dur || 2);
+      const stepWaitMs = Math.round(gapBeats * msPerBeat);
+
+      cur.notes.forEach((m, j) => {
+        const fg = cur.fingers[j];
+        const voiceDurBeats = fg?.dur || cur.dur || 1;
+        const durBaseMs = Math.max(160, Math.round(voiceDurBeats * msPerBeat * 0.92));
+        const h = humanizeNote({
+          midi: m,
+          stepIndex: idx,
+          totalSteps: state.tutorSteps.length,
+          beatInBar: (cur.beat || 0) % beatsPerBar,
+          beatsPerBar,
+          hand: fg ? fg.hand : null,
+          chordIndex: j,
+          chordSize: cur.notes.length,
+          isCadence: idx === state.tutorSteps.length - 1,
+          presetId: state.humanizePreset
+        });
+        const vt = setTimeout(() => {
+          if (state.loopRunning) {
+            tutorCbs.onTriggerTimedNote(m, Math.round(durBaseMs * h.durationScale), h.velocity);
+          }
+        }, h.delayMs);
+        loopVoiceTimers.push(vt);
+      });
+
+      state.loopStep++;
+      state.loopTimer = setTimeout(next, stepWaitMs);
+      return;
+    }
+
+    const patIdx = state.loopStep % MELODY_PATTERN.length;
+    const item = MELODY_PATTERN[patIdx];
+    const durMs = item.dur * msPerBeat;
     const pcs = getActiveRelPcs();
     if (pcs.length > 0) {
       const midi = scaleDegreeToMidi(pcs, state.root, item.deg, 60);
-      tutorCbs.onTriggerTimedNote(midi, durMs * 0.88, 0.82);
+      const h = humanizeNote({
+        midi,
+        stepIndex: patIdx,
+        totalSteps: MELODY_PATTERN.length,
+        beatInBar: beatCursor % 4,
+        beatsPerBar: 4,
+        hand: "rh",
+        isCadence: patIdx === MELODY_PATTERN.length - 1,
+        presetId: state.humanizePreset
+      });
+      const vt = setTimeout(() => {
+        if (state.loopRunning) {
+          tutorCbs.onTriggerTimedNote(midi, Math.round(durMs * 0.88 * h.durationScale), h.velocity);
+        }
+      }, h.delayMs);
+      loopVoiceTimers.push(vt);
     }
+    beatCursor += item.dur;
     state.loopStep++;
     state.loopTimer = setTimeout(next, durMs);
   };

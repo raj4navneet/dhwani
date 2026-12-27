@@ -78,8 +78,24 @@ export function renderCircle() {
   const halfBox = Math.max(228, outermostR + 18);
   svg.setAttribute("viewBox", `${-halfBox} ${-halfBox} ${halfBox * 2} ${halfBox * 2}`);
 
-  const polyStroke = state.keyTheme === "scale" ? state.scaleColor : "#faf8f4";
+  const isLight = typeof document !== "undefined" && document.documentElement?.dataset?.colorMode === "light";
+  const dialFill = isLight ? "var(--stage-bg, #f4f3ee)" : "var(--stage-bg, #0d0e14)";
+  const dialStroke = isLight ? "rgba(18,22,34,0.16)" : "rgba(255,255,255,0.12)";
+  const spokeActive = isLight
+    ? (spider ? "rgba(18,22,34,0.22)" : "rgba(18,22,34,0.15)")
+    : (spider ? "rgba(255,255,255,0.2)" : "rgba(255,255,255,0.14)");
+  const spokeMuted = isLight ? "rgba(18,22,34,0.06)" : "rgba(255,255,255,0.045)";
+  const ringActiveCol = isLight ? "#181920" : "#faf8f4";
+  const ringExtCol = isLight ? "rgba(24,25,32,0.45)" : "rgba(250,248,244,0.45)";
+  const ringRefCol = isLight ? "rgba(24,25,32,0.24)" : "rgba(255,255,255,0.22)";
+  const ringBaseCol = isLight ? "rgba(24,25,32,0.10)" : "rgba(255,255,255,0.08)";
+  const octTxtActive = isLight ? "#111218" : "#ffffff";
+  const octTxtExt = isLight ? "#2a2d3a" : "#faf8f4";
+  const octTxtMuted = isLight ? "#6b7080" : "#71717a";
+  const polyFillA = isLight ? "rgba(24,25,32,0.045)" : "rgba(250,248,244,0.05)";
+  const polyStroke = state.keyTheme === "scale" ? state.scaleColor : (isLight ? "#181920" : "#faf8f4");
   const playCol = state.playColor;
+  const playStrokeContrast = isLight ? "#ffffff" : "#09090b";
 
   let html = `
     <defs>
@@ -88,7 +104,7 @@ export function renderCircle() {
         <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
       </filter>
     </defs>
-    <circle cx="0" cy="0" r="${R}" fill="#0c0c0f" stroke="rgba(255,255,255,0.12)" stroke-width="1.8" />
+    <circle cx="0" cy="0" r="${R}" fill="${dialFill}" stroke="${dialStroke}" stroke-width="1.8" />
   `;
 
   const innerR = octRadius(-1, R);
@@ -96,7 +112,7 @@ export function renderCircle() {
     const p1 = polar(i, innerR);
     const p2 = polar(i, outermostR);
     const inScale = setA.has(i);
-    html += `<line x1="${p1.x.toFixed(1)}" y1="${p1.y.toFixed(1)}" x2="${p2.x.toFixed(1)}" y2="${p2.y.toFixed(1)}" stroke="${inScale ? (spider ? "rgba(255,255,255,0.2)" : "rgba(255,255,255,0.14)") : "rgba(255,255,255,0.045)"}" stroke-width="${inScale ? 1.15 : 0.85}" />`;
+    html += `<line x1="${p1.x.toFixed(1)}" y1="${p1.y.toFixed(1)}" x2="${p2.x.toFixed(1)}" y2="${p2.y.toFixed(1)}" stroke="${inScale ? spokeActive : spokeMuted}" stroke-width="${inScale ? 1.15 : 0.85}" />`;
   }
 
   for (let oct = -1; oct <= maxOct; oct++) {
@@ -105,8 +121,8 @@ export function renderCircle() {
     const isExtended = oct >= 6;
     const isRef = oct === 4;
     const strokeCol = isActiveOct
-      ? "#faf8f4"
-      : isExtended ? "rgba(250,248,244,0.45)" : isRef ? "rgba(255,255,255,0.22)" : "rgba(255,255,255,0.08)";
+      ? ringActiveCol
+      : isExtended ? ringExtCol : isRef ? ringRefCol : ringBaseCol;
     const dash = isExtended ? 'stroke-dasharray="5 4"' : "";
 
     if (spider) {
@@ -116,7 +132,7 @@ export function renderCircle() {
       html += `<circle cx="0" cy="0" r="${rOct}" fill="none" stroke="${strokeCol}" stroke-width="${isActiveOct ? 1.7 : isRef ? 1.2 : 0.9}" ${dash} />`;
     }
     const lblPt = polar(0.5, rOct);
-    html += `<text x="${lblPt.x.toFixed(1)}" y="${(lblPt.y + 3).toFixed(1)}" text-anchor="middle" fill="${isActiveOct ? "#ffffff" : isExtended ? "#faf8f4" : "#71717a"}" font-size="8.5" font-weight="${isActiveOct || isRef ? 700 : 600}" pointer-events="none">C${oct}</text>`;
+    html += `<text x="${lblPt.x.toFixed(1)}" y="${(lblPt.y + 3).toFixed(1)}" text-anchor="middle" fill="${isActiveOct ? octTxtActive : isExtended ? octTxtExt : octTxtMuted}" font-size="8.5" font-weight="${isActiveOct || isRef ? 700 : 600}" pointer-events="none">C${oct}</text>`;
 
     for (const relPc of pcsA) {
       const absPc = (state.root + relPc) % 12;
@@ -124,35 +140,35 @@ export function renderCircle() {
       if (midi < 0 || midi > 127) continue;
       const dotPt = polar(relPc, rOct);
       const dotCol = getPitchColor(absPc);
-      html += `<circle class="ring-dot" data-midi="${midi}" cx="${dotPt.x.toFixed(1)}" cy="${dotPt.y.toFixed(1)}" r="${relPc === 0 ? 3.4 : 2.5}" fill="${dotCol}" opacity="${isActiveOct ? 0.85 : 0.42}" />`;
+      html += `<circle class="ring-dot" data-midi="${midi}" cx="${dotPt.x.toFixed(1)}" cy="${dotPt.y.toFixed(1)}" r="${relPc === 0 ? 3.5 : 2.6}" fill="${dotCol}" opacity="${isActiveOct ? 0.92 : (isLight ? 0.62 : 0.45)}" />`;
     }
   }
 
   if (state.compareOpen && pcsB.length >= 2) {
     const rawPtsB = pcsB.map(p => polar(p, R));
     if (spider) {
-      html += `<path d="${buildWebPath(rawPtsB, 0.28, true)}" fill="rgba(255,176,32,0.08)" stroke="#ffb020" stroke-width="2" stroke-dasharray="7 5" stroke-linejoin="round" pointer-events="none" />`;
+      html += `<path d="${buildWebPath(rawPtsB, 0.28, true)}" fill="rgba(255,176,32,0.10)" stroke="#d97706" stroke-width="2" stroke-dasharray="7 5" stroke-linejoin="round" pointer-events="none" />`;
     } else {
       const ptsB = rawPtsB.map(pt => `${pt.x.toFixed(1)},${pt.y.toFixed(1)}`).join(" ");
-      html += `<polygon points="${ptsB}" fill="rgba(255,176,32,0.08)" stroke="#ffb020" stroke-width="2" stroke-dasharray="7 5" stroke-linejoin="round" pointer-events="none" />`;
+      html += `<polygon points="${ptsB}" fill="rgba(255,176,32,0.10)" stroke="#d97706" stroke-width="2" stroke-dasharray="7 5" stroke-linejoin="round" pointer-events="none" />`;
     }
   }
   if (pcsA.length >= 2) {
     const rawPtsA = pcsA.map(p => polar(p, R));
     if (spider) {
-      html += `<path d="${buildWebPath(rawPtsA, 0.28, true)}" fill="rgba(250,248,244,0.05)" stroke="${polyStroke}" stroke-opacity="0.78" stroke-width="2.2" stroke-linejoin="round" filter="url(#glowSoft)" pointer-events="none" />`;
+      html += `<path d="${buildWebPath(rawPtsA, 0.28, true)}" fill="${polyFillA}" stroke="${polyStroke}" stroke-opacity="0.82" stroke-width="2.2" stroke-linejoin="round" ${isLight ? "" : 'filter="url(#glowSoft)"'} pointer-events="none" />`;
     } else {
       const ptsA = rawPtsA.map(pt => `${pt.x.toFixed(1)},${pt.y.toFixed(1)}`).join(" ");
-      html += `<polygon points="${ptsA}" fill="rgba(250,248,244,0.05)" stroke="${polyStroke}" stroke-opacity="0.72" stroke-width="2.2" stroke-linejoin="round" filter="url(#glowSoft)" pointer-events="none" />`;
+      html += `<polygon points="${ptsA}" fill="${polyFillA}" stroke="${polyStroke}" stroke-opacity="0.78" stroke-width="2.2" stroke-linejoin="round" ${isLight ? "" : 'filter="url(#glowSoft)"'} pointer-events="none" />`;
     }
   }
   if (state.hoverChordPcs && state.hoverChordPcs.length >= 3) {
     const rawPtsC = state.hoverChordPcs.map(p => polar(p, R));
     if (spider) {
-      html += `<path d="${buildWebPath(rawPtsC, 0.28, true)}" fill="rgba(139,92,246,0.26)" stroke="#a78bfa" stroke-width="2.4" stroke-linejoin="round" pointer-events="none" />`;
+      html += `<path d="${buildWebPath(rawPtsC, 0.28, true)}" fill="rgba(139,92,246,0.22)" stroke="#8b5cf6" stroke-width="2.4" stroke-linejoin="round" pointer-events="none" />`;
     } else {
       const ptsC = rawPtsC.map(pt => `${pt.x.toFixed(1)},${pt.y.toFixed(1)}`).join(" ");
-      html += `<polygon points="${ptsC}" fill="rgba(139,92,246,0.26)" stroke="#a78bfa" stroke-width="2.4" stroke-linejoin="round" pointer-events="none" />`;
+      html += `<polygon points="${ptsC}" fill="rgba(139,92,246,0.22)" stroke="#8b5cf6" stroke-width="2.4" stroke-linejoin="round" pointer-events="none" />`;
     }
   }
 
@@ -160,7 +176,7 @@ export function renderCircle() {
     const rel = ((m - state.root) % 12 + 12) % 12;
     const oct = Math.floor(m / 12) - 1;
     const pt = polar(rel, octRadius(oct, R));
-    html += `<circle cx="${pt.x.toFixed(1)}" cy="${pt.y.toFixed(1)}" r="10.5" fill="rgba(255,255,255,0.2)" stroke="${playCol}" stroke-width="2.2" pointer-events="none" />`;
+    html += `<circle cx="${pt.x.toFixed(1)}" cy="${pt.y.toFixed(1)}" r="10.5" fill="${isLight ? "rgba(24,25,32,0.12)" : "rgba(255,255,255,0.2)"}" stroke="${isLight ? "#181920" : playCol}" stroke-width="2.2" pointer-events="none" />`;
   });
 
   const activeRelPcs = new Set();
@@ -171,11 +187,12 @@ export function renderCircle() {
       const oct = Math.floor(m / 12) - 1;
       return polar(rel, octRadius(oct, R));
     });
+    const liveStroke = isLight ? "#181920" : playCol;
     if (spider) {
-      html += `<path d="${buildWebPath(rawLivePts, 0.24, false)}" fill="none" stroke="${playCol}" stroke-width="1.6" stroke-opacity="0.65" pointer-events="none" />`;
+      html += `<path d="${buildWebPath(rawLivePts, 0.24, false)}" fill="none" stroke="${liveStroke}" stroke-width="1.6" stroke-opacity="0.65" pointer-events="none" />`;
     } else {
       const livePts = rawLivePts.map(pt => `${pt.x.toFixed(1)},${pt.y.toFixed(1)}`).join(" ");
-      html += `<polyline points="${livePts}" fill="none" stroke="${playCol}" stroke-width="1.6" stroke-opacity="0.65" pointer-events="none" />`;
+      html += `<polyline points="${livePts}" fill="none" stroke="${liveStroke}" stroke-width="1.6" stroke-opacity="0.65" pointer-events="none" />`;
     }
   }
   sortedPlaying.forEach(m => {
@@ -184,8 +201,8 @@ export function renderCircle() {
     activeRelPcs.add(rel);
     const pt = polar(rel, octRadius(oct, R));
     html += `
-      <circle cx="${pt.x.toFixed(1)}" cy="${pt.y.toFixed(1)}" r="9" fill="none" stroke="${playCol}" stroke-width="1.8" opacity="0.78" pointer-events="none" />
-      <circle cx="${pt.x.toFixed(1)}" cy="${pt.y.toFixed(1)}" r="5.5" fill="${playCol}" stroke="#09090b" stroke-width="1.4" pointer-events="none" />
+      <circle cx="${pt.x.toFixed(1)}" cy="${pt.y.toFixed(1)}" r="9" fill="none" stroke="${isLight ? "#181920" : playCol}" stroke-width="1.8" opacity="0.78" pointer-events="none" />
+      <circle cx="${pt.x.toFixed(1)}" cy="${pt.y.toFixed(1)}" r="5.5" fill="${isLight ? "#181920" : playCol}" stroke="${playStrokeContrast}" stroke-width="1.4" pointer-events="none" />
     `;
   });
 
@@ -197,22 +214,27 @@ export function renderCircle() {
     const isRoot = i === 0;
     const isSounding = activeRelPcs.has(i);
 
-    let fill = "#18181d", stroke = "rgba(255,255,255,0.14)", textCol = "#71717a", r = 17;
+    let fill = isLight ? "#ebe9e2" : "#18181d";
+    let stroke = isLight ? "rgba(18,22,34,0.18)" : "rgba(255,255,255,0.14)";
+    let textCol = isLight ? "#5f6270" : "#71717a";
+    let r = 17;
     if (inA) {
       fill = getPitchColor(absPc);
-      stroke = isRoot ? "#ffffff" : "rgba(255,255,255,0.75)";
+      stroke = isRoot ? (isLight ? "#181920" : "#ffffff") : (isLight ? "rgba(18,22,34,0.45)" : "rgba(255,255,255,0.75)");
       textCol = "#09090b";
       r = isRoot ? 20.5 : 18;
     } else if (inB) {
-      fill = "rgba(255,176,32,0.2)"; stroke = "#ffb020"; textCol = "#fde68a";
+      fill = "rgba(217,119,6,0.18)";
+      stroke = "#d97706";
+      textCol = isLight ? "#92400e" : "#fde68a";
     }
 
     html += `<g class="node-group" data-pc="${i}" transform="translate(${pt.x.toFixed(1)}, ${pt.y.toFixed(1)})">`;
-    if (isSounding) html += `<circle r="${r + 7}" fill="none" stroke="${playCol}" stroke-width="2.2" opacity="0.9"/>`;
-    if (inA && inB) html += `<circle r="${r + 4}" fill="none" stroke="#ffb020" stroke-width="2" stroke-dasharray="4 3"/>`;
+    if (isSounding) html += `<circle r="${r + 7}" fill="none" stroke="${isLight ? "#181920" : playCol}" stroke-width="2.2" opacity="0.9"/>`;
+    if (inA && inB) html += `<circle r="${r + 4}" fill="none" stroke="#d97706" stroke-width="2" stroke-dasharray="4 3"/>`;
     html += `
-      <circle class="node-ring" r="${r}" fill="${isSounding ? playCol : fill}" stroke="${stroke}" stroke-width="${isRoot ? 2.4 : inA ? 1.8 : 1.3}" />
-      <text y="4" text-anchor="middle" fill="${isSounding ? "#09090b" : textCol}" font-size="11" font-weight="800" pointer-events="none">${getNodeLabel(i)}</text>
+      <circle class="node-ring" r="${r}" fill="${isSounding ? (isLight ? "#181920" : playCol) : fill}" stroke="${stroke}" stroke-width="${isRoot ? 2.4 : inA ? 1.8 : 1.3}" />
+      <text y="4" text-anchor="middle" fill="${isSounding ? (isLight ? "#ffffff" : "#09090b") : textCol}" font-size="11" font-weight="800" pointer-events="none">${getNodeLabel(i)}</text>
     </g>`;
   }
 

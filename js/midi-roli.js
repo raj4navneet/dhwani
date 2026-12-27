@@ -27,7 +27,15 @@ const SYSEX_STEP_MS = 45;
 const LF_PING_INTERVAL_MS = 380;
 const LF_CHALLENGE_TIMEOUT_MS = 550;
 
-let callbacks = { onNoteOn: () => {}, onNoteOff: () => {}, onDawOutChanged: () => {} };
+let callbacks = { onNoteOn: () => {}, onNoteOff: () => {}, onDawOutChanged: () => {}, onSustainRelease: () => {} };
+
+function escapeHtml(str) {
+  return String(str ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
 let lastSentScaleArgb = null;
 let lastSentRootArgb = null;
 let lastBoundOutId = "";
@@ -58,6 +66,227 @@ const lfSession = {
   resolveChallenge: null,
   unsupportedPortKey: ""
 };
+
+/* ================= MULTI-TAB HARDWARE LED LEADER ARBITRATION ================= */
+const HW_LEADER_CHANNEL = "dhwani_hw_leader_v1";
+const HW_LEADER_LEASE_KEY = "dhwani_hw_leader_lease_v1";
+const HW_LEADER_TTL_MS = 2600;
+const HW_LEADER_HEARTBEAT_MS = 900;
+
+export function createHardwareLeaderArbiter({
+  tabId = `tab_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+  BroadcastChannelImpl = typeof BroadcastChannel !== "undefined" ? BroadcastChannel : null,
+  storage = typeof localStorage !== "undefined" ? localStorage : null,
+  nowFn = () => Date.now(),
+  onStateChange = () => {}
+} = {}) {
+  let isLeader = true;
+  let otherTabDetected = false;
+  let channel = null;
+  let heartbeatTimer = null;
+  let lastOwnLeaseTs = 0;
+
+  function writeLease() {
+    if (!storage) return;
+    try {
+      const ts = nowFn();
+      lastOwnLeaseTs = ts;
+      storage.setItem(HW_LEADER_LEASE_KEY, JSON.stringify({ tabId, ts }));
+    } catch {}
+  }
+
+  function readLease() {
+    if (!storage) return null;
+    try {
+      const raw = storage.getItem(HW_LEADER_LEASE_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function clearOwnLease() {
+    if (!storage) return;
+    try {
+      const cur = readLease();
+      if (cur && cur.tabId === tabId) storage.removeItem(HW_LEADER_LEASE_KEY);
+    } catch {}
+  }
+
+  function setLeaderState(nextLeader, reason = "") {
+    const changed = nextLeader !== isLeader;
+    isLeader = nextLeader;
+    if (isLeader) {
+      writeLease();
+      if (!heartbeatTimer && typeof setInterval !== "undefined") {
+        heartbeatTimer = setInterval(() => {
+          if (isLeader) writeLease();
+        }, HW_LEADER_HEARTBEAT_MS);
+      }
+    } else if (heartbeatTimer) {
+      clearInterval(heartbeatTimer);
+      heartbeatTimer = null;
+    }
+    if (changed) onStateChange({ isLeader, otherTabDetected, reason });
+  }
+
+  function post(type) {
+    if (!channel) return;
+    try { channel.postMessage({ type, tabId, ts: nowFn() }); } catch {}
+  }
+
+  function handleIncoming(msg) {
+    if (!msg || typeof msg !== "object" || msg.tabId === tabId) return;
+    otherTabDetected = true;
+    if (msg.type === "claim") {
+      setLeaderState(false, "peer-claimed");
+    } else if (msg.type === "release") {
+      // Another tab closed; if this tab is visible, reclaim automatically
+      const visible = typeof document === "undefined" || document.visibilityState !== "hidden";
+      if (visible && !isLeader) {
+        claim("peer-released");
+      } else {
+        onStateChange({ isLeader, otherTabDetected, reason: "peer-released" });
+      }
+    } else if (msg.type === "ping" && isLeader) {
+      post("leader-alive");
+    } else if (msg.type === "leader-alive") {
+      // Peer is already active leader; stay standby unless we explicitly claim
+      const lease = readLease();
+      if (lease && lease.tabId !== tabId && (nowFn() - lease.ts) < HW_LEADER_TTL_MS) {
+        setLeaderState(false, "peer-alive");
+      }
+    }
+  }
+
+  function claim(reason = "focus") {
+    setLeaderState(true, reason);
+    post("claim");
+    return true;
+  }
+
+  function release() {
+    const wasLeader = isLeader;
+    if (heartbeatTimer) { clearInterval(heartbeatTimer); heartbeatTimer = null; }
+    isLeader = false;
+    clearOwnLease();
+    if (wasLeader) post("release");
+  }
+
+  function init() {
+    if (BroadcastChannelImpl) {
+      try {
+        channel = new BroadcastChannelImpl(HW_LEADER_CHANNEL);
+        channel.onmessage = ev => handleIncoming(ev?.data);
+      } catch {
+        channel = null;
+      }
+    }
+    const existing = readLease();
+    const peerFresh = existing && existing.tabId !== tabId && (nowFn() - existing.ts) < HW_LEADER_TTL_MS;
+    if (peerFresh) {
+      otherTabDetected = true;
+    }
+    // New foreground tab claims LED ownership cleanly so the user's active tab always wins
+    const visible = typeof document === "undefined" || document.visibilityState !== "hidden";
+    if (visible || !peerFresh) {
+      claim("init");
+    } else {
+      setLeaderState(false, "init-hidden-standby");
+      post("ping");
+    }
+  }
+
+  function checkExternalLease() {
+    const lease = readLease();
+    if (lease && lease.tabId !== tabId && (nowFn() - lease.ts) < HW_LEADER_TTL_MS) {
+      otherTabDetected = true;
+      // Only yield if the external lease is strictly newer than our own lease (avoids ping-pong dual standby)
+      if (isLeader && Number(lease.ts) > lastOwnLeaseTs) {
+        setLeaderState(false, "storage-lease-taken");
+      }
+    }
+  }
+
+  function destroy() {
+    release();
+    if (channel) {
+      try { channel.close(); } catch {}
+      channel = null;
+    }
+  }
+
+  return {
+    tabId,
+    init,
+    claim,
+    release,
+    destroy,
+    handleIncoming,
+    checkExternalLease,
+    isLeader: () => isLeader,
+    hasOtherTab: () => otherTabDetected
+  };
+}
+
+let hwLeader = null;
+let hwLeaderInitialized = false;
+
+export function isHardwareLeader() {
+  return hwLeader ? hwLeader.isLeader() : true;
+}
+
+export function getHardwareLeaderState() {
+  return {
+    isLeader: isHardwareLeader(),
+    otherTabDetected: hwLeader ? hwLeader.hasOtherTab() : false
+  };
+}
+
+export function claimHardwareLeader(syncNow = true) {
+  const wasLeader = isHardwareLeader();
+  if (hwLeader) hwLeader.claim("manual-claim");
+  updateHwBadge();
+  updateFirmwareBanner();
+  if (syncNow && wasLeader && (state.midiOut || state.bleChar || document.getElementById("selLightProto")?.value === "blocksd_ws")) {
+    scheduleHardwareSync(false, 40);
+  }
+}
+
+export function initHardwareLeaderArbiter() {
+  if (hwLeaderInitialized) return;
+  hwLeaderInitialized = true;
+  hwLeader = createHardwareLeaderArbiter({
+    onStateChange: ({ isLeader, reason }) => {
+      if (!isLeader) {
+        clearTimeout(state.syncDebounceTimer);
+        // Yield gracefully WITHOUT sending END_API_MODE so the active tab keeps uninterrupted RGB
+        teardownLittlefootSession(false);
+        logHex("LED Standby", `Paused hardware LED writes (${reason}) — another Dhwani tab is active.`);
+      } else if (reason === "peer-released" || reason === "focus" || reason === "visibility-visible" || reason === "manual-claim") {
+        if (state.midiOut || state.bleChar || document.getElementById("selLightProto")?.value === "blocksd_ws") {
+          scheduleHardwareSync(false, 80);
+        }
+      }
+      updateHwBadge();
+      updateFirmwareBanner();
+    }
+  });
+  hwLeader.init();
+
+  if (typeof window !== "undefined") {
+    window.addEventListener("focus", () => {
+      if (hwLeader && !hwLeader.isLeader()) {
+        hwLeader.claim("focus");
+      }
+    });
+    window.addEventListener("storage", e => {
+      if (e.key === HW_LEADER_LEASE_KEY && hwLeader) {
+        hwLeader.checkExternalLease();
+      }
+    });
+  }
+}
 
 export function initMidiCallbacks(cbs) {
   callbacks = { ...callbacks, ...cbs };
@@ -330,6 +559,7 @@ async function ensureLittlefootSession(devIdx, keyCount, forceReinit = false) {
 }
 
 function pushLittlefootFrame(clearOnly = false, force = false) {
+  if (!isHardwareLeader()) return false;
   if (!lfSession.active || (!state.midiOut && !state.bleChar)) return false;
 
   const lum = Math.max(10, Math.min(100, Math.round(state.luminosity ?? 100)));
@@ -356,6 +586,7 @@ function pushLittlefootFrame(clearOnly = false, force = false) {
 /* ================= STOCK FALLBACK & OVERLAY HELPERS ================= */
 
 function syncMidiOverlayNotes(forceReassert = false) {
+  if (!isHardwareLeader()) return;
   const proto = document.getElementById("selLightProto")?.value;
   if (proto === "blocksd_ws") {
     sendBlocksdFrame(false);
@@ -414,6 +645,11 @@ function getCustomOverlayMidis() {
 export function updateFirmwareBanner() {
   const el = typeof document !== "undefined" ? document.getElementById("fwMatchBanner") : null;
   if (!el) return;
+  if (!isHardwareLeader()) {
+    el.className = "fw-banner rotated";
+    el.innerHTML = `<strong>⏸ LED Standby (Another Tab Active):</strong> Hardware LED sync is paused here so two open Dhwani instances never overwrite each other's key colors. Click <em>Sync</em> or focus this tab to take control.`;
+    return;
+  }
   const proto = document.getElementById("selLightProto")?.value || "roli_sysex";
   const pcs = getActiveRelPcs();
   const match = findRoliFirmwareMatch(pcs, state.root);
@@ -473,6 +709,15 @@ function sendBlocksdFrame(clearOnly = false) {
 }
 
 export async function syncHardwareLights(clearOnly = false, manualTrigger = false, forceReinit = false) {
+  if (!isHardwareLeader()) {
+    if (manualTrigger) {
+      if (hwLeader) hwLeader.claim("manual-sync");
+      updateHwBadge();
+      updateFirmwareBanner();
+    } else {
+      return;
+    }
+  }
   const mySeq = ++state.syncSeq;
   const proto = document.getElementById("selLightProto").value;
   const targetVal = document.getElementById("inpDeviceTarget").value.trim();
@@ -609,6 +854,7 @@ export async function syncHardwareLights(clearOnly = false, manualTrigger = fals
 }
 
 export function sendLiveNoteFlash(midi, isOn) {
+  if (!isHardwareLeader()) return;
   const proto = document.getElementById("selLightProto")?.value;
   if (proto === "blocksd_ws") {
     sendBlocksdFrame(false);
@@ -715,6 +961,7 @@ function handleMidiBytes(data) {
     } else if ((proto === "roli_sysex" || proto === "midi_note") && getDesiredOverlayNotes().has(d1)) {
       const flashCh = getLiveFlashChannel(proto);
       setTimeout(() => {
+        if (!isHardwareLeader()) return;
         if (getDesiredOverlayNotes().has(d1) && !state.playingMidiNotes.has(d1)) {
           sendRawMidi([0x90 | flashCh, d1, 115]);
         }
@@ -733,6 +980,7 @@ function handleMidiBytes(data) {
     if (!state.sustainDown) {
       releaseVoiceIds(state.sustainedNotes);
       state.sustainedNotes.clear();
+      callbacks.onSustainRelease?.();
     }
   } else if (cmd === 0xB0 && d1 === 1) {
     if (canForwardHardwareToDaw()) sendDawRaw([0xB0 | getDawChannelIndex(), 1, d2]);
@@ -1051,25 +1299,49 @@ export function updateHwBadge() {
   else if (state.midiOut) names.push(state.midiOut.name);
   if (state.bleDevice) names.push(`BLE: ${state.bleDevice.name}`);
   if (names.length > 0) {
-    badge.className = "pill ok clickable";
-    badge.innerHTML = `<span class="led"></span><span>${names.join(" • ")}</span>`;
+    if (!isHardwareLeader()) {
+      badge.className = "pill warn clickable";
+      badge.title = "Another Dhwani tab currently controls keyboard LEDs — click to take LED control";
+      badge.innerHTML = `<span class="led"></span><span>LED Standby</span>`;
+    } else {
+      badge.className = "pill ok clickable";
+      badge.title = "Open Hardware & Key-Light Settings";
+      badge.innerHTML = `<span class="led"></span><span>${escapeHtml(names.join(" • "))}</span>`;
+    }
   } else {
     badge.className = "pill clickable";
+    badge.title = "Open Hardware & Key-Light Settings";
     badge.innerHTML = `<span class="led"></span><span>No Hardware</span>`;
   }
 }
 
-// Cleanly exit RAM-only API mode when leaving/reloading the page, and recover if tab slept >4s
+// Cleanly exit RAM-only API mode ONLY when the active LED leader leaves, and hand off smoothly on visibility change
+let pageLeftHandled = false;
+function handlePageLeave() {
+  if (pageLeftHandled) return;
+  pageLeftHandled = true;
+  sendDawPanic();
+  const wasLeader = isHardwareLeader();
+  if (hwLeader) hwLeader.release();
+  if (wasLeader) teardownLittlefootSession(true);
+}
 if (typeof window !== "undefined") {
-  window.addEventListener("pagehide", () => { sendDawPanic(); teardownLittlefootSession(true); });
-  window.addEventListener("beforeunload", () => { sendDawPanic(); teardownLittlefootSession(true); });
+  window.addEventListener("pagehide", handlePageLeave);
+  window.addEventListener("beforeunload", handlePageLeave);
 }
 if (typeof document !== "undefined") {
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible" && lfSession.active) {
-      const stale = (Date.now() - lfSession.lastAckMs) > 3800;
-      if (stale && document.getElementById("selLightProto")?.value === "roli_sysex") {
-        syncHardwareLights(false, false, true);
+    if (document.visibilityState === "visible") {
+      pageLeftHandled = false;
+      if (hwLeader && !hwLeader.isLeader()) {
+        hwLeader.claim("visibility-visible");
+        return;
+      }
+      if (lfSession.active) {
+        const stale = (Date.now() - lfSession.lastAckMs) > 3800;
+        if (stale && document.getElementById("selLightProto")?.value === "roli_sysex") {
+          scheduleHardwareSync(false, 80);
+        }
       }
     }
   });

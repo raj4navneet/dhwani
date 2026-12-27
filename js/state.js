@@ -26,6 +26,7 @@ export const library = {
   scales: [],
   chords: [],
   arpeggios: [],
+  pieces: [],
   history: { scales: {}, chords: {}, arpeggios: {} },
   wikipedia: { scales: {}, chords: {}, arpeggios: {} },
   songs: { byKey: {}, scales: {}, chords: {}, arpeggios: {} },
@@ -34,20 +35,23 @@ export const library = {
 };
 
 export const state = {
-  activeView: "practice",
-  practiceMode: "scale", // "scale" | "chord" | "arpeggio"
+  activeView: "practice",  // "practice" | "library" | "progress" | "settings"
+  settingsSection: "hardware", // "hardware" | "audio" | "reaper" | "appearance" | "storage"
+  practiceMode: "scale",   // "scale" | "chord" | "arpeggio" | "song"
   root: 0,
   scaleAId: "ionian",
   scaleAPcs: [0,2,4,5,7,9,11],
   chordAId: "maj7",
   inversion: 0,
   arpId: "triad_updown",
+  pieceId: "ode_to_joy",
   compareOpen: false,
   spiderMode: false,
   scaleBId: "dorian",
   scaleBPcs: [0,2,3,5,7,9,10],
   labelMode: "notes",
   timbre: "grand_piano",
+  humanizePreset: "natural", // "natural" | "expressive" | "subtle" | "strict"
   bpm: 84,
   keyCount: 49,
   paletteId: "roli_neon",
@@ -59,12 +63,14 @@ export const state = {
   luminosity: 100,
   keyTheme: "rainbow",     // "rainbow" | "scale" | "ebony"
   notationView: "cascade", // "cascade" | "steps"
-  uiTheme: "ebony",        // "ebony" | "classic-blue"
+  uiTheme: "ebony",        // built-in or custom theme ID
+  fluidBg: "subtle",       // "off" | "subtle" | "vivid"
   hoverChordPcs: null,
   hoverChordMidis: null,
   playingMidiNotes: new Set(),
-  // Tutor (always listening, dynamic edge/middle octave targeting)
-  hand: "rh",
+  // Tutor (always listening, spotless auto-hand + dynamic octave targeting)
+  handMode: "auto",        // "auto" | "lh" | "rh" | "both"
+  hand: "rh",              // effective active hand ("lh" | "rh" | "both")
   lhBaseOct: 48,
   rhBaseOct: 60,
   tutorActive: true,
@@ -80,7 +86,7 @@ export const state = {
   loopStep: 0,
   demoTimers: [],
   // Browse view
-  libType: "scale",
+  libType: "scale",        // "scale" | "chord" | "arpeggio" | "song"
   libCat: "All",
   libQuery: "",
   // Hardware
@@ -111,6 +117,7 @@ export const state = {
 export const getScaleMeta = id => library.scales.find(s => s.id === id) || library.scales[0];
 export const getChordMeta = id => library.chords.find(c => c.id === id) || library.chords[0];
 export const getArpMeta   = id => library.arpeggios.find(a => a.id === id) || library.arpeggios[0];
+export const getPieceMeta = id => library.pieces.find(p => p.id === id) || library.pieces[0];
 
 export function getKeyboardBounds() {
   return state.keyCount === 49 ? { start: 36, count: 49 } : { start: 48, count: 24 };
@@ -120,6 +127,13 @@ export function getActiveRelPcs() {
   if (state.practiceMode === "chord") {
     const ch = getChordMeta(state.chordAId);
     return [...new Set(ch.intervals.map(iv => iv % 12))].sort((a, b) => a - b);
+  }
+  if (state.practiceMode === "song" && library.pieces.length > 0) {
+    const piece = getPieceMeta(state.pieceId);
+    if (piece && piece.scaleId) {
+      const sc = getScaleMeta(piece.scaleId);
+      if (sc && Array.isArray(sc.pcs)) return [...sc.pcs].sort((a, b) => a - b);
+    }
   }
   return [...state.scaleAPcs].sort((a, b) => a - b);
 }

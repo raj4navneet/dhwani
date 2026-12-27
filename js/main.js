@@ -1,6 +1,6 @@
 import {
   state, library, NOTE_SHARP, NOTE_FLAT, BLACK_PCS,
-  getScaleMeta, getChordMeta, getArpMeta, getActiveRelPcs, getKeyboardBounds,
+  getScaleMeta, getChordMeta, getArpMeta, getPieceMeta, getActiveRelPcs, getKeyboardBounds,
   getPitchColor, deriveCompanionHex, scaleDegreeToMidi, showToast
 } from "./state.js";
 import {
@@ -13,7 +13,8 @@ import {
   openProgressFile, applyLoadedProgressJson, updateFileSyncUI
 } from "./storage.js";
 import {
-  initMidiCallbacks, updateFirmwareBanner, scheduleHardwareSync, syncHardwareLights,
+  initMidiCallbacks, initHardwareLeaderArbiter, claimHardwareLeader, isHardwareLeader,
+  updateFirmwareBanner, scheduleHardwareSync, syncHardwareLights,
   sendLiveNoteFlash, setHardwareTargetNotes, setHardwareHoverChordNotes,
   connectUsbMidi, connectBleMidi, bindSelectedMidiPorts,
   sendDawNote, bindDawMidiPort, loadDawMidiPreference, saveDawMidiPreference,
@@ -28,14 +29,24 @@ import { initCircleCallbacks, renderCircle } from "./circle.js";
 import {
   initTutorCallbacks, detectLiveChord, getCurrentItemDisplayName,
   buildTutorSteps, resetTutorRun, renderTutorStage, renderTutorHeaderStats, applyKeyFingersAndTarget,
-  evaluateTutorInput, completeTutorRun, toggleMetronome, playDemo, toggleMelodyLoop
+  evaluateTutorInput, notifyTutorNoteOff, notifyTutorSustainRelease, completeTutorRun, toggleMetronome, playDemo,
+  stopDemoPlayback, toggleMelodyLoop, stopMelodyLoop, handDetector
 } from "./tutor.js";
 import { hydrateWikipediaBox } from "./wikipedia.js";
+import { humanizeNote, humanizeSingleTouch, HUMANIZE_PRESETS } from "./humanize.js";
+import {
+  TOKEN_SCHEMA, getAllThemes, findThemeById, applyThemeToDocument, loadSavedThemeId,
+  saveCustomTheme, deleteCustomTheme, exportThemeJson, parseThemeJson
+} from "./themes.js";
+import {
+  initFluidBackground, setFluidBgIntensity, pulseFluidBg, refreshFluidBgTheme, loadFluidBgPreference
+} from "./fluid-bg.js";
 
 /* ================= NOTE INPUT & TIMED PLAYBACK ================= */
 function onUserNoteOn(midi, velNorm, voiceId) {
   startVoice(voiceId, midi, velNorm);
   state.playingMidiNotes.add(midi);
+  pulseFluidBg(velNorm * 0.42);
   renderPlayingState();
   evaluateTutorInput(midi);
 }
@@ -51,6 +62,7 @@ function onUserNoteOff(midi, voiceId, forceStop = false, keepVisual = false) {
   if (!keepVisual) {
     state.playingMidiNotes.delete(midi);
   }
+  notifyTutorNoteOff(midi);
   renderPlayingState();
 }
 
@@ -71,18 +83,22 @@ function handleArbitratedNoteOff(source, midi, voiceId, flashHw = false, forceCl
   }
 }
 
-function triggerTimedNote(midi, durationMs = 340, velocity = 0.8, sendOut = true) {
+function triggerTimedNote(midi, durationMs = 340, velocity = null, sendOut = true) {
+  const vel = (typeof velocity === "number" && Number.isFinite(velocity))
+    ? velocity
+    : humanizeSingleTouch(midi, state.humanizePreset).velocity;
   const vid = `auto_${midi}_${Math.random()}`;
   const tok = {};
   if (timedNoteTokens.has(midi)) {
     sendDawNote(midi, false, 0);
   }
   timedNoteTokens.set(midi, tok);
-  startVoice(vid, midi, velocity);
-  sendDawNote(midi, true, velocity);
+  startVoice(vid, midi, vel);
+  sendDawNote(midi, true, vel);
   state.playingMidiNotes.add(midi);
+  pulseFluidBg(vel * 0.34);
   renderPlayingState();
-  if (sendOut && document.getElementById("chkFlashLive").checked) sendLiveNoteFlash(midi, true);
+  if (sendOut && document.getElementById("chkFlashLive")?.checked) sendLiveNoteFlash(midi, true);
   setTimeout(() => {
     stopVoice(vid);
     if (timedNoteTokens.get(midi) !== tok) return;
@@ -91,7 +107,7 @@ function triggerTimedNote(midi, durationMs = 340, velocity = 0.8, sendOut = true
     if (!midiArbiter.isNoteHeld(midi)) {
       state.playingMidiNotes.delete(midi);
       renderPlayingState();
-      if (sendOut && document.getElementById("chkFlashLive").checked) sendLiveNoteFlash(midi, false);
+      if (sendOut && document.getElementById("chkFlashLive")?.checked) sendLiveNoteFlash(midi, false);
     }
   }, durationMs);
 }
@@ -158,6 +174,8 @@ function getCitationsForCurrentItem() {
     } else {
       links.push(C.wtbChordScaleVid, C.wtbChordScaleArt, C.pianoteInvArt);
     }
+  } else if (state.practiceMode === "song") {
+    links.push(C.pianoteHandsVid, C.pianoteTechArt, C.pianoteScalesVid);
   } else {
     const id = state.arpId;
     if (id === "alberti") links.push(C.albertiVid, C.pianoteTechArt);
@@ -207,7 +225,26 @@ function renderInspector() {
   let fallbackHistory = "";
   let wikiSlug = "";
 
-  if (state.practiceMode === "scale") {
+  if (state.practiceMode === "song") {
+    const piece = getPieceMeta(state.pieceId);
+    const rhEv = (piece?.events || []).filter(e => e.hand === "rh");
+    const lhEv = (piece?.events || []).filter(e => e.hand === "lh");
+    const holdCount = (piece?.events || []).filter(e => (e.dur || 1) >= 1.5).length;
+    const rhSample = rhEv.slice(0, 8).map(e => e.f || "·").join(" – ") || "—";
+    const lhSample = lhEv.slice(0, 8).map(e => e.f || "·").join(" – ") || "—";
+    fallbackHistory = piece
+      ? `${piece.name} by ${piece.composer} (${piece.key}, ${piece.timeSig} @ ${piece.bpm} BPM). ${piece.desc} Includes ${holdCount} sustained hold-bar note${holdCount === 1 ? "" : "s"} in Cascade.`
+      : "Guided practice piece with sustained Cascade hold bars and LH/RH auto-hand support.";
+    wikiSlug = piece?.wiki || piece?.composer?.replace(/\s+/g, "_") || "Piano_repertoire";
+    badgeEl.className = "source-badge verified";
+    badgeEl.textContent = piece ? `♪ ${piece.level} • ${piece.timeSig} • ${piece.group}` : "♪ Practice Piece";
+    document.getElementById("scaleDescription").innerHTML = piece
+      ? `<strong style="color:var(--ivory);">${escapeHtml(piece.name)}</strong> — ${escapeHtml(piece.composer)}<br>${escapeHtml(piece.desc)}<br><span style="color:var(--muted);">Key: ${escapeHtml(piece.key)} • ${piece.bpm} BPM • ${piece.events.length} notes (${holdCount} sustained holds)</span>`
+      : "Select a practice piece to begin.";
+    document.getElementById("rhFingerSeq").textContent = rhSample;
+    document.getElementById("lhFingerSeq").textContent = lhSample;
+    document.getElementById("techniqueTip").textContent = `Practice Tip: ${piece?.tip || "Hold elongated Cascade bars until the gold ring fills, or flow smoothly into the next note."}`;
+  } else if (state.practiceMode === "scale") {
     const f = generateScaleFingerings(pcs, state.root);
     fallbackHistory = library.history.scales[state.scaleAId] || "Custom 12-tone pitch-class scale crafted on the interactive circle.";
     wikiSlug = library.wikipedia.scales?.[state.scaleAId] || "Scale_(music)";
@@ -257,31 +294,43 @@ function renderInspector() {
   const songsListEl = document.getElementById("popularSongsList");
   const songsHintEl = document.getElementById("songsContextHint");
   if (songsListEl) {
-    const activeId = state.practiceMode === "scale"
-      ? state.scaleAId
-      : state.practiceMode === "chord"
-        ? state.chordAId
-        : state.arpId;
-    const keyLookup = `${state.practiceMode}:${activeId}:${state.root}`;
-    const exactKeySongs = library.songs.byKey?.[keyLookup];
-    const fallbackSongs = state.practiceMode === "scale"
-      ? (library.songs.scales?.[state.scaleAId] || [])
-      : state.practiceMode === "chord"
-        ? (library.songs.chords?.[state.chordAId] || [])
-        : (library.songs.arpeggios?.[state.arpId] || []);
-    const songs = (Array.isArray(exactKeySongs) && exactKeySongs.length > 0) ? exactKeySongs : fallbackSongs;
+    let songs = [];
     const rootDisplay = names[state.root];
 
-    if (songsHintEl) {
-      if (exactKeySongs && exactKeySongs.length > 0) {
-        const modeWord = state.practiceMode === "scale"
-          ? scMeta.name.split(" (")[0]
-          : state.practiceMode === "chord"
-            ? getChordMeta(state.chordAId).symbol || "Major"
-            : getArpMeta(state.arpId).name;
-        songsHintEl.textContent = `In ${rootDisplay} ${modeWord} • Google ↗`;
-      } else {
-        songsHintEl.textContent = `Examples • Google ↗`;
+    if (state.practiceMode === "song") {
+      const piece = getPieceMeta(state.pieceId);
+      const keyLookup = `scale:${state.scaleAId}:${state.root}`;
+      songs = [
+        ...(piece ? [{ title: piece.name, artist: piece.composer, note: `${piece.level} • ${piece.key}`, searchQuery: `${piece.name} ${piece.composer} piano sheet music` }] : []),
+        ...(library.songs.byKey?.[keyLookup] || library.songs.scales?.[state.scaleAId] || []).slice(0, 4)
+      ];
+      if (songsHintEl) songsHintEl.textContent = `Repertoire & ${piece?.key || rootDisplay} • Google ↗`;
+    } else {
+      const activeId = state.practiceMode === "scale"
+        ? state.scaleAId
+        : state.practiceMode === "chord"
+          ? state.chordAId
+          : state.arpId;
+      const keyLookup = `${state.practiceMode}:${activeId}:${state.root}`;
+      const exactKeySongs = library.songs.byKey?.[keyLookup];
+      const fallbackSongs = state.practiceMode === "scale"
+        ? (library.songs.scales?.[state.scaleAId] || [])
+        : state.practiceMode === "chord"
+          ? (library.songs.chords?.[state.chordAId] || [])
+          : (library.songs.arpeggios?.[state.arpId] || []);
+      songs = (Array.isArray(exactKeySongs) && exactKeySongs.length > 0) ? exactKeySongs : fallbackSongs;
+
+      if (songsHintEl) {
+        if (exactKeySongs && exactKeySongs.length > 0) {
+          const modeWord = state.practiceMode === "scale"
+            ? scMeta.name.split(" (")[0]
+            : state.practiceMode === "chord"
+              ? getChordMeta(state.chordAId).symbol || "Major"
+              : getArpMeta(state.arpId).name;
+          songsHintEl.textContent = `In ${rootDisplay} ${modeWord} • Google ↗`;
+        } else {
+          songsHintEl.textContent = `Examples • Google ↗`;
+        }
       }
     }
 
@@ -361,17 +410,23 @@ function renderInspector() {
         state.hoverChordPcs = ch.pcs;
         state.hoverChordMidis = new Set(chordMidis);
         renderPlayingState();
-        if (document.getElementById("chkFlashLive").checked) setHardwareHoverChordNotes(chordMidis);
+        if (document.getElementById("chkFlashLive")?.checked) setHardwareHoverChordNotes(chordMidis);
       });
       btn.addEventListener("mouseleave", () => {
         state.hoverChordPcs = null;
         state.hoverChordMidis = null;
         renderPlayingState();
-        if (document.getElementById("chkFlashLive").checked) setHardwareHoverChordNotes([]);
+        if (document.getElementById("chkFlashLive")?.checked) setHardwareHoverChordNotes([]);
       });
       btn.addEventListener("click", () => {
         chordMidis.forEach((midi, idx) => {
-          setTimeout(() => triggerTimedNote(midi, 900, 0.76), idx * 25);
+          const h = humanizeNote({
+            midi,
+            chordIndex: idx,
+            chordSize: chordMidis.length,
+            presetId: state.humanizePreset
+          });
+          setTimeout(() => triggerTimedNote(midi, Math.round(900 * h.durationScale), h.velocity), h.delayMs);
         });
       });
       chordRow.appendChild(btn);
@@ -450,9 +505,10 @@ function bindVirtualKeyEvents(el, midi) {
     e.preventDefault();
     if (isPressed) return;
     isPressed = true;
-    onUserNoteOn(midi, 0.82, `mouse_${midi}`);
-    sendDawNote(midi, true, 0.82);
-    if (document.getElementById("chkFlashLive").checked) sendLiveNoteFlash(midi, true);
+    const vel = humanizeSingleTouch(midi, state.humanizePreset).velocity;
+    onUserNoteOn(midi, vel, `mouse_${midi}`);
+    sendDawNote(midi, true, vel);
+    if (document.getElementById("chkFlashLive")?.checked) sendLiveNoteFlash(midi, true);
   };
   const up = () => {
     if (!isPressed) return;
@@ -460,7 +516,7 @@ function bindVirtualKeyEvents(el, midi) {
     const keepVisual = midiArbiter.isNoteHeld(midi) || timedNoteTokens.has(midi);
     onUserNoteOff(midi, `mouse_${midi}`, false, keepVisual);
     sendDawNote(midi, false, 0);
-    if (!keepVisual && document.getElementById("chkFlashLive").checked) sendLiveNoteFlash(midi, false);
+    if (!keepVisual && document.getElementById("chkFlashLive")?.checked) sendLiveNoteFlash(midi, false);
   };
   el.addEventListener("pointerdown", down);
   el.addEventListener("pointerup", up);
@@ -516,6 +572,33 @@ function auditionLibraryItem(type, item, btnEl) {
   btnEl.classList.add("playing");
   btnEl.setAttribute("aria-label", "Stop preview");
 
+  if (type === "song" && Array.isArray(item.events) && item.events.length) {
+    const beatMs = 60000 / Math.max(40, item.bpm || 92);
+    const previewEvents = item.events.filter(ev => (ev.beat || 0) < 8);
+    const beatsPerBar = parseInt(String(item.timeSig || "4/4").split("/")[0], 10) || 4;
+    let maxEndMs = 0;
+    previewEvents.forEach((ev, idx) => {
+      const h = humanizeNote({
+        midi: ev.midi,
+        stepIndex: idx,
+        totalSteps: previewEvents.length,
+        beatInBar: (ev.beat || 0) % beatsPerBar,
+        beatsPerBar,
+        hand: ev.hand || (ev.midi < 60 ? "lh" : "rh"),
+        presetId: state.humanizePreset
+      });
+      const startMs = Math.max(0, Math.round((ev.beat || 0) * beatMs + h.delayMs));
+      const durMs = Math.max(150, Math.round((ev.dur || 1) * beatMs * 0.9 * h.durationScale));
+      maxEndMs = Math.max(maxEndMs, startMs + durMs);
+      const t = setTimeout(() => triggerTimedNote(ev.midi, durMs, h.velocity, true), startMs);
+      libAuditionTimers.push(t);
+    });
+    libAuditionTimers.push(setTimeout(() => {
+      if (libAuditionBtn === btnEl) stopLibraryAudition();
+    }, maxEndMs + 120));
+    return;
+  }
+
   const base = 60 + state.root;
   let notes = [];
   let stepMs = 135;
@@ -527,7 +610,7 @@ function auditionLibraryItem(type, item, btnEl) {
     durMs = 220;
   } else if (type === "chord") {
     notes = item.intervals.map(iv => base + iv);
-    stepMs = 48;
+    stepMs = 42;
     durMs = 900;
   } else {
     const refPcs = state.scaleAPcs && state.scaleAPcs.length ? state.scaleAPcs : [0, 2, 4, 5, 7, 9, 11];
@@ -537,11 +620,23 @@ function auditionLibraryItem(type, item, btnEl) {
   }
 
   notes.forEach((midi, idx) => {
-    const t = setTimeout(() => triggerTimedNote(midi, durMs, 0.72, true), idx * stepMs);
+    const h = humanizeNote({
+      midi,
+      stepIndex: idx,
+      totalSteps: notes.length,
+      beatInBar: idx % 4,
+      beatsPerBar: 4,
+      chordIndex: type === "chord" ? idx : 0,
+      chordSize: type === "chord" ? notes.length : 1,
+      isCadence: idx === notes.length - 1,
+      presetId: state.humanizePreset
+    });
+    const onsetMs = Math.max(0, Math.round(idx * stepMs + h.delayMs));
+    const t = setTimeout(() => triggerTimedNote(midi, Math.round(durMs * h.durationScale), h.velocity, true), onsetMs);
     libAuditionTimers.push(t);
   });
 
-  const totalMs = Math.max(0, notes.length - 1) * stepMs + durMs + 60;
+  const totalMs = Math.max(0, notes.length - 1) * stepMs + durMs + 120;
   libAuditionTimers.push(setTimeout(() => {
     if (libAuditionBtn === btnEl) stopLibraryAudition();
   }, totalMs));
@@ -568,6 +663,10 @@ function buildPcStripHtml(pcSet, rootPc, noteTooltip) {
 }
 
 function buildLibrarySignatureHtml(type, it) {
+  if (type === "song") {
+    const holdCount = (it.events || []).filter(ev => (ev.dur || 1) >= 1.5).length;
+    return `<span class="lib-formula">${escapeHtml(it.key || "C Major")} · ${escapeHtml(it.timeSig || "4/4")} · ${it.bpm || 90} BPM</span><span class="lib-steps-meta">${escapeHtml(it.level || "Practice")}${holdCount ? ` · ${holdCount} holds` : ""}</span>`;
+  }
   if (type === "scale") {
     const pcSet = new Set(it.pcs.map(p => ((p % 12) + 12) % 12));
     const notesTip = it.pcs.map(p => NOTE_SHARP[(state.root + p) % 12]).join(" · ");
@@ -592,10 +691,30 @@ function renderLibrary() {
   document.getElementById("cntScales").textContent = library.scales.length;
   document.getElementById("cntChords").textContent = library.chords.length;
   document.getElementById("cntArps").textContent   = library.arpeggios.length;
+  const cntSongsEl = document.getElementById("cntSongs");
+  if (cntSongsEl) cntSongsEl.textContent = library.pieces.length;
 
-  const items = state.libType === "scale" ? library.scales : state.libType === "chord" ? library.chords : library.arpeggios;
-  const histBucket = state.libType === "scale" ? library.history.scales : state.libType === "chord" ? library.history.chords : library.history.arpeggios;
-  const typeNoun = state.libType === "scale" ? "scales" : state.libType === "chord" ? "chords" : "arpeggios";
+  const items = state.libType === "scale"
+    ? library.scales
+    : state.libType === "chord"
+      ? library.chords
+      : state.libType === "song"
+        ? library.pieces
+        : library.arpeggios;
+  const histBucket = state.libType === "scale"
+    ? library.history.scales
+    : state.libType === "chord"
+      ? library.history.chords
+      : state.libType === "song"
+        ? {}
+        : library.history.arpeggios;
+  const typeNoun = state.libType === "scale"
+    ? "scales"
+    : state.libType === "chord"
+      ? "chords"
+      : state.libType === "song"
+        ? "songs & pieces"
+        : "arpeggios";
 
   const cats = ["All", ...new Set(items.map(x => x.group))];
   if (!cats.includes(state.libCat)) state.libCat = "All";
@@ -617,7 +736,7 @@ function renderLibrary() {
     if (state.libCat !== "All" && it.group !== state.libCat) return false;
     if (!q) return true;
     const h = histBucket[it.id] || "";
-    return (it.name + " " + it.group + " " + (it.desc || "") + " " + (it.symbol || "") + " " + h).toLowerCase().includes(q);
+    return (it.name + " " + it.group + " " + (it.composer || "") + " " + (it.level || "") + " " + (it.key || "") + " " + (it.desc || "") + " " + (it.symbol || "") + " " + h).toLowerCase().includes(q);
   });
 
   const countEl = document.getElementById("libResultCount");
@@ -675,24 +794,32 @@ function renderLibrary() {
       const row = document.createElement("div");
       const isSel = (state.libType === "scale" && state.scaleAId === it.id && state.practiceMode === "scale")
                  || (state.libType === "chord" && state.chordAId === it.id && state.practiceMode === "chord")
-                 || (state.libType === "arpeggio" && state.arpId === it.id && state.practiceMode === "arpeggio");
+                 || (state.libType === "arpeggio" && state.arpId === it.id && state.practiceMode === "arpeggio")
+                 || (state.libType === "song" && state.pieceId === it.id && state.practiceMode === "song");
       row.className = "lib-row" + (isSel ? " selected" : "");
       row.setAttribute("role", "button");
       row.setAttribute("tabindex", "0");
 
-      const keyPrefix = state.libType === "scale" ? `scale:${it.id}:`
-        : state.libType === "chord" ? `chord:${it.id}:` : `arpeggio:${it.id}:`;
+      const keyPrefix = state.libType === "scale"
+        ? `scale:${it.id}:`
+        : state.libType === "chord"
+          ? `chord:${it.id}:`
+          : state.libType === "song"
+            ? `song:${it.id}`
+            : `arpeggio:${it.id}:`;
       const totalForItem = Object.values(state.progress.records)
         .filter(r => r.key.startsWith(keyPrefix))
         .reduce((acc, r) => acc + r.count, 0);
 
       const chordSymHtml = state.libType === "chord"
         ? `<span class="lib-row-symbol">${escapeHtml(NOTE_SHARP[state.root] + (it.symbol || ""))}</span>`
-        : "";
+        : state.libType === "song" && it.composer
+          ? `<span class="lib-row-symbol">${escapeHtml(it.composer)}</span>`
+          : "";
       const activeTagHtml = isSel ? `<span class="lib-row-active-tag">Active</span>` : "";
 
       const histText = histBucket[it.id] || "";
-      const primaryText = `${it.name} ${it.group} ${it.desc || ""} ${it.symbol || ""}`.toLowerCase();
+      const primaryText = `${it.name} ${it.group} ${it.composer || ""} ${it.desc || ""} ${it.symbol || ""}`.toLowerCase();
       const histMatchHtml = (q && !primaryText.includes(q) && histText.toLowerCase().includes(q))
         ? `<div class="lib-row-match">${escapeHtml(histText)}</div>`
         : "";
@@ -700,6 +827,10 @@ function renderLibrary() {
       const practicedHtml = totalForItem > 0
         ? `<span class="lib-practiced${totalForItem >= 5 ? " mastered" : ""}" title="Completed ${totalForItem}×">${totalForItem}×</span>`
         : "";
+
+      const previewTitle = state.libType === "song"
+        ? `Preview ${it.name}`
+        : `Preview in ${NOTE_SHARP[state.root]}`;
 
       row.innerHTML = `
         <div class="lib-row-main">
@@ -716,7 +847,7 @@ function renderLibrary() {
         </div>
         <div class="lib-row-actions">
           ${practicedHtml}
-          <button type="button" class="lib-audition-btn" title="Preview in ${escapeHtml(NOTE_SHARP[state.root])}" aria-label="Preview sound">${playSvg}</button>
+          <button type="button" class="lib-audition-btn" title="${escapeHtml(previewTitle)}" aria-label="Preview sound">${playSvg}</button>
           <span class="lib-row-arrow" aria-hidden="true">→</span>
         </div>
       `;
@@ -731,20 +862,25 @@ function renderLibrary() {
 
       const openItem = () => {
         stopLibraryAudition();
-        setPracticeMode(state.libType);
-        if (state.libType === "scale") {
-          state.scaleAId = it.id;
-          state.scaleAPcs = [...it.pcs];
-          document.getElementById("selScaleA").value = it.id;
-        } else if (state.libType === "chord") {
-          state.chordAId = it.id;
-          document.getElementById("selChordA").value = it.id;
+        if (state.libType === "song") {
+          state.pieceId = it.id;
+          setPracticeMode("song");
         } else {
-          state.arpId = it.id;
-          document.getElementById("selArpPattern").value = it.id;
+          setPracticeMode(state.libType);
+          if (state.libType === "scale") {
+            state.scaleAId = it.id;
+            state.scaleAPcs = [...it.pcs];
+            document.getElementById("selScaleA").value = it.id;
+          } else if (state.libType === "chord") {
+            state.chordAId = it.id;
+            document.getElementById("selChordA").value = it.id;
+          } else {
+            state.arpId = it.id;
+            document.getElementById("selArpPattern").value = it.id;
+          }
+          renderAll(true, 30);
         }
         switchView("practice");
-        renderAll(true, 30);
         showToast(`Loaded: ${it.name}`);
       };
 
@@ -775,24 +911,37 @@ function renderProgressView() {
   const tbody = document.getElementById("progTableBody");
   tbody.innerHTML = "";
   if (recs.length === 0) {
-    tbody.innerHTML = '<tr><td colspan="8" class="small-hint">Complete a practice run (or click +1 Rep) to track scales, chords, and arpeggios here.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="8" class="small-hint">Complete a practice run (or click +1 Rep) to track scales, chords, arpeggios, and songs here.</td></tr>';
   } else {
     recs.forEach(r => {
       const tr = document.createElement("tr");
       const h = r.hands || { rh: 0, lh: 0, both: 0 };
+      const rootIdx = Math.max(0, Math.min(11, parseInt(r.root, 10) || 0));
+      const countNum = Math.max(0, Number(r.count) || 0);
+      const rhNum = Math.max(0, Number(h.rh) || 0);
+      const lhNum = Math.max(0, Number(h.lh) || 0);
+      const bothNum = Math.max(0, Number(h.both) || 0);
+      const bpmNum = Number(r.bestBpm);
+      const accNum = Number(r.lastAcc);
       tr.innerHTML = `
-        <td><strong>${r.name}</strong></td>
-        <td style="text-transform:capitalize;">${r.mode}</td>
-        <td>${NOTE_SHARP[r.root || 0]}</td>
-        <td><strong style="color:var(--ivory);">${r.count}×</strong></td>
-        <td>${h.rh || 0} / ${h.lh || 0} / ${h.both || 0}</td>
-        <td>${r.bestBpm ? `${r.bestBpm} BPM` : "—"}</td>
-        <td>${r.lastAcc ?? "—"}%</td>
+        <td><strong>${escapeHtml(r.name)}</strong></td>
+        <td style="text-transform:capitalize;">${escapeHtml(r.mode)}</td>
+        <td>${escapeHtml(NOTE_SHARP[rootIdx])}</td>
+        <td><strong style="color:var(--ivory);">${countNum}×</strong></td>
+        <td>${rhNum} / ${lhNum} / ${bothNum}</td>
+        <td>${Number.isFinite(bpmNum) && bpmNum > 0 ? `${Math.round(bpmNum)} BPM` : "—"}</td>
+        <td>${Number.isFinite(accNum) ? `${Math.round(accNum)}%` : "—"}</td>
         <td><button class="btn-sm btn-ivory" style="padding:4px 11px;">Practice</button></td>
       `;
       tr.querySelector("button").addEventListener("click", () => {
+        if (r.mode === "song" && r.pieceId) {
+          state.pieceId = r.pieceId;
+          setPracticeMode("song");
+          switchView("practice");
+          return;
+        }
         setPracticeMode(r.mode || "scale");
-        state.root = r.root || 0;
+        state.root = rootIdx;
         document.getElementById("selRoot").value = state.root;
         if (r.scaleId) {
           state.scaleAId = r.scaleId;
@@ -819,10 +968,12 @@ function renderProgressView() {
     histEl.textContent = "No practice sessions logged yet.";
   } else {
     histEl.innerHTML = prog.history.slice(0, 20).map(h => {
-      const dt = new Date(h.ts).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
-      return `<div style="padding:6px 0;border-bottom:1px solid rgba(255,255,255,0.06);display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;">
-        <span><strong style="color:var(--ivory);">${h.name}</strong> (${h.hand})</span>
-        <span>${h.bpm} BPM • ${h.acc}% • ${dt}</span>
+      const dt = escapeHtml(new Date(h.ts).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }));
+      const hBpm = Math.round(Number(h.bpm) || 0);
+      const hAcc = Math.round(Number(h.acc) || 0);
+      return `<div style="padding:6px 0;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+        <span><strong style="color:var(--ivory);">${escapeHtml(h.name)}</strong> (${escapeHtml(h.hand)})</span>
+        <span>${hBpm} BPM • ${hAcc}% • ${dt}</span>
       </div>`;
     }).join("");
   }
@@ -871,6 +1022,24 @@ function populateSelectors() {
   });
   selArp.value = state.arpId;
 
+  const selPiece = document.getElementById("selPiece");
+  if (selPiece) {
+    selPiece.innerHTML = "";
+    [...new Set(library.pieces.map(p => p.group))].forEach(g => {
+      const og = document.createElement("optgroup");
+      og.label = g;
+      library.pieces
+        .filter(p => p.group === g)
+        .forEach(p => og.appendChild(new Option(`${p.name} — ${p.composer} (${p.level})`, p.id)));
+      selPiece.appendChild(og);
+    });
+    if (library.pieces.some(p => p.id === state.pieceId)) selPiece.value = state.pieceId;
+    else if (library.pieces[0]) {
+      state.pieceId = library.pieces[0].id;
+      selPiece.value = state.pieceId;
+    }
+  }
+
   const selRoot = document.getElementById("selRoot");
   selRoot.innerHTML = "";
   NOTE_SHARP.forEach((n, i) => {
@@ -897,7 +1066,9 @@ function populateSelectors() {
   });
 }
 
+/* ================= INSTRUMENT, HUMANIZE & PALETTE PREFERENCES ================= */
 const INSTRUMENT_STORAGE_KEY = "dhwani_instrument_v1";
+const HUMANIZE_STORAGE_KEY = "dhwani_humanize_v1";
 
 function setInstrument(id, { toast = false, persist = true } = {}) {
   const norm = normalizeTimbreId(id);
@@ -921,6 +1092,35 @@ function loadInstrumentPreference() {
     setInstrument(saved || state.timbre, { toast: false, persist: false });
   } catch {
     setInstrument(state.timbre, { toast: false, persist: false });
+  }
+}
+
+const HUMANIZE_HINTS = {
+  natural: "Shapes downbeats, softens LH accompaniment below RH melody, rolls simultaneous chords naturally (10–20ms), and caps peak velocity cleanly below harsh 100%.",
+  expressive: "Wider concert rubato phrasing, pronounced dynamic swells, warmer LH accompaniment, and expressive 22ms chord rolling.",
+  subtle: "Tight studio balance with gentle voice-leading and subtle 4ms human feel — ideal for rhythmic metronome drills.",
+  strict: "Zero timing or velocity jitter with clean balanced output (capped at 82% so DAW instruments never clip harshly)."
+};
+
+function setHumanizePreset(presetId, { persist = true, toast = false } = {}) {
+  const valid = HUMANIZE_PRESETS[presetId] ? presetId : "natural";
+  state.humanizePreset = valid;
+  const sel = document.getElementById("selHumanizePreset");
+  const hint = document.getElementById("humanizeDescHint");
+  if (sel) sel.value = valid;
+  if (hint) hint.textContent = HUMANIZE_HINTS[valid] || HUMANIZE_HINTS.natural;
+  if (persist) {
+    try { localStorage.setItem(HUMANIZE_STORAGE_KEY, valid); } catch {}
+  }
+  if (toast) showToast(`Playback feel: ${HUMANIZE_PRESETS[valid].label}`);
+}
+
+function loadHumanizePreference() {
+  try {
+    const saved = localStorage.getItem(HUMANIZE_STORAGE_KEY);
+    setHumanizePreset(saved || state.humanizePreset, { persist: false, toast: false });
+  } catch {
+    setHumanizePreset(state.humanizePreset, { persist: false, toast: false });
   }
 }
 
@@ -1028,7 +1228,7 @@ function applyPaletteById(id, { syncHw = true, switchToScaleTheme = false, toast
   renderCircle();
   renderTutorStage();
 
-  if (syncHw && document.getElementById("chkAutoSync").checked) {
+  if (syncHw && document.getElementById("chkAutoSync")?.checked) {
     scheduleHardwareSync(false, 40);
   }
   if (toast) showToast(`Palette: ${pal.name}`);
@@ -1042,6 +1242,139 @@ function shufflePalette() {
   applyPaletteById(next.id, { syncHw: true, switchToScaleTheme: true, toast: true });
 }
 
+/* ================= UI THEMES, LIGHT MODE & VS CODE-STYLE EDITOR ================= */
+let themeDraft = null;
+let lastDarkThemeId = "ebony";
+let lastLightThemeId = "ivory-light";
+
+function updateQuickThemeButton(theme) {
+  const btn = document.getElementById("btnQuickThemeMode");
+  if (!btn || !theme) return;
+  const isLight = theme.type === "light";
+  btn.textContent = isLight ? "☾" : "☀";
+  btn.title = isLight ? "Switch to Dark Mode" : "Switch to Light Mode";
+  btn.setAttribute("aria-label", btn.title);
+}
+
+function populateThemeSelectorsAndSwatches() {
+  const all = getAllThemes();
+  const sel = document.getElementById("selUiTheme");
+  if (sel) {
+    sel.innerHTML = "";
+    const darkBuiltins = all.filter(t => t.builtin && t.type === "dark");
+    const lightBuiltins = all.filter(t => t.builtin && t.type === "light");
+    const customThemes = all.filter(t => !t.builtin);
+    const addGroup = (label, list) => {
+      if (!list.length) return;
+      const og = document.createElement("optgroup");
+      og.label = label;
+      list.forEach(t => og.appendChild(new Option(t.name, t.id)));
+      sel.appendChild(og);
+    };
+    addGroup("Dark Themes", darkBuiltins);
+    addGroup("Light Themes", lightBuiltins);
+    addGroup("Custom Themes", customThemes);
+    sel.value = state.uiTheme;
+  }
+
+  const row = document.getElementById("themeSwatchRow");
+  if (!row) return;
+  row.innerHTML = "";
+  all.forEach(t => {
+    const card = document.createElement("button");
+    card.type = "button";
+    card.className = "theme-swatch-card" + (t.id === state.uiTheme ? " active" : "");
+    const c = t.colors;
+    card.innerHTML = `
+      <div class="theme-swatch-preview" aria-hidden="true">
+        <span style="background:${escapeHtml(c.bg)}"></span>
+        <span style="background:${escapeHtml(c.surface)}"></span>
+        <span style="background:${escapeHtml(c.chromaA)}"></span>
+        <span style="background:${escapeHtml(c.chromaB)}"></span>
+        <span style="background:${escapeHtml(c.accent)}"></span>
+      </div>
+      <div class="theme-swatch-meta">
+        <strong>${escapeHtml(t.name)}</strong>
+        <em>${t.builtin ? escapeHtml(t.type) : "custom"}</em>
+      </div>
+    `;
+    card.addEventListener("click", () => selectUiTheme(t.id, { persist: true, toast: true }));
+    row.appendChild(card);
+  });
+}
+
+function renderThemeEditorTokens() {
+  const grid = document.getElementById("themeEditorTokens");
+  if (!grid || !themeDraft) return;
+  grid.innerHTML = "";
+  TOKEN_SCHEMA.forEach(tok => {
+    const item = document.createElement("div");
+    item.className = "theme-token-item";
+    const inputId = `tok_${tok.key}`;
+    const val = themeDraft.colors[tok.key] || "#181820";
+    item.innerHTML = `
+      <label for="${inputId}">
+        <strong>${escapeHtml(tok.label)}</strong>
+        <code>${escapeHtml(tok.cssVar)}</code>
+      </label>
+      <input id="${inputId}" type="color" value="${escapeHtml(val)}" data-tok="${escapeHtml(tok.key)}" />
+    `;
+    const inp = item.querySelector("input");
+    inp.addEventListener("input", e => {
+      themeDraft.colors[tok.key] = e.target.value;
+      applyThemeToDocument(themeDraft, { persist: false });
+      refreshFluidBgTheme();
+      renderCircle();
+      const txt = document.getElementById("txtThemeJson");
+      if (txt) txt.value = exportThemeJson(themeDraft);
+    });
+    grid.appendChild(item);
+  });
+}
+
+function loadThemeIntoEditor(theme) {
+  if (!theme) return;
+  themeDraft = {
+    id: theme.id,
+    name: theme.builtin ? `${theme.name.replace(/\s*\((Dark|Light)\)$/i, "")} Custom` : theme.name,
+    type: theme.type,
+    builtin: Boolean(theme.builtin),
+    colors: { ...theme.colors }
+  };
+  const inpName = document.getElementById("inpThemeName");
+  const selBase = document.getElementById("selThemeBaseType");
+  const txtJson = document.getElementById("txtThemeJson");
+  const delBtn = document.getElementById("btnDeleteCustomTheme");
+  if (inpName) inpName.value = themeDraft.name;
+  if (selBase) selBase.value = themeDraft.type;
+  if (txtJson) txtJson.value = exportThemeJson(themeDraft);
+  if (delBtn) {
+    const isSavedCustom = !theme.builtin && getAllThemes().some(t => !t.builtin && t.id === theme.id);
+    delBtn.style.display = isSavedCustom ? "inline-flex" : "none";
+  }
+  renderThemeEditorTokens();
+}
+
+function selectUiTheme(themeId, { persist = true, toast = false } = {}) {
+  const applied = applyThemeToDocument(themeId, { persist });
+  state.uiTheme = applied.id;
+  if (applied.type === "light") lastLightThemeId = applied.id;
+  else lastDarkThemeId = applied.id;
+  updateQuickThemeButton(applied);
+  populateThemeSelectorsAndSwatches();
+  loadThemeIntoEditor(applied);
+  refreshFluidBgTheme();
+  renderCircle();
+  if (toast) showToast(`Theme: ${applied.name}`);
+}
+
+function toggleQuickLightDark() {
+  const current = findThemeById(state.uiTheme);
+  const nextId = current.type === "light" ? lastDarkThemeId : lastLightThemeId;
+  selectUiTheme(nextId, { persist: true, toast: true });
+}
+
+/* ================= NAVIGATION, MODES & AUTO-HAND UI ================= */
 function switchView(view) {
   if (view !== "library") stopLibraryAudition();
   state.activeView = view;
@@ -1049,22 +1382,85 @@ function switchView(view) {
   document.querySelectorAll(".view-panel").forEach(p => p.classList.toggle("active", p.id === `view-${view}`));
   if (view === "library") renderLibrary();
   if (view === "progress") renderProgressView();
+  if (view === "settings") switchSettingsSection(state.settingsSection || "hardware");
+}
+
+function switchSettingsSection(cat) {
+  state.settingsSection = cat || "hardware";
+  document.querySelectorAll(".settings-nav-btn").forEach(b =>
+    b.classList.toggle("active", b.dataset.scat === state.settingsSection)
+  );
+  document.querySelectorAll(".settings-pane").forEach(p =>
+    p.classList.toggle("active", p.dataset.spane === state.settingsSection)
+  );
+}
+
+function openSettingsSection(cat = "hardware") {
+  switchSettingsSection(cat);
+  switchView("settings");
+}
+
+function updateHandUI() {
+  document.querySelectorAll("#handSeg .seg-btn").forEach(x => {
+    x.classList.toggle("active", x.dataset.hand === state.handMode);
+  });
+  const badge = document.getElementById("autoHandBadge");
+  if (badge) {
+    const lbl = state.hand === "lh" ? "LH" : state.hand === "both" ? "Both" : "RH";
+    badge.textContent = lbl;
+    badge.classList.toggle("is-lh", state.hand === "lh");
+    badge.classList.toggle("is-both", state.hand === "both");
+  }
+}
+
+function applyPieceContext(pieceId, { syncBpm = true } = {}) {
+  const piece = getPieceMeta(pieceId);
+  if (!piece) return;
+  state.pieceId = piece.id;
+  state.root = piece.root ?? 0;
+  state.scaleAId = piece.scaleId || "ionian";
+  state.scaleAPcs = [...getScaleMeta(state.scaleAId).pcs];
+  if (state.handMode === "auto" && Array.isArray(piece.events)) {
+    const hasLh = piece.events.some(e => e.hand === "lh");
+    const hasRh = piece.events.some(e => e.hand === "rh");
+    if (hasLh && hasRh) {
+      state.hand = "both";
+      handDetector.reset();
+      handDetector.setDetectedHand("both");
+      updateHandUI();
+    }
+  }
+  const selPiece = document.getElementById("selPiece");
+  const selRoot = document.getElementById("selRoot");
+  const selScaleA = document.getElementById("selScaleA");
+  if (selPiece) selPiece.value = piece.id;
+  if (selRoot) selRoot.value = String(state.root);
+  if (selScaleA) selScaleA.value = state.scaleAId;
+  if (syncBpm && piece.bpm) {
+    state.bpm = piece.bpm;
+    const inpBpm = document.getElementById("inpBpm");
+    if (inpBpm) inpBpm.value = String(piece.bpm);
+  }
 }
 
 function setPracticeMode(mode) {
+  stopDemoPlayback();
+  stopMelodyLoop();
   state.practiceMode = mode;
+  if (mode === "song") {
+    applyPieceContext(state.pieceId, { syncBpm: true });
+  }
   resetTutorRun();
   document.querySelectorAll("#modeSeg .seg-btn").forEach(b => b.classList.toggle("active", b.dataset.mode === mode));
   document.getElementById("selScaleA").style.display = (mode === "scale" || mode === "arpeggio") ? "" : "none";
   document.getElementById("selChordA").style.display = mode === "chord" ? "" : "none";
   document.getElementById("selInversion").style.display = mode === "chord" ? "" : "none";
   document.getElementById("selArpPattern").style.display = mode === "arpeggio" ? "" : "none";
+  const selPiece = document.getElementById("selPiece");
+  if (selPiece) selPiece.style.display = mode === "song" ? "" : "none";
+  const selRoot = document.getElementById("selRoot");
+  if (selRoot) selRoot.style.display = mode === "song" ? "none" : "";
   renderAll(true, 30);
-}
-
-function openSettingsDrawer(open) {
-  document.getElementById("settingsDrawer").classList.toggle("open", open);
-  document.getElementById("drawerBackdrop").classList.toggle("open", open);
 }
 
 function rotateMode(dir) {
@@ -1080,7 +1476,7 @@ function renderAll(triggerHw = false, debounceMs = 40) {
   renderInspector();
   buildPianoDOM();
   renderCircle();
-  if (triggerHw && document.getElementById("chkAutoSync").checked) {
+  if (triggerHw && document.getElementById("chkAutoSync")?.checked) {
     scheduleHardwareSync(false, debounceMs);
   }
 }
@@ -1088,6 +1484,11 @@ function renderAll(triggerHw = false, debounceMs = 40) {
 /* ================= EVENT WIRING & BOOT ================= */
 function wireEvents() {
   document.querySelectorAll(".nav-tab").forEach(b => b.addEventListener("click", () => switchView(b.dataset.view)));
+  document.querySelectorAll(".settings-nav-btn").forEach(b =>
+    b.addEventListener("click", () => switchSettingsSection(b.dataset.scat))
+  );
+
+  document.getElementById("btnQuickThemeMode")?.addEventListener("click", toggleQuickLightDark);
   document.getElementById("btnShufflePalette").addEventListener("click", shufflePalette);
   document.getElementById("rngLuminosity").addEventListener("input", e => {
     state.luminosity = Math.max(10, Math.min(100, parseInt(e.target.value, 10) || 100));
@@ -1105,24 +1506,41 @@ function wireEvents() {
   document.getElementById("btnResetPaletteOverride").addEventListener("click", () => {
     applyPaletteById(state.paletteId, { syncHw: true, toast: true });
   });
-  document.getElementById("btnOpenSettings").addEventListener("click", () => openSettingsDrawer(true));
-  document.getElementById("hwStatus").addEventListener("click", () => openSettingsDrawer(true));
-  document.getElementById("bridgeStatus").addEventListener("click", () => openSettingsDrawer(true));
+
+  document.getElementById("hwStatus").addEventListener("click", () => {
+    if (!isHardwareLeader()) {
+      claimHardwareLeader("user-click");
+      showToast("This tab is now the active ROLI LED controller.");
+    } else {
+      openSettingsSection("hardware");
+    }
+  });
+  document.getElementById("hwStatus").addEventListener("keydown", e => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      document.getElementById("hwStatus").click();
+    }
+  });
+  document.getElementById("bridgeStatus").addEventListener("click", () => openSettingsSection("reaper"));
   document.getElementById("bridgeStatus").addEventListener("keydown", e => {
     if (e.key === "Enter" || e.key === " ") {
       e.preventDefault();
-      openSettingsDrawer(true);
+      openSettingsSection("reaper");
     }
   });
-  document.getElementById("btnCloseSettings").addEventListener("click", () => openSettingsDrawer(false));
-  document.getElementById("drawerBackdrop").addEventListener("click", () => openSettingsDrawer(false));
 
   document.querySelectorAll("#modeSeg .seg-btn").forEach(b => b.addEventListener("click", () => setPracticeMode(b.dataset.mode)));
   document.querySelectorAll("#handSeg .seg-btn").forEach(b => b.addEventListener("click", () => {
-    state.hand = b.dataset.hand;
-    document.querySelectorAll("#handSeg .seg-btn").forEach(x => x.classList.toggle("active", x.dataset.hand === state.hand));
+    const mode = b.dataset.hand;
+    state.handMode = mode;
+    if (mode !== "auto") {
+      state.hand = mode;
+    }
+    handDetector.reset();
+    handDetector.setDetectedHand(state.hand);
+    updateHandUI();
     buildTutorSteps();
-    if (state.practiceMode === "chord" && document.getElementById("chkAutoSync").checked) {
+    if ((state.practiceMode === "chord" || state.practiceMode === "song") && document.getElementById("chkAutoSync")?.checked) {
       scheduleHardwareSync(false, 30);
     }
   }));
@@ -1137,7 +1555,7 @@ function wireEvents() {
     buildPianoDOM();
     renderCircle();
     renderTutorStage();
-    if (document.getElementById("chkAutoSync").checked) scheduleHardwareSync(false, 40);
+    if (document.getElementById("chkAutoSync")?.checked) scheduleHardwareSync(false, 40);
   }));
 
   document.getElementById("selScaleA").addEventListener("change", e => {
@@ -1148,6 +1566,11 @@ function wireEvents() {
   document.getElementById("selChordA").addEventListener("change", e => { state.chordAId = e.target.value; renderAll(true, 30); });
   document.getElementById("selInversion").addEventListener("change", e => { state.inversion = parseInt(e.target.value, 10) || 0; renderAll(true, 30); });
   document.getElementById("selArpPattern").addEventListener("change", e => { state.arpId = e.target.value; renderAll(false); });
+  document.getElementById("selPiece")?.addEventListener("change", e => {
+    stopDemoPlayback();
+    applyPieceContext(e.target.value, { syncBpm: true });
+    renderAll(true, 30);
+  });
   document.getElementById("selScaleB").addEventListener("change", e => {
     state.scaleBId = e.target.value;
     state.scaleBPcs = [...getScaleMeta(state.scaleBId).pcs];
@@ -1193,13 +1616,113 @@ function wireEvents() {
   }));
   document.getElementById("inpLibSearch").addEventListener("input", e => { state.libQuery = e.target.value; renderLibrary(); });
 
-  // Settings Drawer controls
+  // Settings Tab: Appearance, Fluid BG & Custom Theme Editor
   document.getElementById("selUiTheme").addEventListener("change", e => {
-    state.uiTheme = e.target.value;
-    document.documentElement.dataset.theme = state.uiTheme;
+    selectUiTheme(e.target.value, { persist: true, toast: true });
   });
+  document.getElementById("selFluidBg")?.addEventListener("change", e => {
+    state.fluidBg = setFluidBgIntensity(e.target.value, { persist: true });
+    showToast(`Fluid backdrop: ${state.fluidBg}`);
+  });
+  document.getElementById("inpThemeName")?.addEventListener("input", e => {
+    if (!themeDraft) return;
+    themeDraft.name = e.target.value;
+    const txt = document.getElementById("txtThemeJson");
+    if (txt) txt.value = exportThemeJson(themeDraft);
+  });
+  document.getElementById("selThemeBaseType")?.addEventListener("change", e => {
+    if (!themeDraft) return;
+    themeDraft.type = e.target.value === "light" ? "light" : "dark";
+    applyThemeToDocument(themeDraft, { persist: false });
+    updateQuickThemeButton(themeDraft);
+    refreshFluidBgTheme();
+    renderCircle();
+    const txt = document.getElementById("txtThemeJson");
+    if (txt) txt.value = exportThemeJson(themeDraft);
+  });
+  document.getElementById("btnApplyThemeJson")?.addEventListener("click", () => {
+    const txt = document.getElementById("txtThemeJson");
+    if (!txt) return;
+    const res = parseThemeJson(txt.value);
+    if (!res.ok) {
+      showToast(`Invalid Theme JSON: ${res.error}`);
+      return;
+    }
+    themeDraft = res.theme;
+    applyThemeToDocument(themeDraft, { persist: false });
+    loadThemeIntoEditor(themeDraft);
+    updateQuickThemeButton(themeDraft);
+    refreshFluidBgTheme();
+    renderCircle();
+    showToast(`Previewing "${themeDraft.name}" — click Save Custom Theme to keep it.`);
+  });
+  document.getElementById("btnSaveCustomTheme")?.addEventListener("click", () => {
+    if (!themeDraft) return;
+    const nameInput = document.getElementById("inpThemeName")?.value?.trim();
+    const saved = saveCustomTheme({
+      ...themeDraft,
+      id: themeDraft.builtin ? undefined : themeDraft.id,
+      name: nameInput || themeDraft.name || "Custom Theme"
+    });
+    if (!saved) {
+      showToast("Could not save theme.");
+      return;
+    }
+    selectUiTheme(saved.id, { persist: true, toast: false });
+    showToast(`Saved custom theme: ${saved.name}`);
+  });
+  document.getElementById("btnResetThemeDraft")?.addEventListener("click", () => {
+    selectUiTheme(state.uiTheme, { persist: false, toast: false });
+    showToast("Reloaded active theme.");
+  });
+  document.getElementById("btnDeleteCustomTheme")?.addEventListener("click", () => {
+    const cur = findThemeById(state.uiTheme);
+    if (!cur || cur.builtin) return;
+    if (!confirm(`Delete custom theme "${cur.name}"?`)) return;
+    deleteCustomTheme(cur.id);
+    selectUiTheme("ebony", { persist: true, toast: false });
+    showToast(`Deleted custom theme: ${cur.name}`);
+  });
+  document.getElementById("btnExportThemeJson")?.addEventListener("click", () => {
+    if (!themeDraft) return;
+    const slug = (themeDraft.name || "custom-theme").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "theme";
+    const blob = new Blob([exportThemeJson(themeDraft)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${slug}.dhwani-theme.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    showToast(`Exported ${a.download}`);
+  });
+  document.getElementById("btnImportThemeJson")?.addEventListener("click", () => {
+    document.getElementById("hiddenThemeInput")?.click();
+  });
+  document.getElementById("hiddenThemeInput")?.addEventListener("change", async e => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const text = await file.text();
+    const res = parseThemeJson(text);
+    e.target.value = "";
+    if (!res.ok) {
+      showToast(`Theme import failed: ${res.error}`);
+      return;
+    }
+    const saved = saveCustomTheme(res.theme);
+    if (saved) {
+      selectUiTheme(saved.id, { persist: true, toast: false });
+      showToast(`Imported & applied theme: ${saved.name}`);
+    }
+  });
+
+  // Settings Tab: Audio & Humanize
   document.getElementById("selTimbre").addEventListener("change", e => setInstrument(e.target.value, { toast: true }));
   document.getElementById("selTopTimbre").addEventListener("change", e => setInstrument(e.target.value, { toast: true }));
+  document.getElementById("selHumanizePreset")?.addEventListener("change", e => {
+    setHumanizePreset(e.target.value, { persist: true, toast: true });
+  });
+
+  // Settings Tab: Hardware & Key Lights
   document.getElementById("selKeyRange").addEventListener("change", e => {
     state.keyCount = parseInt(e.target.value, 10);
     if (state.keyCount !== 49) {
@@ -1209,7 +1732,7 @@ function wireEvents() {
     buildTutorSteps();
     buildPianoDOM();
     updateFirmwareBanner();
-    if (document.getElementById("chkAutoSync").checked) scheduleHardwareSync(false, 60);
+    if (document.getElementById("chkAutoSync")?.checked) scheduleHardwareSync(false, 60);
   });
   document.getElementById("colRoot").addEventListener("input", e => {
     state.rootColor = e.target.value;
@@ -1233,7 +1756,7 @@ function wireEvents() {
     savePalettePreference();
     document.getElementById("pianoKeys").style.setProperty("--play-color", state.playColor);
     renderPlayingState();
-    if (document.getElementById("chkAutoSync").checked) scheduleHardwareSync(false, 80);
+    if (document.getElementById("chkAutoSync")?.checked) scheduleHardwareSync(false, 80);
   });
   document.getElementById("selLightProto").addEventListener("change", e => {
     const v = e.target.value;
@@ -1243,7 +1766,7 @@ function wireEvents() {
     else if (v === "blocksd_ws") { lbl.textContent = "blocksd WebSocket URL"; inp.value = "ws://127.0.0.1:8765"; }
     else { lbl.textContent = "MIDI Channel (1–16)"; inp.value = "1"; }
     updateFirmwareBanner();
-    if (document.getElementById("chkAutoSync").checked) scheduleHardwareSync(false, 60);
+    if (document.getElementById("chkAutoSync")?.checked) scheduleHardwareSync(false, 60);
   });
 
   document.getElementById("btnUsbMidi").addEventListener("click", () => connectUsbMidi(false));
@@ -1303,9 +1826,18 @@ function wireEvents() {
     updateDawMidiUI();
   });
   document.getElementById("btnTestDawMidi").addEventListener("click", testDawMidiNote);
-  document.getElementById("btnPushLights").addEventListener("click", () => syncHardwareLights(false, true));
-  document.getElementById("btnClearLights").addEventListener("click", () => syncHardwareLights(true, true));
-  document.getElementById("btnTestSysEx").addEventListener("click", () => syncHardwareLights(false, true));
+  document.getElementById("btnPushLights").addEventListener("click", () => {
+    claimHardwareLeader("manual-sync");
+    syncHardwareLights(false, true);
+  });
+  document.getElementById("btnClearLights").addEventListener("click", () => {
+    claimHardwareLeader("manual-clear");
+    syncHardwareLights(true, true);
+  });
+  document.getElementById("btnTestSysEx").addEventListener("click", () => {
+    claimHardwareLeader("manual-test");
+    syncHardwareLights(false, true);
+  });
 
   const onProgressLoaded = () => { renderProgressView(); renderTutorHeaderStats(); renderLibrary(); };
   document.getElementById("btnPickSaveFile").addEventListener("click", pickSaveFileLocation);
@@ -1336,34 +1868,49 @@ function wireEvents() {
   const KB_MAP = { a:60, w:61, s:62, e:63, d:64, f:65, t:66, g:67, y:68, h:69, u:70, j:71, k:72 };
   const heldKeys = new Set();
   window.addEventListener("keydown", e => {
-    if (e.target.tagName === "INPUT" || e.target.tagName === "SELECT") return;
-    if (e.key === "Escape") openSettingsDrawer(false);
+    const tag = e.target?.tagName;
+    if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA" || e.target?.isContentEditable) return;
+    if (e.key === "Escape") {
+      stopDemoPlayback();
+      stopMelodyLoop();
+      stopLibraryAudition();
+      return;
+    }
     const k = e.key.toLowerCase();
     if (KB_MAP[k] && !heldKeys.has(k)) {
       heldKeys.add(k);
-      onUserNoteOn(KB_MAP[k], 0.8, `kb_${k}`);
-      sendDawNote(KB_MAP[k], true, 0.8);
-      if (document.getElementById("chkFlashLive").checked) sendLiveNoteFlash(KB_MAP[k], true);
+      const vel = humanizeSingleTouch(KB_MAP[k], state.humanizePreset).velocity;
+      onUserNoteOn(KB_MAP[k], vel, `kb_${k}`);
+      sendDawNote(KB_MAP[k], true, vel);
+      if (document.getElementById("chkFlashLive")?.checked) sendLiveNoteFlash(KB_MAP[k], true);
     }
   });
+  const releaseComputerKey = k => {
+    if (!heldKeys.has(k)) return;
+    heldKeys.delete(k);
+    const midi = KB_MAP[k];
+    const keepVisual = midiArbiter.isNoteHeld(midi) || timedNoteTokens.has(midi);
+    onUserNoteOff(midi, `kb_${k}`, false, keepVisual);
+    sendDawNote(midi, false, 0);
+    if (!keepVisual && document.getElementById("chkFlashLive")?.checked) sendLiveNoteFlash(midi, false);
+  };
   window.addEventListener("keyup", e => {
     const k = e.key.toLowerCase();
-    if (KB_MAP[k]) {
-      heldKeys.delete(k);
-      onUserNoteOff(KB_MAP[k], `kb_${k}`);
-      sendDawNote(KB_MAP[k], false, 0);
-      if (document.getElementById("chkFlashLive").checked) sendLiveNoteFlash(KB_MAP[k], false);
-    }
+    if (KB_MAP[k]) releaseComputerKey(k);
+  });
+  window.addEventListener("blur", () => {
+    [...heldKeys].forEach(releaseComputerKey);
   });
 }
 
 async function boot() {
   state.progress = loadBrowserProgress();
 
-  const [scalesRes, chordsRes, arpsRes, histRes, wikiRes, songsRes, palRes, citeRes] = await Promise.all([
+  const [scalesRes, chordsRes, arpsRes, piecesRes, histRes, wikiRes, songsRes, palRes, citeRes] = await Promise.all([
     fetch("./data/scales.json").then(r => r.json()),
     fetch("./data/chords.json").then(r => r.json()),
     fetch("./data/arpeggios.json").then(r => r.json()),
+    fetch("./data/pieces.json").then(r => r.json()),
     fetch("./data/history.json").then(r => r.json()),
     fetch("./data/wikipedia.json").then(r => r.json()),
     fetch("./data/songs.json").then(r => r.json()),
@@ -1375,15 +1922,19 @@ async function boot() {
   library.scales = scalesRes.scales;
   library.chords = chordsRes;
   library.arpeggios = arpsRes;
+  library.pieces = Array.isArray(piecesRes) ? piecesRes : [];
   library.history = histRes;
   library.wikipedia = wikiRes;
   library.songs = songsRes;
   library.palettes = palRes;
   library.citations = citeRes;
 
+  initHardwareLeaderArbiter();
+
   initMidiCallbacks({
     onNoteOn: (midi, velNorm, voiceId) => handleArbitratedNoteOn("hw", midi, velNorm, voiceId, false),
     onNoteOff: (midi, voiceId) => handleArbitratedNoteOff("hw", midi, voiceId, false),
+    onSustainRelease: () => notifyTutorSustainRelease(),
     onDawOutChanged: (port, userInitiated) => {
       if (port && state.dawAutoMute) {
         setInstrument("mute", { toast: false, persist: false });
@@ -1400,6 +1951,7 @@ async function boot() {
       if (!down) {
         releaseVoiceIds(state.sustainedNotes);
         state.sustainedNotes.clear();
+        notifyTutorSustainRelease();
       }
     },
     onPitchBend: (ch, value14) => {
@@ -1430,7 +1982,7 @@ async function boot() {
     getTitle: getCurrentItemDisplayName,
     onPlayMidi: triggerTimedNote,
     onToggleCustomPc: pc => {
-      if (pc === 0 || state.practiceMode === "chord") {
+      if (pc === 0 || state.practiceMode === "chord" || state.practiceMode === "song") {
         triggerTimedNote(60 + state.root + pc, 320);
         return;
       }
@@ -1448,15 +2000,30 @@ async function boot() {
     onTriggerTimedNote: triggerTimedNote,
     onVisualRefresh: renderCircle,
     onProgressUpdated: () => { renderProgressView(); renderLibrary(); },
-    onTargetNotesChanged: notes => { if (document.getElementById("chkFlashLive").checked) setHardwareTargetNotes(notes); }
+    onTargetNotesChanged: notes => { if (document.getElementById("chkFlashLive")?.checked) setHardwareTargetNotes(notes); },
+    onHandAutoChanged: (newHand) => {
+      updateHandUI();
+      const lbl = newHand === "lh" ? "Left Hand (C2–B3)" : newHand === "both" ? "Both Hands (LH + RH)" : "Right Hand (C4–C6)";
+      showToast(`Auto-Hand → ${lbl}`);
+    }
   });
 
   populateSelectors();
   wireEvents();
+
+  // Initialize Fluid Chromatic Background & Saved UI Theme
+  initFluidBackground();
+  state.fluidBg = loadFluidBgPreference();
+  const selFluid = document.getElementById("selFluidBg");
+  if (selFluid) selFluid.value = state.fluidBg;
+  selectUiTheme(loadSavedThemeId(), { persist: false, toast: false });
+
+  updateHandUI();
   updateFileSyncUI("none");
   restoreFileHandle();
   startAutoSaveLoop();
   loadInstrumentPreference();
+  loadHumanizePreference();
   loadPalettePreference();
   loadDawMidiPreference();
   loadBridgePreferences();
