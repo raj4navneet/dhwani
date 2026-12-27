@@ -25,8 +25,10 @@ pub struct BridgeSharedState {
     pub last_note_packed: AtomicU32,
     pub malformed_msg_count: AtomicU32,
     pub rx_from_reaper_count: AtomicU32,
+    pub ws_rx_count: AtomicU32,
     pub tx_to_reaper_count: AtomicU32,
     pub pending_all_notes_off: AtomicBool,
+    pub pending_test_note: AtomicBool,
 }
 
 impl BridgeSharedState {
@@ -40,8 +42,10 @@ impl BridgeSharedState {
             last_note_packed: AtomicU32::new(0),
             malformed_msg_count: AtomicU32::new(0),
             rx_from_reaper_count: AtomicU32::new(0),
+            ws_rx_count: AtomicU32::new(0),
             tx_to_reaper_count: AtomicU32::new(0),
             pending_all_notes_off: AtomicBool::new(false),
+            pending_test_note: AtomicBool::new(false),
         }
     }
 
@@ -315,7 +319,7 @@ fn run_server_loop(
                         match parse_client_message(&txt) {
                             Ok(ClientAction::Inject(ev)) => {
                                 if from_ws_tx.try_send(ev).is_ok() {
-                                    shared.tx_to_reaper_count.fetch_add(1, Ordering::Relaxed);
+                                    shared.ws_rx_count.fetch_add(1, Ordering::Relaxed);
                                 }
                             }
                             Ok(ClientAction::Ping) => {

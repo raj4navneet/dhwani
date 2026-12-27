@@ -44,6 +44,15 @@ fn free_port() -> u16 {
     listener.local_addr().unwrap().port()
 }
 
+fn first_free_default_port() -> u16 {
+    for &port in dhwani_bridge::protocol::DEFAULT_BRIDGE_PORTS {
+        if TcpListener::bind(("127.0.0.1", port)).is_ok() {
+            return port;
+        }
+    }
+    panic!("No free default bridge ports available in {:?}", dhwani_bridge::protocol::DEFAULT_BRIDGE_PORTS);
+}
+
 fn read_ws_json_until<F>(
     ws: &mut tungstenite::WebSocket<tungstenite::stream::MaybeTlsStream<std::net::TcpStream>>,
     timeout: Duration,
@@ -264,6 +273,7 @@ struct InEventsCtx {
 
 struct OutEventsCtx {
     captured: Vec<CapturedOutEvent>,
+    times: Vec<u32>,
 }
 
 unsafe extern "C" fn in_events_size(list: *const clap_input_events) -> u32 {
@@ -289,6 +299,7 @@ unsafe extern "C" fn out_events_try_push(
         match hdr.type_ {
             CLAP_EVENT_NOTE_ON => {
                 let n = &*(event as *const clap_event_note);
+                ctx.times.push(hdr.time);
                 ctx.captured.push(CapturedOutEvent::NoteOn {
                     ch: n.channel,
                     key: n.key,
@@ -297,6 +308,7 @@ unsafe extern "C" fn out_events_try_push(
             }
             CLAP_EVENT_NOTE_OFF => {
                 let n = &*(event as *const clap_event_note);
+                ctx.times.push(hdr.time);
                 ctx.captured.push(CapturedOutEvent::NoteOff {
                     ch: n.channel,
                     key: n.key,
@@ -305,6 +317,7 @@ unsafe extern "C" fn out_events_try_push(
             }
             CLAP_EVENT_MIDI => {
                 let m = &*(event as *const clap_event_midi);
+                ctx.times.push(hdr.time);
                 ctx.captured.push(CapturedOutEvent::Midi(m.data));
             }
             _ => {}
@@ -403,6 +416,7 @@ fn compiled_clap_and_vst3_binaries_load_process_and_stream_e2e() {
         assert!(!plugin_ptr.is_null(), "create_plugin returned null");
         let plugin = &*plugin_ptr;
 
+        let expected_port = first_free_default_port();
         assert!((plugin.init.unwrap())(plugin_ptr), "plugin.init failed");
         assert!(
             (plugin.activate.unwrap())(plugin_ptr, 48000.0, 64, 512),
@@ -413,8 +427,9 @@ fn compiled_clap_and_vst3_binaries_load_process_and_stream_e2e() {
             "plugin.start_processing failed"
         );
 
-        // Connect real WS client to the live plugin's server port (21549)
-        let (mut ws, _) = connect("ws://127.0.0.1:21549").expect("connect to live CLAP WS server");
+        // Connect real WS client to the live plugin's server port
+        let ws_url = format!("ws://127.0.0.1:{expected_port}");
+        let (mut ws, _) = connect(&ws_url).expect("connect to live CLAP WS server");
         if let tungstenite::stream::MaybeTlsStream::Plain(s) = ws.get_mut() {
             let _ = s.set_read_timeout(Some(Duration::from_millis(50)));
         }
@@ -530,6 +545,7 @@ fn compiled_clap_and_vst3_binaries_load_process_and_stream_e2e() {
         };
         let mut out_ctx = OutEventsCtx {
             captured: Vec::new(),
+            times: Vec::new(),
         };
 
         let in_list = clap_input_events {
@@ -555,9 +571,9 @@ fn compiled_clap_and_vst3_binaries_load_process_and_stream_e2e() {
         };
 
         let status = (plugin.process.unwrap())(plugin_ptr, &proc_data);
-        assert!(
-            status == CLAP_PROCESS_CONTINUE || status == CLAP_PROCESS_CONTINUE_IF_NOT_QUIET,
-            "Unexpected CLAP process status: {status}"
+        assert_eq!(
+            status, CLAP_PROCESS_CONTINUE,
+            "DhwaniBridge CLAP must return CLAP_PROCESS_CONTINUE (KeepAlive) so REAPER never sleeps it on silence"
         );
 
         // Verify audio buffers completely untouched
@@ -599,7 +615,12 @@ fn compiled_clap_and_vst3_binaries_load_process_and_stream_e2e() {
         let ws_bpm = read_ws_json_until(&mut ws, Duration::from_secs(2), |v| v["type"] == "bpm");
         assert!((ws_bpm["bpm"].as_f64().unwrap() - 132.5).abs() < 0.2);
 
-        // Now inject NoteOn 67 from WS client -> verify process() emits NoteOn 67
+        // Now inject NoteOn 67 from WS client AND pass a delayed incoming NoteOn 64 at sample 24
+        // on completely silent audio buffers -> verify CLAP_PROCESS_CONTINUE AND monotonic timestamps!
+        in_ch_l.fill(0.0);
+        in_ch_r.fill(0.0);
+        ch_l.fill(0.0);
+        ch_r.fill(0.0);
         ws.send(Message::Text(
             r#"{"type":"note_on","channel":0,"note":67,"vel":115}"#.into(),
         ))
@@ -607,8 +628,26 @@ fn compiled_clap_and_vst3_binaries_load_process_and_stream_e2e() {
         std::thread::sleep(Duration::from_millis(25));
 
         in_ctx.events.clear();
+        in_ctx.events.push(ClapInEventStorage {
+            note: clap_event_note {
+                header: clap_event_header {
+                    size: std::mem::size_of::<clap_event_note>() as u32,
+                    time: 24,
+                    space_id: CLAP_CORE_EVENT_SPACE_ID,
+                    type_: CLAP_EVENT_NOTE_ON,
+                    flags: 0,
+                },
+                note_id: -1,
+                port_index: 0,
+                channel: 0,
+                key: 64,
+                velocity: 0.7,
+            },
+        });
         out_ctx.captured.clear();
-        (plugin.process.unwrap())(plugin_ptr, &proc_data);
+        out_ctx.times.clear();
+        let silent_status = (plugin.process.unwrap())(plugin_ptr, &proc_data);
+        assert_eq!(silent_status, CLAP_PROCESS_CONTINUE);
         assert!(
             out_ctx
                 .captured
@@ -617,12 +656,20 @@ fn compiled_clap_and_vst3_binaries_load_process_and_stream_e2e() {
             "Expected injected NoteOn 67 in CLAP output events, got {:?}",
             out_ctx.captured
         );
+        assert_eq!(
+            out_ctx.times,
+            vec![0, 24],
+            "CLAP output events must be strictly sorted by sample timestamp (injected timing:0 before incoming timing:24)"
+        );
 
         // Disconnect WS client while holding note 67 -> next process() must emit NoteOff 67 cleanup
         drop(ws);
         std::thread::sleep(Duration::from_millis(30));
+        in_ctx.events.clear();
         out_ctx.captured.clear();
-        (plugin.process.unwrap())(plugin_ptr, &proc_data);
+        out_ctx.times.clear();
+        let cleanup_status = (plugin.process.unwrap())(plugin_ptr, &proc_data);
+        assert_eq!(cleanup_status, CLAP_PROCESS_CONTINUE);
         assert!(
             out_ctx
                 .captured
@@ -649,29 +696,29 @@ fn compiled_clap_and_vst3_binaries_load_process_and_stream_e2e() {
             zero_status == CLAP_PROCESS_CONTINUE || zero_status == CLAP_PROCESS_CONTINUE_IF_NOT_QUIET
         );
 
-        // Verify deactivate() synchronously releases port 21549 and activate() rebinds cleanly
+        // Verify deactivate() synchronously releases expected_port and activate() rebinds cleanly
         (plugin.stop_processing.unwrap())(plugin_ptr);
         (plugin.deactivate.unwrap())(plugin_ptr);
-        let rebound_mid = TcpListener::bind("127.0.0.1:21549")
-            .expect("port 21549 must be released immediately on CLAP deactivate()");
+        let rebound_mid = TcpListener::bind(("127.0.0.1", expected_port))
+            .expect("expected_port must be released immediately on CLAP deactivate()");
         drop(rebound_mid);
         assert!(
             (plugin.activate.unwrap())(plugin_ptr, 48000.0, 64, 512),
             "plugin.activate after deactivate failed"
         );
-        let (ws_rebind, _) = connect("ws://127.0.0.1:21549")
-            .expect("CLAP reactivate must rebind port 21549 cleanly");
+        let (ws_rebind, _) = connect(&ws_url)
+            .expect("CLAP reactivate must rebind expected_port cleanly");
         drop(ws_rebind);
 
         (plugin.deactivate.unwrap())(plugin_ptr);
         (plugin.destroy.unwrap())(plugin_ptr);
         (entry.deinit.unwrap())();
-    }
 
-    // Verify port 21549 was cleanly released after plugin destroy
-    let rebound = TcpListener::bind("127.0.0.1:21549")
-        .expect("port 21549 should be free after plugin destroy");
-    drop(rebound);
+        // Verify expected_port was cleanly released after plugin destroy
+        let rebound = TcpListener::bind(("127.0.0.1", expected_port))
+            .expect("expected_port should be free after plugin destroy");
+        drop(rebound);
+    }
 }
 
 #[test]
@@ -855,6 +902,7 @@ fn compiled_vst3_binary_loads_processes_and_streams_e2e() {
             max_samples_per_block: 64,
             sample_rate: 48000.0,
         };
+        let expected_port = first_free_default_port();
         assert_eq!(processor.setup_processing(&setup), kResultOk);
         assert_eq!(comp.set_active(1 as TBool), kResultOk);
         assert_eq!(processor.set_processing(1 as TBool), kResultOk);
@@ -868,12 +916,13 @@ fn compiled_vst3_binary_loads_processes_and_streams_e2e() {
                 let mut rect = ViewRect::default();
                 assert_eq!(view.get_size(&mut rect), kResultOk);
                 assert_eq!(rect.right - rect.left, 370);
-                assert_eq!(rect.bottom - rect.top, 265);
+                assert_eq!(rect.bottom - rect.top, 292);
             }
         }
 
-        // Connect WebSocket client to VST3's server on port 21549
-        let (mut ws, _) = connect("ws://127.0.0.1:21549").expect("connect to VST3 WS server");
+        // Connect WebSocket client to VST3's server port
+        let ws_url = format!("ws://127.0.0.1:{expected_port}");
+        let (mut ws, _) = connect(&ws_url).expect("connect to VST3 WS server");
         if let tungstenite::stream::MaybeTlsStream::Plain(s) = ws.get_mut() {
             let _ = s.set_read_timeout(Some(Duration::from_millis(50)));
         }
@@ -974,6 +1023,11 @@ fn compiled_vst3_binary_loads_processes_and_streams_e2e() {
         };
 
         assert_eq!(processor.process(&mut pdata), kResultOk);
+        assert_eq!(
+            processor.get_tail_samples(),
+            u32::MAX,
+            "DhwaniBridge VST3 must report kInfiniteTail (KeepAlive) so REAPER never auto-bypasses it on silence"
+        );
         assert!(ch_l.iter().all(|&s| (s - 0.125).abs() < f32::EPSILON));
         assert!(ch_r.iter().all(|&s| (s + 0.375).abs() < f32::EPSILON));
         assert_eq!(out_events_ptr.get_event_count(), 2);
@@ -989,7 +1043,11 @@ fn compiled_vst3_binary_loads_processes_and_streams_e2e() {
         let ws_bpm = read_ws_json_until(&mut ws, Duration::from_secs(2), |v| v["type"] == "bpm");
         assert!((ws_bpm["bpm"].as_f64().unwrap() - 144.0).abs() < 0.2);
 
-        // Client -> VST3 MIDI note injection
+        // Client -> VST3 MIDI note injection on completely silent buffers
+        in_ch_l.fill(0.0);
+        in_ch_r.fill(0.0);
+        ch_l.fill(0.0);
+        ch_r.fill(0.0);
         ws.send(Message::Text(
             r#"{"type":"note_on","channel":0,"note":69,"vel":110}"#.into(),
         ))
@@ -999,6 +1057,7 @@ fn compiled_vst3_binary_loads_processes_and_streams_e2e() {
         (*in_events_raw).events.borrow_mut().clear();
         (*out_events_raw).events.borrow_mut().clear();
         assert_eq!(processor.process(&mut pdata), kResultOk);
+        assert_eq!(processor.get_tail_samples(), u32::MAX);
         let out_borrowed = (*out_events_raw).events.borrow();
         assert!(
             out_borrowed.iter().any(|ev| {
@@ -1033,23 +1092,23 @@ fn compiled_vst3_binary_loads_processes_and_streams_e2e() {
         drop(out_events_ptr);
         assert_eq!(processor.set_processing(0 as TBool), kResultOk);
         assert_eq!(comp.set_active(0 as TBool), kResultOk);
-        let rebound_mid = TcpListener::bind("127.0.0.1:21549")
-            .expect("port 21549 must be released immediately on VST3 set_active(0)");
+        let rebound_mid = TcpListener::bind(("127.0.0.1", expected_port))
+            .expect("expected_port must be released immediately on VST3 set_active(0)");
         drop(rebound_mid);
         assert_eq!(comp.set_active(1 as TBool), kResultOk);
-        let (ws_rebind, _) = connect("ws://127.0.0.1:21549")
-            .expect("VST3 set_active(1) must rebind port 21549 cleanly");
+        let (ws_rebind, _) = connect(&ws_url)
+            .expect("VST3 set_active(1) must rebind expected_port cleanly");
         drop(ws_rebind);
         assert_eq!(comp.set_active(0 as TBool), kResultOk);
         assert_eq!(comp.terminate(), kResultOk);
         drop(processor);
         drop(comp);
         drop(factory);
-    }
 
-    let rebound = TcpListener::bind("127.0.0.1:21549")
-        .expect("port 21549 should be free after VST3 terminate");
-    drop(rebound);
+        let rebound = TcpListener::bind(("127.0.0.1", expected_port))
+            .expect("expected_port should be free after VST3 terminate");
+        drop(rebound);
+    }
 }
 
 #[test]
@@ -1111,7 +1170,7 @@ fn clap_gui_creates_and_destroys_x11_editor_on_display() {
         let mut w = 0u32;
         let mut h = 0u32;
         assert!((gui.get_size.unwrap())(plugin_ptr, &mut w, &mut h));
-        assert_eq!((w, h), (370, 265));
+        assert_eq!((w, h), (370, 292));
         let _ = (gui.set_scale.unwrap())(plugin_ptr, 1.0);
 
         // If DISPLAY is available, attach to an unmapped X11 parent window to exercise baseview/egui/GLX
@@ -1234,6 +1293,7 @@ fn compiled_clap_live_chrome_browser_e2e() {
             request_callback: Some(host_noop),
         };
 
+        let expected_port = first_free_default_port();
         let plugin_ptr = (factory.create_plugin.unwrap())(factory_ptr, &host, desc.id);
         let plugin = &*plugin_ptr;
         assert!((plugin.init.unwrap())(plugin_ptr));
@@ -1243,7 +1303,7 @@ fn compiled_clap_live_chrome_browser_e2e() {
         let mut child = std::process::Command::new("node")
             .arg(&script_path)
             .env("CHROME_BIN", chrome_bin)
-            .env("BRIDGE_PORT", "21549")
+            .env("BRIDGE_PORT", expected_port.to_string())
             .stdin(std::process::Stdio::piped())
             .stdout(std::process::Stdio::piped())
             .stderr(std::process::Stdio::inherit())
@@ -1302,6 +1362,7 @@ fn compiled_clap_live_chrome_browser_e2e() {
         let mut in_ctx = InEventsCtx { events: Vec::new() };
         let mut out_ctx = OutEventsCtx {
             captured: Vec::new(),
+            times: Vec::new(),
         };
         let in_list = clap_input_events {
             ctx: &mut in_ctx as *mut InEventsCtx as *mut c_void,

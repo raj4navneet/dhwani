@@ -48,6 +48,8 @@ pub struct DhwaniBridge {
     server: Option<BridgeServer>,
     active_injected_notes: [u128; 16],
     active_injected_channels: u16,
+    sample_rate: f32,
+    test_note_samples_remaining: u32,
 }
 
 impl Default for DhwaniBridge {
@@ -56,7 +58,7 @@ impl Default for DhwaniBridge {
         let (from_ws_tx, from_ws_rx) = bounded(CHANNEL_CAPACITY);
         Self {
             params: Arc::new(DhwaniBridgeParams::default()),
-            editor_state: EguiState::from_size(370, 265),
+            editor_state: EguiState::from_size(370, 292),
             shared: Arc::new(BridgeSharedState::new()),
             to_ws_tx,
             to_ws_rx,
@@ -65,6 +67,8 @@ impl Default for DhwaniBridge {
             server: None,
             active_injected_notes: [0u128; 16],
             active_injected_channels: 0,
+            sample_rate: 48000.0,
+            test_note_samples_remaining: 0,
         }
     }
 }
@@ -92,7 +96,7 @@ impl DhwaniBridge {
                     if (mask & (1u128 << note)) != 0 {
                         context.send_event(NoteEvent::NoteOff {
                             timing: 0,
-                            voice_id: None,
+                            voice_id: Some(((ch as i32) << 8) | (note as i32)),
                             channel: ch,
                             note,
                             velocity: 0.0,
@@ -117,6 +121,7 @@ impl DhwaniBridge {
             }
         }
         self.active_injected_channels = 0;
+        self.test_note_samples_remaining = 0;
     }
 }
 
@@ -176,6 +181,7 @@ impl Plugin for DhwaniBridge {
                 let bpm = shared.bpm();
                 let last_note = shared.last_note();
                 let rx_count = shared.rx_from_reaper_count.load(Ordering::Relaxed);
+                let ws_rx_count = shared.ws_rx_count.load(Ordering::Relaxed);
                 let tx_count = shared.tx_to_reaper_count.load(Ordering::Relaxed);
 
                 egui::CentralPanel::default()
@@ -300,13 +306,22 @@ impl Plugin for DhwaniBridge {
                                     );
                                 });
                                 ui.add_space(4.0);
-                                ui.label(
-                                    RichText::new(format!(
+                                let queued = ws_rx_count.saturating_sub(tx_count);
+                                let stats_line = if queued > 4 {
+                                    format!(
+                                        "ws://127.0.0.1:{port} • REAPER→App: {rx_count} • App→REAPER: {tx_count} ({queued} queued)"
+                                    )
+                                } else {
+                                    format!(
                                         "ws://127.0.0.1:{port}   •   REAPER→App: {rx_count}   •   App→REAPER: {tx_count}"
-                                    ))
-                                    .size(10.5)
-                                    .color(Color32::from_rgb(120, 118, 130)),
-                                );
+                                    )
+                                };
+                                let stats_color = if queued > 4 {
+                                    Color32::from_rgb(255, 176, 32)
+                                } else {
+                                    Color32::from_rgb(120, 118, 130)
+                                };
+                                ui.label(RichText::new(stats_line).size(10.5).color(stats_color));
                             });
 
                         ui.add_space(10.0);
@@ -346,25 +361,44 @@ impl Plugin for DhwaniBridge {
                             }
                         });
 
-                        ui.add_space(12.0);
+                        ui.add_space(10.0);
 
                         // Action Buttons Row
                         ui.horizontal(|ui| {
                             let open_btn = egui::Button::new(
                                 RichText::new("Open Dhwani")
-                                    .size(13.0)
+                                    .size(12.5)
                                     .strong()
                                     .color(Color32::from_rgb(10, 10, 12)),
                             )
                             .fill(Color32::from_rgb(250, 248, 244))
                             .corner_radius(CornerRadius::same(99))
-                            .min_size(Vec2::new(150.0, 32.0));
+                            .min_size(Vec2::new(124.0, 32.0));
 
                             if ui.add(open_btn).clicked() {
                                 launch_dhwani_in_chrome(port);
                             }
 
-                            ui.add_space(8.0);
+                            ui.add_space(6.0);
+
+                            let test_btn = egui::Button::new(
+                                RichText::new("Test C4")
+                                    .size(12.0)
+                                    .color(Color32::from_rgb(233, 230, 223)),
+                            )
+                            .fill(Color32::from_rgb(28, 28, 34))
+                            .stroke(Stroke::new(
+                                1.0_f32,
+                                Color32::from_rgba_unmultiplied(255, 255, 255, 36),
+                            ))
+                            .corner_radius(CornerRadius::same(99))
+                            .min_size(Vec2::new(76.0, 32.0));
+
+                            if ui.add(test_btn).clicked() {
+                                shared.pending_test_note.store(true, Ordering::Release);
+                            }
+
+                            ui.add_space(6.0);
 
                             let panic_btn = egui::Button::new(
                                 RichText::new("All Notes Off")
@@ -377,7 +411,7 @@ impl Plugin for DhwaniBridge {
                                 Color32::from_rgba_unmultiplied(255, 255, 255, 36),
                             ))
                             .corner_radius(CornerRadius::same(99))
-                            .min_size(Vec2::new(110.0, 32.0));
+                            .min_size(Vec2::new(102.0, 32.0));
 
                             if ui.add(panic_btn).clicked()
                                 && from_ws_tx.try_send(InjectedMidiEvent::AllNotesOff).is_err()
@@ -385,6 +419,13 @@ impl Plugin for DhwaniBridge {
                                 shared.pending_all_notes_off.store(true, Ordering::Release);
                             }
                         });
+
+                        ui.add_space(8.0);
+                        ui.label(
+                            RichText::new("Slot 1 (ABOVE synth) • Track Rec-Arm + Monitor ON")
+                                .size(10.0)
+                                .color(Color32::from_rgb(120, 118, 130)),
+                        );
                     });
 
                 // Refresh live readout smoothly when editor is open
@@ -396,9 +437,11 @@ impl Plugin for DhwaniBridge {
     fn initialize(
         &mut self,
         _audio_io_layout: &AudioIOLayout,
-        _buffer_config: &BufferConfig,
+        buffer_config: &BufferConfig,
         _context: &mut impl InitContext<Self>,
     ) -> bool {
+        self.sample_rate = buffer_config.sample_rate.max(1.0);
+        self.test_note_samples_remaining = 0;
         self.shared
             .midi_passthrough_enabled
             .store(self.params.midi_passthrough.value(), Ordering::Relaxed);
@@ -416,17 +459,25 @@ impl Plugin for DhwaniBridge {
         self.shared
             .pending_all_notes_off
             .store(false, Ordering::Release);
+        self.shared
+            .pending_test_note
+            .store(false, Ordering::Release);
         self.active_injected_notes = [0u128; 16];
         self.active_injected_channels = 0;
+        self.test_note_samples_remaining = 0;
     }
 
     fn reset(&mut self) {
         while self.from_ws_rx.try_recv().is_ok() {}
+        self.shared
+            .pending_test_note
+            .store(false, Ordering::Release);
+        self.test_note_samples_remaining = 0;
     }
 
     fn process(
         &mut self,
-        _buffer: &mut Buffer,
+        buffer: &mut Buffer,
         _aux: &mut AuxiliaryBuffers,
         context: &mut impl ProcessContext<Self>,
     ) -> ProcessStatus {
@@ -443,7 +494,125 @@ impl Plugin for DhwaniBridge {
             .bpm_sync_enabled
             .store(bpm_sync, Ordering::Relaxed);
 
-        // 2. Drain incoming REAPER track MIDI -> pass downstream (if enabled) + stream to WebSocket
+        // 2. Emit all timing:0 injected events FIRST (before incoming events with timing >= 0)
+        // so CLAP/VST3 output_events remain strictly sorted by sample timestamp.
+        if self.test_note_samples_remaining > 0 {
+            let block_samples = buffer.samples() as u32;
+            if block_samples >= self.test_note_samples_remaining {
+                self.test_note_samples_remaining = 0;
+                self.active_injected_notes[0] &= !(1u128 << 60);
+                context.send_event(NoteEvent::NoteOff {
+                    timing: 0,
+                    voice_id: Some(60),
+                    channel: 0,
+                    note: 60,
+                    velocity: 0.0,
+                });
+                self.shared.tx_to_reaper_count.fetch_add(1, Ordering::Relaxed);
+            } else {
+                self.test_note_samples_remaining -= block_samples;
+            }
+        }
+
+        if self.shared.pending_test_note.swap(false, Ordering::AcqRel) {
+            if self.test_note_samples_remaining > 0 {
+                context.send_event(NoteEvent::NoteOff {
+                    timing: 0,
+                    voice_id: Some(60),
+                    channel: 0,
+                    note: 60,
+                    velocity: 0.0,
+                });
+            }
+            self.active_injected_notes[0] |= 1u128 << 60;
+            self.active_injected_channels |= 1u16;
+            self.test_note_samples_remaining = (self.sample_rate * 0.25).round().max(1.0) as u32;
+            self.shared.record_last_note(0, 60, 100);
+            context.send_event(NoteEvent::NoteOn {
+                timing: 0,
+                voice_id: Some(60),
+                channel: 0,
+                note: 60,
+                velocity: 100.0 / 127.0,
+            });
+            self.shared.tx_to_reaper_count.fetch_add(1, Ordering::Relaxed);
+        }
+
+        for _ in 0..MAX_INJECTED_PER_BLOCK {
+            match self.from_ws_rx.try_recv() {
+                Ok(InjectedMidiEvent::NoteOn {
+                    channel,
+                    note,
+                    velocity,
+                }) => {
+                    let ch = channel & 0x0F;
+                    let n = note & 0x7F;
+                    let vid = ((ch as i32) << 8) | (n as i32);
+                    self.active_injected_notes[ch as usize] |= 1u128 << n;
+                    self.active_injected_channels |= 1u16 << ch;
+                    self.shared.record_last_note(ch, n, velocity);
+                    context.send_event(NoteEvent::NoteOn {
+                        timing: 0,
+                        voice_id: Some(vid),
+                        channel: ch,
+                        note: n,
+                        velocity: f32::from(velocity) / 127.0,
+                    });
+                    self.shared.tx_to_reaper_count.fetch_add(1, Ordering::Relaxed);
+                }
+                Ok(InjectedMidiEvent::NoteOff {
+                    channel,
+                    note,
+                    velocity,
+                }) => {
+                    let ch = channel & 0x0F;
+                    let n = note & 0x7F;
+                    let vid = ((ch as i32) << 8) | (n as i32);
+                    self.active_injected_notes[ch as usize] &= !(1u128 << n);
+                    context.send_event(NoteEvent::NoteOff {
+                        timing: 0,
+                        voice_id: Some(vid),
+                        channel: ch,
+                        note: n,
+                        velocity: f32::from(velocity) / 127.0,
+                    });
+                    self.shared.tx_to_reaper_count.fetch_add(1, Ordering::Relaxed);
+                }
+                Ok(InjectedMidiEvent::Cc { channel, cc, value }) => {
+                    let ch = channel & 0x0F;
+                    self.active_injected_channels |= 1u16 << ch;
+                    context.send_event(NoteEvent::MidiCC {
+                        timing: 0,
+                        channel: ch,
+                        cc: cc & 0x7F,
+                        value: f32::from(value & 0x7F) / 127.0,
+                    });
+                    self.shared.tx_to_reaper_count.fetch_add(1, Ordering::Relaxed);
+                }
+                Ok(InjectedMidiEvent::PitchBend { channel, value }) => {
+                    let ch = channel & 0x0F;
+                    self.active_injected_channels |= 1u16 << ch;
+                    context.send_event(NoteEvent::MidiPitchBend {
+                        timing: 0,
+                        channel: ch,
+                        value: f32::from(value.min(16383)) / 16383.0,
+                    });
+                    self.shared.tx_to_reaper_count.fetch_add(1, Ordering::Relaxed);
+                }
+                Ok(InjectedMidiEvent::AllNotesOff) => {
+                    self.release_all_injected(context);
+                    self.shared.tx_to_reaper_count.fetch_add(1, Ordering::Relaxed);
+                }
+                Err(_) => break,
+            }
+        }
+
+        if self.shared.pending_all_notes_off.swap(false, Ordering::AcqRel) {
+            while self.from_ws_rx.try_recv().is_ok() {}
+            self.release_all_injected(context);
+        }
+
+        // 3. Drain incoming REAPER track MIDI -> pass downstream (if enabled) + stream to WebSocket
         while let Some(event) = context.next_event() {
             if passthrough {
                 context.send_event(event);
@@ -513,74 +682,10 @@ impl Plugin for DhwaniBridge {
             }
         }
 
-        // 3. Inject MIDI events received from Dhwani web app -> downstream VST instrument
-        for _ in 0..MAX_INJECTED_PER_BLOCK {
-            match self.from_ws_rx.try_recv() {
-                Ok(InjectedMidiEvent::NoteOn {
-                    channel,
-                    note,
-                    velocity,
-                }) => {
-                    let ch = channel & 0x0F;
-                    let n = note & 0x7F;
-                    self.active_injected_notes[ch as usize] |= 1u128 << n;
-                    self.active_injected_channels |= 1u16 << ch;
-                    context.send_event(NoteEvent::NoteOn {
-                        timing: 0,
-                        voice_id: None,
-                        channel: ch,
-                        note: n,
-                        velocity: f32::from(velocity) / 127.0,
-                    });
-                }
-                Ok(InjectedMidiEvent::NoteOff {
-                    channel,
-                    note,
-                    velocity,
-                }) => {
-                    let ch = channel & 0x0F;
-                    let n = note & 0x7F;
-                    self.active_injected_notes[ch as usize] &= !(1u128 << n);
-                    context.send_event(NoteEvent::NoteOff {
-                        timing: 0,
-                        voice_id: None,
-                        channel: ch,
-                        note: n,
-                        velocity: f32::from(velocity) / 127.0,
-                    });
-                }
-                Ok(InjectedMidiEvent::Cc { channel, cc, value }) => {
-                    let ch = channel & 0x0F;
-                    self.active_injected_channels |= 1u16 << ch;
-                    context.send_event(NoteEvent::MidiCC {
-                        timing: 0,
-                        channel: ch,
-                        cc: cc & 0x7F,
-                        value: f32::from(value & 0x7F) / 127.0,
-                    });
-                }
-                Ok(InjectedMidiEvent::PitchBend { channel, value }) => {
-                    let ch = channel & 0x0F;
-                    self.active_injected_channels |= 1u16 << ch;
-                    context.send_event(NoteEvent::MidiPitchBend {
-                        timing: 0,
-                        channel: ch,
-                        value: f32::from(value.min(16383)) / 16383.0,
-                    });
-                }
-                Ok(InjectedMidiEvent::AllNotesOff) => {
-                    self.release_all_injected(context);
-                }
-                Err(_) => break,
-            }
-        }
-
-        if self.shared.pending_all_notes_off.swap(false, Ordering::AcqRel) {
-            while self.from_ws_rx.try_recv().is_ok() {}
-            self.release_all_injected(context);
-        }
-
-        ProcessStatus::Normal
+        // KeepAlive ensures CLAP returns CLAP_PROCESS_CONTINUE and VST3 reports kInfiniteTail,
+        // preventing REAPER from sleeping/auto-bypassing Slot 1 on silent audio buffers when
+        // Dhwani injects Demo/Loop/Chord MIDI asynchronously over WebSocket.
+        ProcessStatus::KeepAlive
     }
 }
 
