@@ -27,6 +27,7 @@ export const library = {
   chords: [],
   arpeggios: [],
   pieces: [],
+  theoryDrills: [],
   history: { scales: {}, chords: {}, arpeggios: {} },
   wikipedia: { scales: {}, chords: {}, arpeggios: {} },
   songs: { byKey: {}, scales: {}, chords: {}, arpeggios: {} },
@@ -37,7 +38,7 @@ export const library = {
 export const state = {
   activeView: "practice",  // "practice" | "library" | "progress" | "settings"
   settingsSection: "hardware", // "hardware" | "audio" | "reaper" | "appearance" | "storage"
-  practiceMode: "scale",   // "scale" | "chord" | "arpeggio" | "song"
+  practiceMode: "scale",   // "scale" | "chord" | "arpeggio" | "song" | "theory"
   root: 0,
   scaleAId: "ionian",
   scaleAPcs: [0,2,4,5,7,9,11],
@@ -45,6 +46,10 @@ export const state = {
   inversion: 0,
   arpId: "triad_updown",
   pieceId: "ode_to_joy",
+  theoryDrillId: "treble_landmarks",
+  theoryHints: true,
+  circleCollapsed: false,
+  badgeFilter: "all",      // "all" | "scale" | "chord" | "arpeggio" | "song" | "theory"
   compareOpen: false,
   spiderMode: false,
   scaleBId: "dorian",
@@ -62,7 +67,7 @@ export const state = {
   playColor: "#ffffff",
   luminosity: 100,
   keyTheme: "rainbow",     // "rainbow" | "scale" | "ebony"
-  notationView: "cascade", // "cascade" | "steps"
+  notationView: "cascade", // "cascade" | "staff" | "steps"
   uiTheme: "ebony",        // built-in or custom theme ID
   fluidBg: "subtle",       // "off" | "subtle" | "vivid"
   hoverChordPcs: null,
@@ -86,7 +91,7 @@ export const state = {
   loopStep: 0,
   demoTimers: [],
   // Browse view
-  libType: "scale",        // "scale" | "chord" | "arpeggio" | "song"
+  libType: "scale",        // "scale" | "chord" | "arpeggio" | "song" | "theory"
   libCat: "All",
   libQuery: "",
   // Hardware
@@ -118,9 +123,56 @@ export const getScaleMeta = id => library.scales.find(s => s.id === id) || libra
 export const getChordMeta = id => library.chords.find(c => c.id === id) || library.chords[0];
 export const getArpMeta   = id => library.arpeggios.find(a => a.id === id) || library.arpeggios[0];
 export const getPieceMeta = id => library.pieces.find(p => p.id === id) || library.pieces[0];
+export const getTheoryDrillMeta = id => library.theoryDrills.find(t => t.id === id) || library.theoryDrills[0];
 
-export function getKeyboardBounds() {
-  return state.keyCount === 49 ? { start: 36, count: 49 } : { start: 48, count: 24 };
+export function getKeyboardBounds(keyCount = state.keyCount) {
+  return keyCount === 49 ? { start: 36, count: 49 } : { start: 48, count: 24 };
+}
+
+/**
+ * Single source of truth for exact horizontal key geometry (% left, % width, % center)
+ * shared by both the Illuminated Keyboard DOM and the 1:1 Key-Aligned Cascade Note Highway.
+ */
+export function getKeyboardKeyGeometry(keyCount = state.keyCount) {
+  const { start, count } = getKeyboardBounds(keyCount);
+  const whiteNotes = [];
+  for (let i = 0; i < count; i++) {
+    const midi = start + i;
+    if (!BLACK_PCS.has(midi % 12)) whiteNotes.push(midi);
+  }
+  const whiteCount = whiteNotes.length;
+  const whiteWidthPct = 100 / Math.max(1, whiteCount);
+  const blackWidthPct = whiteWidthPct * 0.64;
+  const byMidi = new Map();
+  let whiteIdx = 0;
+
+  for (let i = 0; i < count; i++) {
+    const midi = start + i;
+    const isBlack = BLACK_PCS.has(midi % 12);
+    if (!isBlack) {
+      const leftPct = whiteIdx * whiteWidthPct;
+      byMidi.set(midi, {
+        midi,
+        isBlack: false,
+        leftPct,
+        widthPct: whiteWidthPct,
+        centerPct: leftPct + whiteWidthPct * 0.5,
+        whiteIdx
+      });
+      whiteIdx++;
+    } else {
+      const leftPct = whiteIdx * whiteWidthPct - blackWidthPct * 0.5;
+      byMidi.set(midi, {
+        midi,
+        isBlack: true,
+        leftPct,
+        widthPct: blackWidthPct,
+        centerPct: leftPct + blackWidthPct * 0.5,
+        whiteIdx
+      });
+    }
+  }
+  return { start, count, whiteCount, whiteWidthPct, blackWidthPct, byMidi };
 }
 
 export function getActiveRelPcs() {
@@ -132,6 +184,13 @@ export function getActiveRelPcs() {
     const piece = getPieceMeta(state.pieceId);
     if (piece && piece.scaleId) {
       const sc = getScaleMeta(piece.scaleId);
+      if (sc && Array.isArray(sc.pcs)) return [...sc.pcs].sort((a, b) => a - b);
+    }
+  }
+  if (state.practiceMode === "theory" && library.theoryDrills.length > 0) {
+    const drill = getTheoryDrillMeta(state.theoryDrillId);
+    if (drill && drill.scaleId) {
+      const sc = getScaleMeta(drill.scaleId);
       if (sc && Array.isArray(sc.pcs)) return [...sc.pcs].sort((a, b) => a - b);
     }
   }

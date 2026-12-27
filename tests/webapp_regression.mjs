@@ -595,6 +595,111 @@ async function testV2Modules() {
   console.log(`✓ Dhwani v2 module tests passed (humanize, auto-hand detector, ${pieces.length} practice pieces, dark/light/custom themes, multi-tab LED leader arbitration)`);
 }
 
+async function testV3Modules() {
+  // 1. Music Theory Drills Catalog integrity
+  const theoryDrills = JSON.parse(fs.readFileSync(path.join(ROOT, "data", "theory.json"), "utf8"));
+  assert.ok(Array.isArray(theoryDrills) && theoryDrills.length >= 8, `Expected >=8 theory drills, got ${theoryDrills?.length}`);
+  const seenDrillIds = new Set();
+  for (const d of theoryDrills) {
+    assert.ok(d.id && !seenDrillIds.has(d.id), `Duplicate/missing theory drill id: ${d.id}`);
+    seenDrillIds.add(d.id);
+    assert.ok(d.name && d.group && d.level && d.clef, `Missing metadata on theory drill ${d.id}`);
+    assert.ok(Array.isArray(d.steps) && d.steps.length >= 4, `Too few steps in theory drill ${d.id}`);
+    for (const st of d.steps) {
+      assert.ok(Array.isArray(st.notes) && st.notes.length >= 1, `Invalid notes in ${d.id}`);
+      for (const m of st.notes) {
+        assert.ok(Number.isInteger(m) && m >= 21 && m <= 108, `Invalid MIDI ${m} in ${d.id}`);
+      }
+    }
+  }
+
+  // 2. Grand Staff Notation & Micro-Theory Engine
+  const { getKeySignatureInfo, midiToStaffPosition, describeNoteTheory } = await import("../js/notation.js");
+  assert.equal(getKeySignatureInfo(0, "ionian").count, 0);
+  assert.equal(getKeySignatureInfo(7, "ionian").symbol, "♯");
+  assert.equal(getKeySignatureInfo(7, "ionian").count, 1);
+  assert.equal(getKeySignatureInfo(5, "ionian").symbol, "♭");
+  assert.equal(getKeySignatureInfo(5, "ionian").count, 1);
+  assert.equal(getKeySignatureInfo(9, "aeolian").count, 0); // A natural minor = relative of C major
+
+  const midC = midiToStaffPosition(60, false);
+  assert.equal(midC.clef, "treble");
+  assert.equal(midC.diatonicStep, 28); // Middle C ledger line below Treble staff
+  const trebleF4 = midiToStaffPosition(65, false);
+  assert.equal(trebleF4.diatonicStep, 31); // Space 1 (F-A-C-E)
+  const bassC3 = midiToStaffPosition(48, false);
+  assert.equal(bassC3.clef, "bass");
+  assert.equal(bassC3.diatonicStep, 21); // Bass Space 2 (All Cows Eat Grass)
+
+  const desc = describeNoteTheory(67, 0, false); // G4 in C
+  assert.equal(desc.noteName, "G4");
+  assert.equal(desc.solfege, "Sol");
+  assert.ok(desc.staffLabel.includes("Treble Line 2"));
+
+  const { buildTheorySteps } = await import("../js/tutor.js");
+  const builtSteps = buildTheorySteps(theoryDrills[0]);
+  assert.equal(builtSteps.length, theoryDrills[0].steps.length);
+  assert.ok(builtSteps[0].theoryPrompt && builtSteps[0].notes.length >= 1);
+
+  // 3. Pokémon-Style Collectible Geometric Badges (Conservatory Pedagogy Thresholds)
+  const { BADGE_TIERS, evaluateBadgeTier, renderBadgeSvg, buildBadgeCaseCatalog } = await import("../js/badges.js");
+  assert.deepEqual(BADGE_TIERS.map(t => t.minReps), [5, 10, 21, 50]);
+  assert.equal(evaluateBadgeTier(4, 100).tierId, "locked");
+  assert.equal(evaluateBadgeTier(5, 80).tierId, "locked", "Accuracy below 85% must not unlock Bronze");
+  assert.equal(evaluateBadgeTier(5, 85).tierId, "bronze");
+  assert.equal(evaluateBadgeTier(10, 90).tierId, "silver");
+  assert.equal(evaluateBadgeTier(21, 92).tierId, "gold");
+  assert.equal(evaluateBadgeTier(50, 95).tierId, "prism");
+
+  const svgScale = renderBadgeSvg("scale", { pcs: [0, 2, 4, 5, 7, 9, 11] }, BADGE_TIERS[2], 64);
+  const svgChord = renderBadgeSvg("chord", { intervals: [0, 4, 7] }, BADGE_TIERS[1], 64);
+  const svgArp = renderBadgeSvg("arpeggio", { degrees: [0, 2, 4, 7, 4, 2] }, BADGE_TIERS[0], 64);
+  const svgSong = renderBadgeSvg("song", { events: [{ midi: 64, hand: "rh" }, { midi: 67, hand: "rh" }] }, BADGE_TIERS[3], 64);
+  const svgTheory = renderBadgeSvg("theory", { clef: "treble" }, BADGE_TIERS[0], 64);
+  assert.ok(svgScale.includes("<polygon") && svgScale.includes("tier-gold"));
+  assert.ok(svgChord.includes("40,4 70,22") && svgChord.includes("tier-silver"));
+  assert.ok(svgArp.includes("M 40 5 L 68 15") && svgArp.includes("tier-bronze"));
+  assert.ok(svgSong.includes("<circle") && svgSong.includes("tier-prism"));
+  assert.ok(svgTheory.includes("𝄞") && svgTheory.includes("tier-bronze"));
+
+  const mockCatalog = buildBadgeCaseCatalog(
+    {
+      scales: [{ id: "ionian", name: "Major", pcs: [0, 2, 4, 5, 7, 9, 11] }],
+      chords: [{ id: "maj", name: "Major Triad", intervals: [0, 4, 7] }],
+      arpeggios: [{ id: "triad_1oct", name: "1-Octave Triad", degrees: [0, 2, 4, 7] }],
+      pieces: [{ id: "ode_to_joy", name: "Ode to Joy", events: [{ midi: 64, hand: "rh" }] }],
+      theoryDrills: [theoryDrills[0]]
+    },
+    {
+      records: {
+        "scale:ionian:0": { key: "scale:ionian:0", count: 6, lastAcc: 94, bestAcc: 94 },
+        "chord:maj:0": { key: "chord:maj:0", count: 12, lastAcc: 96, bestAcc: 96 }
+      }
+    }
+  );
+  assert.equal(mockCatalog.totalCount, 5);
+  assert.equal(mockCatalog.unlockedCount, 2);
+
+  // 4. 1:1 Key-Aligned ROLI Cascade Geometry (Single Source of Truth)
+  const { getKeyboardKeyGeometry } = await import("../js/state.js");
+  const g49 = getKeyboardKeyGeometry(49);
+  assert.equal(g49.start, 36);
+  assert.equal(g49.count, 49);
+  assert.equal(g49.whiteCount, 29);
+  assert.equal(g49.byMidi.size, 49);
+  const c4 = g49.byMidi.get(60);
+  const cs4 = g49.byMidi.get(61);
+  assert.equal(c4.isBlack, false);
+  assert.equal(cs4.isBlack, true);
+  assert.ok(Math.abs(cs4.centerPct - (c4.leftPct + c4.widthPct)) < 0.001, "C#4 must center exactly on the C4/D4 seam");
+  const g24 = getKeyboardKeyGeometry(24);
+  assert.equal(g24.whiteCount, 14);
+  assert.equal(g24.byMidi.size, 24);
+
+  console.log(`✓ Dhwani v3 module tests passed (${theoryDrills.length} theory drills, Grand Staff notation, 5 geometric badge types & pedagogy tiers, 1:1 Cascade-Key geometry)`);
+}
+
 testSyntaxAndStaticIntegrity();
 await testBridgeClientBehavior();
 await testV2Modules();
+await testV3Modules();

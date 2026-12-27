@@ -66,7 +66,7 @@ html, body {
   -webkit-tap-highlight-color: transparent;
 }
 
-/* ================= MOVING FLUID CHROMATIC-ABERRATION BACKDROP ================= */
+/* ================= 3D CHROMATIC PARTICLE-SHEET DISTURBANCE BACKDROP ================= */
 .fluid-bg-canvas {
   position: fixed;
   inset: 0;
@@ -74,8 +74,6 @@ html, body {
   height: 100vh;
   z-index: 0;
   pointer-events: none;
-  filter: blur(34px) saturate(1.25);
-  transform: scale(1.08);
   transition: opacity 0.35s ease;
 }
 html[data-fluid-bg="off"] .fluid-bg-canvas {
@@ -383,16 +381,17 @@ button.btn-sm { padding: 5px 10px; font-size: 0.74rem; border-radius: 999px; }
 
 .practice-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) clamp(360px, 26.5vw, 470px);
-  gap: clamp(12px, 1.2vw, 18px);
+  grid-template-columns: clamp(250px, 16vw, 310px) minmax(0, 1fr) clamp(330px, 21vw, 410px);
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: clamp(10px, 1vw, 15px);
   align-items: stretch;
-  min-height: calc(100vh - 86px);
+  min-height: calc(100vh - 82px);
 }
-.practice-main {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: clamp(11px, 1.1vw, 16px);
+.practice-layout.circle-collapsed {
+  grid-template-columns: minmax(0, 1fr) clamp(350px, 22vw, 430px);
+}
+.practice-layout.circle-collapsed #circleCard {
+  display: none;
 }
 
 .card {
@@ -411,17 +410,25 @@ html[data-fluid-bg="off"] .card {
 
 /* ================= LESSON CONTROL BAR ================= */
 .practice-bar {
+  grid-column: 1 / -1;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px 12px;
-  padding: 11px 16px;
+  gap: 8px 12px;
+  padding: 9px 14px;
 }
-.bar-cluster { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.lesson-select { max-width: 240px; }
-.lesson-select-wide { max-width: 290px; }
-.head-controls { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.bar-cluster { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+.lesson-select { max-width: 220px; }
+.lesson-select-wide { max-width: 270px; }
+.head-controls { display: flex; gap: 5px; flex-wrap: wrap; align-items: center; }
+.theory-hints-toggle {
+  font-size: 0.74rem;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
 
 .bpm-pill input {
   width: 48px;
@@ -577,15 +584,37 @@ html[data-fluid-bg="off"] .card {
 .kpi .val.emerald { color: var(--emerald); }
 .kpi .val.amber { color: var(--amber); }
 
+.unified-stage {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.learn-badge-pill {
+  padding: 2px 9px 2px 4px;
+  gap: 5px;
+  font-size: 0.71rem;
+  font-weight: 700;
+  color: var(--ivory);
+  background: var(--surface-2);
+  border-color: var(--border-strong);
+}
+.learn-badge-pill svg {
+  display: block;
+  flex-shrink: 0;
+}
+
 .stage-wrap {
   flex: 1;
+  min-height: 0;
   background: var(--stage-bg);
   border: 1px solid var(--border);
   border-radius: 16px;
-  padding: 13px 15px;
+  padding: 10px 12px;
   display: flex;
   flex-direction: column;
-  gap: 11px;
+  gap: 8px;
   position: relative;
   overflow: hidden;
 }
@@ -597,7 +626,7 @@ html[data-fluid-bg="off"] .card {
   flex-wrap: wrap;
 }
 .tutor-banner {
-  font-size: 0.83rem;
+  font-size: 0.82rem;
   font-weight: 600;
   color: var(--ivory);
   display: flex;
@@ -617,82 +646,193 @@ html[data-fluid-bg="off"] .card {
 .beat-pulse.tick { background: var(--ivory); box-shadow: 0 0 10px rgba(255, 255, 255, 0.8); transform: scale(1.35); }
 .beat-pulse.accent { background: var(--emerald); box-shadow: 0 0 12px var(--emerald); transform: scale(1.45); }
 
-/* ---- CASCADE VIEW (Vertical Approaching Highway + Hold/Sustain Bars) ---- */
+/* ---- GRAND STAFF SHEET-MUSIC STAGE ---- */
+.staff-stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+  min-height: 210px;
+  border-radius: 12px;
+  background: linear-gradient(180deg, rgba(250, 248, 244, 0.05) 0%, rgba(250, 248, 244, 0.02) 100%);
+  border: 1px solid var(--border);
+  padding: 8px 12px;
+  overflow: hidden;
+}
+.staff-svg {
+  width: 100%;
+  height: 100%;
+  max-height: 310px;
+  display: block;
+}
+
+/* ---- FLUSH 1:1 UNIFIED ROLI CASCADE + ILLUMINATED KEYBOARD ---- */
+.unified-highway-scroll {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  border-radius: 13px;
+}
+/* When Staff Notes or Step Cards is active, shrink the highway tightly around the piano keys (zero black gap below keys) */
+.stage-wrap:not(.is-cascade-active) .unified-highway-scroll,
+.stage-wrap:not(.is-cascade-active) .unified-highway-bezel {
+  flex: 0 0 auto;
+}
+.unified-highway-bezel {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 660px;
+  padding: 0 9px 10px;
+  background: #050507;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 13px;
+  box-shadow: inset 0 6px 24px rgba(0, 0, 0, 0.86);
+  overflow: hidden;
+}
+
+/* ---- ROLI-STYLE THIN GLOWING CASCADE BARS + BAR-TO-KEY LIGHT BEAMS ---- */
 .cascade-stage {
   position: relative;
   flex: 1;
-  min-height: clamp(220px, 24vh, 330px);
-  border-radius: 12px;
+  min-height: clamp(200px, 24vh, 360px);
+  width: 100%;
   background:
-    repeating-linear-gradient(90deg, rgba(128, 128, 148, 0.07) 0 1px, transparent 1px calc(100% / 12)),
-    linear-gradient(180deg, rgba(128, 128, 148, 0.04) 0%, transparent 75%, rgba(128, 128, 148, 0.08) 100%);
-  border: 1px solid var(--border);
+    radial-gradient(ellipse 80% 45% at 50% 100%, rgba(0, 194, 255, 0.08) 0%, transparent 72%),
+    linear-gradient(180deg, rgba(6, 7, 11, 0.96) 0%, rgba(10, 12, 20, 0.88) 76%, rgba(15, 17, 26, 0.94) 100%);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
   overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  padding: 10px 10px 12px;
+}
+.cascade-lanes {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+}
+.cascade-lane-line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-right: 1px solid rgba(255, 255, 255, 0.045);
+  box-sizing: border-box;
+}
+.cascade-lane-line.is-octave {
+  border-left: 1px solid rgba(255, 255, 255, 0.13);
 }
 .cascade-hitline {
   position: absolute;
   left: 0;
   right: 0;
-  bottom: 44px;
+  bottom: 2px;
   height: 2px;
-  background: linear-gradient(90deg, transparent, var(--ivory), transparent);
-  opacity: 0.72;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.72), transparent);
+  box-shadow: 0 0 12px rgba(255, 255, 255, 0.35);
+  opacity: 0.78;
   pointer-events: none;
+  z-index: 4;
 }
-.cascade-lane-labels {
+/* Luminous vertical beam flowing straight down from each thin bar onto its exact key top */
+.cascade-beam {
   position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 6px;
-  display: grid;
-  grid-template-columns: repeat(12, 1fr);
+  bottom: 0;
+  transform: translateX(-50%);
   pointer-events: none;
+  z-index: 2;
+  background: linear-gradient(
+    to top,
+    color-mix(in srgb, var(--beam-color) 84%, #ffffff) 0%,
+    color-mix(in srgb, var(--beam-color) 52%, transparent) 36%,
+    color-mix(in srgb, var(--beam-color) 20%, transparent) 78%,
+    transparent 100%
+  );
+  filter: blur(2.5px);
+  border-radius: 6px 6px 0 0;
+  transition: height 0.2s ease, opacity 0.2s ease;
 }
-.cascade-lane-labels span {
-  text-align: center;
-  font-size: 0.63rem;
-  font-weight: 700;
-  color: var(--muted-2);
-  font-family: var(--mono);
-}
-.cascade-block {
+.cascade-beam::after {
+  content: "";
   position: absolute;
-  height: 30px;
-  min-width: 56px;
+  left: 50%;
+  bottom: 0;
+  top: 8%;
+  width: 3px;
+  transform: translateX(-50%);
+  background: linear-gradient(
+    to top,
+    #ffffff 0%,
+    color-mix(in srgb, var(--beam-color) 90%, #ffffff) 35%,
+    transparent 100%
+  );
+  opacity: 0.75;
+}
+.cascade-beam.is-current {
+  background: linear-gradient(
+    to top,
+    color-mix(in srgb, var(--beam-color) 96%, #ffffff) 0%,
+    color-mix(in srgb, var(--beam-color) 70%, transparent) 44%,
+    color-mix(in srgb, var(--beam-color) 28%, transparent) 86%,
+    transparent 100%
+  );
+  filter: blur(3px);
+}
+.cascade-beam.is-current::after {
+  width: 4px;
+  opacity: 1;
+}
+
+/* Sleek ROLI-style thin cylindrical glowing capsule aligned 1:1 with each key */
+.cascade-block.cascade-bar {
+  position: absolute;
+  min-width: 8px;
   transform: translateX(-50%);
   border-radius: 999px;
   display: inline-flex;
-  align-items: center;
+  align-items: flex-end;
   justify-content: center;
-  padding: 0 10px;
-  font-size: 0.74rem;
-  font-weight: 800;
-  color: #09090b;
+  padding: 0 0 3px;
   cursor: pointer;
   overflow: hidden;
-  transition: bottom 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease, transform 0.16s ease;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.34);
-  z-index: 2;
+  background:
+    linear-gradient(90deg, rgba(255, 255, 255, 0.45) 0%, rgba(255, 255, 255, 0.08) 28%, rgba(0, 0, 0, 0.14) 74%, rgba(0, 0, 0, 0.36) 100%),
+    linear-gradient(180deg, color-mix(in srgb, var(--block-color) 92%, #ffffff) 0%, var(--block-color) 55%, color-mix(in srgb, var(--block-color) 78%, #000000) 100%);
+  border: 1px solid color-mix(in srgb, var(--block-color) 78%, #ffffff);
+  box-shadow:
+    0 0 14px color-mix(in srgb, var(--block-color) 78%, transparent),
+    0 4px 12px rgba(0, 0, 0, 0.5);
+  transition: bottom 0.2s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease, transform 0.14s ease, box-shadow 0.18s ease;
+  z-index: 3;
 }
-.cascade-block.hand-lh {
-  box-shadow: inset 0 0 0 2px rgba(109, 40, 217, 0.62), 0 6px 16px rgba(0, 0, 0, 0.34);
+.cascade-block.cascade-bar.hand-lh {
+  box-shadow:
+    inset 0 0 0 1.5px rgba(139, 92, 246, 0.72),
+    0 0 12px color-mix(in srgb, var(--block-color) 65%, transparent),
+    0 4px 12px rgba(0, 0, 0, 0.48);
 }
-.cascade-block.is-hold {
-  border-radius: 14px;
-  align-items: flex-end;
-  padding-bottom: 6px;
+.cascade-block.cascade-bar.is-hold {
+  border-radius: 8px;
 }
-.cascade-block .cb-content {
-  position: relative;
-  z-index: 2;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
+.cascade-block.cascade-bar.is-current {
+  z-index: 6;
+  border-color: #ffffff;
+  box-shadow:
+    0 0 0 1.5px #ffffff,
+    0 0 18px var(--block-color),
+    0 0 32px color-mix(in srgb, var(--block-color) 85%, #ffffff);
+  transform: translateX(-50%) scaleX(1.14);
+}
+.cascade-block.cascade-bar.is-holding {
+  box-shadow:
+    0 0 0 2px var(--emerald),
+    0 0 24px rgba(46, 213, 115, 0.78) !important;
+}
+.cascade-block.cascade-bar.is-wrong {
+  animation: shakeBlock 0.24s ease;
 }
 .cascade-block .cb-hold-fill {
   position: absolute;
@@ -700,42 +840,23 @@ html[data-fluid-bg="off"] .card {
   right: 0;
   bottom: 0;
   height: 0%;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.72), rgba(46, 213, 115, 0.68));
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.78), rgba(46, 213, 115, 0.72));
   z-index: 1;
   pointer-events: none;
   transition: height 0.04s linear;
 }
-.cascade-block.is-holding {
-  box-shadow: 0 0 0 2.5px var(--emerald), 0 0 24px rgba(46, 213, 115, 0.68) !important;
-}
-.cascade-block .cb-hold-tag {
-  background: rgba(9, 9, 11, 0.72);
-  color: #ffffff;
-  padding: 0 4px;
-  border-radius: 4px;
+.cb-bar-tag {
+  position: relative;
+  z-index: 2;
   font-family: var(--mono);
-  font-size: 0.58rem;
-  font-weight: 800;
-}
-.cascade-block .cb-seq {
-  background: #09090b;
-  color: var(--amber);
-  border: 1px solid rgba(255, 176, 32, 0.72);
-  padding: 0 5px;
-  border-radius: 4px;
-  font-family: var(--mono);
-  font-size: 0.64rem;
-  font-weight: 800;
-  line-height: 1.35;
-}
-.cascade-block .cb-f {
-  background: rgba(9, 9, 11, 0.24);
+  font-size: 0.56rem;
+  font-weight: 900;
+  line-height: 1;
   color: #09090b;
-  padding: 1px 5px;
-  border-radius: 999px;
-  font-family: var(--mono);
-  font-size: 0.66rem;
+  text-shadow: 0 0 4px rgba(255, 255, 255, 0.65);
+  pointer-events: none;
 }
+
 .prompt-seq {
   display: inline-block;
   padding: 0 5px;
@@ -758,19 +879,68 @@ html[data-fluid-bg="off"] .card {
   font-size: 0.68rem;
   font-weight: 800;
 }
-.cascade-block.is-current {
-  min-height: 36px;
-  z-index: 5;
-  box-shadow: 0 0 0 2.5px #ffffff, 0 0 24px var(--block-color);
-  transform: translateX(-50%) scale(1.06);
-}
-.cascade-block.is-wrong {
-  animation: shakeBlock 0.24s ease;
-}
 @keyframes shakeBlock {
-  0%, 100% { transform: translateX(-50%) scale(1.06); }
-  25% { transform: translateX(calc(-50% - 5px)) scale(1.06); }
-  75% { transform: translateX(calc(-50% + 5px)) scale(1.06); }
+  0%, 100% { transform: translateX(-50%) scaleX(1.14); }
+  25% { transform: translateX(calc(-50% - 4px)) scaleX(1.14); }
+  75% { transform: translateX(calc(-50% + 4px)) scaleX(1.14); }
+}
+
+/* ---- COMPACT KEYBOARD SUBBAR + LEARN-AS-YOU-GO MICRO-THEORY HUD ---- */
+.kbd-subbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.kbd-subbar-left {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.theory-hud {
+  display: flex;
+  align-items: center;
+  gap: 8px 12px;
+  flex-wrap: wrap;
+  padding: 6px 11px;
+  border-radius: 10px;
+  background: rgba(var(--surface-rgb), 0.76);
+  border: 1px solid var(--border);
+  font-size: 0.73rem;
+  color: var(--text);
+  line-height: 1.3;
+}
+.thud-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  font-weight: 800;
+}
+.thud-pill.thud-accent {
+  background: rgba(0, 194, 255, 0.16);
+  border: 1px solid rgba(0, 194, 255, 0.48);
+  color: var(--cyan);
+}
+.thud-item strong {
+  color: var(--muted);
+  font-weight: 700;
+}
+.thud-mnemonic {
+  margin-left: auto;
+  font-family: var(--mono);
+  font-size: 0.68rem;
+  color: var(--amber);
+  font-weight: 700;
+}
+.thud-muted {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 0.69rem;
 }
 
 /* ---- COMPACT ROOT-TO-ROOT STEP CARDS VIEW ---- */
@@ -1072,17 +1242,18 @@ html[data-fluid-bg="off"] .card {
 
 .piano-keys {
   position: relative;
-  height: 178px;
-  min-width: 840px;
+  height: clamp(142px, 16vh, 182px);
+  width: 100%;
+  min-width: 0;
   display: flex;
   user-select: none;
   -webkit-user-select: none;
   touch-action: pan-x;
-  background: #050507;
-  border-radius: 12px;
-  padding: 9px 9px 11px;
-  border: 1px solid rgba(255, 255, 255, 0.09);
-  box-shadow: inset 0 6px 20px rgba(0, 0, 0, 0.85);
+  background: transparent;
+  border-radius: 0;
+  padding: 6px 0 2px;
+  border: none;
+  box-shadow: none;
 }
 
 .key-white {
@@ -1225,7 +1396,7 @@ html[data-fluid-bg="off"] .card {
 
 .key-black {
   position: absolute;
-  top: 9px;
+  top: 6px;
   height: 57%;
   border-radius: 2px 2px 7px 7px;
   background: linear-gradient(180deg, #0b0b0e 0%, #17171d 100%);
@@ -1742,26 +1913,42 @@ html[data-fluid-bg="off"] .card {
 
 .lib-group-head {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 0 8px 8px;
-  border-bottom: 1px solid var(--border);
+  padding: 6px 8px 11px;
+  border-bottom: 1.5px solid var(--border-strong);
 }
 
 .lib-group-title {
   margin: 0;
-  font-size: 0.72rem;
+  font-size: clamp(1.14rem, 1.35vw, 1.36rem);
   font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
-  color: var(--muted);
+  text-transform: none;
+  letter-spacing: -0.022em;
+  color: var(--ivory);
+  line-height: 1.2;
 }
 
 .lib-group-count {
   font-family: var(--mono);
-  font-size: 0.72rem;
-  color: var(--muted-2);
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--ivory-soft);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  padding: 2px 9px;
+  border-radius: 999px;
+}
+
+.lib-mini-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.lib-mini-badge svg {
+  display: block;
 }
 
 /* 2-Column Responsive Directory Grid with Alternating Row Tones */
@@ -2272,6 +2459,187 @@ input[type="color"] { width: 30px; height: 26px; border: 1px solid var(--border-
 
 .small-hint { font-size: 0.76rem; color: var(--muted); line-height: 1.5; }
 
+/* ================= POKÉMON-STYLE COLLECTIBLE MASTERY BADGE CASE ================= */
+.badge-case-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.badge-pedagogy-sub {
+  margin: 5px 0 0;
+  font-size: 0.78rem;
+  color: var(--muted);
+  line-height: 1.48;
+}
+.badge-pedagogy-sub strong {
+  color: var(--ivory-soft);
+}
+.badge-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+  gap: 12px;
+}
+.badge-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 7px;
+  padding: 14px 11px 12px;
+  border-radius: 15px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  cursor: pointer;
+  overflow: hidden;
+  transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+.badge-card:hover {
+  transform: translateY(-3px);
+  border-color: var(--border-strong);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.32);
+}
+.badge-card.tier-bronze { border-color: rgba(232, 168, 124, 0.45); box-shadow: inset 0 0 24px rgba(217, 132, 72, 0.08); }
+.badge-card.tier-silver { border-color: rgba(226, 232, 240, 0.48); box-shadow: inset 0 0 24px rgba(203, 213, 225, 0.09); }
+.badge-card.tier-gold   { border-color: rgba(255, 214, 79, 0.58); box-shadow: inset 0 0 28px rgba(255, 196, 46, 0.12); }
+.badge-card.tier-prism  {
+  border-color: rgba(0, 200, 255, 0.65);
+  box-shadow: inset 0 0 30px rgba(0, 200, 255, 0.14), 0 0 20px rgba(155, 92, 246, 0.22);
+}
+.badge-card.tier-prism::after {
+  content: "";
+  position: absolute;
+  inset: -40%;
+  background: linear-gradient(115deg, transparent 35%, rgba(255, 255, 255, 0.18) 50%, transparent 65%);
+  transform: translateX(-60%);
+  animation: prismShimmer 4.5s ease-in-out infinite;
+  pointer-events: none;
+}
+@keyframes prismShimmer {
+  0%, 100% { transform: translateX(-65%); }
+  50% { transform: translateX(65%); }
+}
+.badge-card.is-locked {
+  opacity: 0.72;
+}
+.badge-card.is-locked:hover {
+  opacity: 0.96;
+}
+.badge-art {
+  display: grid;
+  place-items: center;
+  width: 68px;
+  height: 68px;
+}
+.badge-art svg {
+  filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.42));
+}
+.badge-name {
+  font-size: 0.81rem;
+  font-weight: 800;
+  color: var(--ivory);
+  line-height: 1.25;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.badge-type-tag {
+  font-family: var(--mono);
+  font-size: 0.62rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+.badge-tier-pill {
+  font-family: var(--mono);
+  font-size: 0.64rem;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  color: var(--muted);
+  background: var(--surface-2);
+}
+.badge-tier-pill.tier-bronze { color: #f6c9a2; border-color: rgba(232, 168, 124, 0.55); background: rgba(155, 85, 38, 0.24); }
+.badge-tier-pill.tier-silver { color: #f1f5f9; border-color: rgba(226, 232, 240, 0.55); background: rgba(123, 135, 152, 0.24); }
+.badge-tier-pill.tier-gold   { color: #ffe57f; border-color: rgba(255, 214, 79, 0.6); background: rgba(200, 134, 11, 0.24); }
+.badge-tier-pill.tier-prism  { color: #ffffff; border-color: rgba(0, 200, 255, 0.68); background: linear-gradient(90deg, rgba(255, 79, 139, 0.36), rgba(0, 200, 255, 0.36), rgba(155, 92, 246, 0.36)); }
+
+.badge-progress-wrap {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-top: auto;
+}
+.badge-progress-bar {
+  width: 100%;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--surface-3);
+  overflow: hidden;
+}
+.badge-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--spectrum-line);
+}
+.badge-progress-meta {
+  font-family: var(--mono);
+  font-size: 0.63rem;
+  color: var(--muted);
+}
+
+/* Celebratory Floating Badge Unlock Banner */
+.badge-unlock-banner {
+  position: fixed;
+  top: 76px;
+  right: 22px;
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 12px 18px 12px 12px;
+  border-radius: 18px;
+  background: rgba(var(--surface-rgb), 0.96);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1.5px solid rgba(255, 214, 79, 0.72);
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.55), 0 0 28px rgba(255, 196, 46, 0.28);
+  opacity: 0;
+  transform: translateY(-16px) scale(0.95);
+  pointer-events: none;
+  transition: opacity 0.28s ease, transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+  z-index: 130;
+  max-width: 360px;
+}
+.badge-unlock-banner.show {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+.badge-unlock-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.badge-unlock-kicker {
+  font-family: var(--mono);
+  font-size: 0.66rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  color: var(--amber);
+}
+.badge-unlock-title {
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: var(--ivory);
+}
+.badge-unlock-sub {
+  font-size: 0.73rem;
+  color: var(--muted);
+}
+
 .toast {
   position: fixed;
   bottom: 22px;
@@ -2293,10 +2661,20 @@ input[type="color"] { width: 30px; height: 26px; border: 1px solid var(--border-
 
 /* ================= LIGHT MODE POLISH ================= */
 /* Use :where(...) so Light Mode base fills never override .in-scale / .tutor-target / .active-play */
-:where(html[data-color-mode="light"]) .piano-keys {
-  background: #e4e1d8;
+:where(html[data-color-mode="light"]) .unified-highway-bezel {
+  background: #e9e6de;
+  border-color: rgba(18, 22, 34, 0.16);
+  box-shadow: inset 0 4px 16px rgba(18, 22, 34, 0.12);
+}
+:where(html[data-color-mode="light"]) .cascade-stage {
+  background:
+    radial-gradient(ellipse 80% 45% at 50% 100%, rgba(2, 132, 199, 0.1) 0%, transparent 72%),
+    linear-gradient(180deg, #161824 0%, #1d2030 78%, #25283a 100%);
+  border-bottom-color: rgba(18, 22, 34, 0.18);
+}
+:where(html[data-color-mode="light"]) .staff-stage {
+  background: #faf8f4;
   border-color: rgba(18, 22, 34, 0.14);
-  box-shadow: inset 0 4px 14px rgba(18, 22, 34, 0.12);
 }
 :where(html[data-color-mode="light"]) .key-white {
   background: linear-gradient(180deg, #fcfbf8 0%, #f1efe8 100%);
@@ -2309,88 +2687,79 @@ input[type="color"] { width: 30px; height: 26px; border: 1px solid var(--border-
   border-color: #3a3d4c;
 }
 :where(html[data-color-mode="light"]) .key-black .k-label { color: #b5b8c6; }
-html[data-color-mode="light"] .cascade-block.is-current {
-  box-shadow: 0 0 0 2.5px var(--ivory), 0 0 20px var(--block-color);
-}
-html[data-color-mode="light"] .cascade-block:not(.is-current) {
-  box-shadow: 0 2px 8px rgba(18, 22, 34, 0.14);
-}
+html[data-color-mode="light"] .badge-tier-pill.tier-bronze { color: #7c3b13; }
+html[data-color-mode="light"] .badge-tier-pill.tier-silver { color: #334155; }
+html[data-color-mode="light"] .badge-tier-pill.tier-gold   { color: #854d0e; }
 html[data-color-mode="light"] .pc-bar { background: rgba(18, 22, 34, 0.12); }
 html[data-color-mode="light"] .pc-bar.on { background: rgba(18, 22, 34, 0.56); }
 html[data-color-mode="light"] .pc-bar.root { background: var(--ivory); }
 
 /* ================= RESPONSIVE BREAKPOINTS: 16:10, 16:9, iPad & PIXEL 10 PRO ================= */
 
-/* Native Desktop 16:10 & 16:9 (>= 1181px) — full-viewport workspace, zero side margins, zero keyboard clipping */
+/* Native Desktop 16:10 & 16:9 (>= 1181px) — full-viewport 3-column Unified Stage, zero side margins, zero keyboard clipping */
 @media (min-width: 1181px) {
   .shell {
-    padding: 10px 14px 12px;
+    padding: 8px 14px 10px;
   }
   .practice-layout {
-    height: calc(100vh - 84px);
+    height: calc(100vh - 80px);
     min-height: 0;
-  }
-  .practice-main {
-    min-height: 0;
-    gap: 10px;
   }
   .practice-bar {
-    padding: 8px 14px;
-  }
-  .practice-grid {
-    min-height: 0;
-    gap: 10px;
+    padding: 7px 13px;
   }
   .circle-card,
-  .tutor-card {
-    padding: 12px 14px;
+  .unified-stage {
+    padding: 11px 13px;
     min-height: 0;
   }
   #circleSvg {
-    max-width: min(410px, 41vh);
+    max-width: min(290px, 34vh);
   }
-  .stage-wrap {
-    min-height: 0;
-    padding: 10px 12px;
+  .kpi {
+    padding: 7px 10px;
+  }
+  .kpi .val {
+    font-size: 0.98rem;
   }
   .cascade-stage {
-    min-height: 220px;
-  }
-  .piano-dock {
-    padding: 10px 14px 12px;
+    min-height: 190px;
   }
   .piano-keys {
-    height: clamp(148px, 16.5vh, 198px);
+    height: clamp(138px, 15.5vh, 182px);
   }
   .guide-sidebar {
     height: 100%;
     overflow-y: auto;
-    padding: 16px 18px;
-    gap: 12px;
+    padding: 14px 16px;
+    gap: 11px;
   }
   .wiki-body {
-    max-height: 160px;
+    max-height: 145px;
   }
 }
 
-/* Wide Desktop 16:10 & 16:9 (>= 1440px) — generous sidebar & stage */
+/* Wide Desktop 16:10 & 16:9 (>= 1440px) — generous Unified Stage + Circle + Lesson Guide */
 @media (min-width: 1440px) {
   .practice-layout {
-    grid-template-columns: minmax(0, 1fr) clamp(390px, 26vw, 480px);
+    grid-template-columns: clamp(275px, 16.5vw, 315px) minmax(0, 1fr) clamp(350px, 21vw, 420px);
+  }
+  .practice-layout.circle-collapsed {
+    grid-template-columns: minmax(0, 1fr) clamp(360px, 22vw, 440px);
   }
 }
 
 /* Compact Desktop / 16:10 Laptop (1181px – 1439px) */
 @media (max-width: 1439px) and (min-width: 1181px) {
   .practice-layout {
-    grid-template-columns: minmax(0, 1fr) 356px;
+    grid-template-columns: 245px minmax(0, 1fr) 310px;
   }
-  .practice-grid {
-    grid-template-columns: minmax(260px, 0.85fr) minmax(320px, 1.25fr);
+  .practice-layout.circle-collapsed {
+    grid-template-columns: minmax(0, 1fr) 330px;
   }
 }
 
-/* iPad Landscape & Portrait (768px – 1180px) — keep Circle + Cascade + Full Keyboard above fold in Landscape */
+/* iPad Landscape & Portrait (768px – 1180px) — Unified Cascade+Keyboard full width on top, Circle + Guide beneath */
 @media (max-width: 1180px) {
   header.topbar {
     padding: 8px 14px;
@@ -2399,29 +2768,19 @@ html[data-color-mode="light"] .pc-bar.root { background: var(--ivory); }
   .shell {
     padding: 10px 12px 18px;
   }
-  .practice-layout {
-    grid-template-columns: 1fr;
+  .practice-layout,
+  .practice-layout.circle-collapsed {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto;
     min-height: auto;
+    height: auto;
   }
-  .practice-main {
-    gap: 10px;
-  }
-  .practice-bar {
-    padding: 8px 12px;
-  }
-  .practice-grid {
-    gap: 10px;
-  }
-  .circle-card,
-  .tutor-card {
-    padding: 10px 12px;
-  }
+  .practice-bar { order: 1; padding: 8px 12px; min-width: 0; max-width: 100%; }
+  .unified-stage { order: 2; padding: 11px 12px; min-width: 0; max-width: 100%; }
+  .circle-card { order: 3; padding: 10px 12px; min-width: 0; max-width: 100%; }
+  .guide-sidebar { order: 4; min-width: 0; max-width: 100%; }
   #circleSvg {
-    max-width: 220px;
-  }
-  .circle-title {
-    margin-top: 2px;
-    font-size: 0.72rem;
+    max-width: 260px;
   }
   .kpi-strip {
     gap: 6px;
@@ -2429,26 +2788,17 @@ html[data-color-mode="light"] .pc-bar.root { background: var(--ivory); }
   .kpi {
     padding: 6px 8px;
   }
-  .stage-wrap {
-    padding: 8px 10px;
-  }
   .cascade-stage {
-    min-height: 225px;
-  }
-  .piano-dock {
-    padding: 8px 12px 10px;
+    min-height: 220px;
   }
   .piano-keys {
-    height: 132px;
-  }
-  .guide-sidebar {
-    max-width: 100%;
+    height: 138px;
   }
   .tech-grid {
     grid-template-columns: 1fr 1fr;
   }
   .settings-shell {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .settings-nav {
     position: static;
@@ -2471,11 +2821,8 @@ html[data-color-mode="light"] .pc-bar.root { background: var(--ivory); }
 }
 
 @media (max-width: 960px) {
-  .practice-grid {
-    grid-template-columns: 1fr;
-  }
   #circleSvg {
-    max-width: 320px;
+    max-width: 300px;
   }
   .lib-list {
     grid-template-columns: 1fr !important;
@@ -2484,7 +2831,7 @@ html[data-color-mode="light"] .pc-bar.root { background: var(--ivory); }
   .lib-row:nth-child(even) { background: var(--browse-row-b) !important; }
 }
 
-/* Pixel 10 Pro & Mobile Phones (<= 560px — tuned for 412x915 / 390x844, Cascade + Keyboard above fold) */
+/* Pixel 10 Pro & Mobile Phones (<= 560px — tuned for 412x915 / 390x844, Unified Cascade+Keyboard scrolls 1:1 together above fold) */
 @media (max-width: 560px) {
   header.topbar {
     padding: calc(8px + env(safe-area-inset-top, 0px)) calc(10px + env(safe-area-inset-right, 0px)) 8px calc(10px + env(safe-area-inset-left, 0px));
@@ -2518,8 +2865,10 @@ html[data-color-mode="light"] .pc-bar.root { background: var(--ivory); }
     gap: 10px;
   }
   .card {
-    padding: 12px 12px;
+    padding: 11px 11px;
     border-radius: 14px;
+    min-width: 0;
+    max-width: 100%;
   }
   .practice-bar {
     padding: 9px 10px;
@@ -2527,42 +2876,59 @@ html[data-color-mode="light"] .pc-bar.root { background: var(--ivory); }
   }
   .bar-cluster {
     width: 100%;
+    min-width: 0;
     gap: 6px;
+  }
+  .seg-group {
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .seg-btn {
+    padding: 5px 9px;
+    font-size: 0.72rem;
+    white-space: nowrap;
   }
   select,
   input[type="text"],
   input[type="number"],
   .lib-search {
-    font-size: 16px;
+    font-size: 15px;
+    min-width: 0;
   }
   .lesson-select,
   .lesson-select-wide {
+    width: 100%;
+    min-width: 0;
     max-width: 100%;
-    flex: 1 1 150px;
+    flex: 1 1 100%;
   }
-  /* Put Guided Practice Cascade first above the fold, then Illuminated Keyboard, then 12-Tone Circle */
-  .practice-main {
-    display: flex;
-    flex-direction: column;
+  .unified-highway-scroll {
+    max-width: 100%;
   }
-  .practice-bar { order: 1; }
-  .practice-grid { order: 2; }
-  .tutor-card { order: -1; }
-  .piano-dock { order: 3; }
-  .circle-card { order: 4; }
+  .unified-highway-bezel {
+    min-width: 880px;
+  }
   .cascade-stage {
-    min-height: 220px;
+    min-height: 205px;
+  }
+  .piano-keys {
+    height: 136px;
   }
   .kpi-strip {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .tech-grid,
   .grid-2 {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
-  .piano-keys {
-    height: 144px;
-    min-width: 980px;
+  .badge-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .badge-unlock-banner {
+    right: 10px;
+    left: 10px;
+    max-width: none;
   }
   .guide-sidebar {
     padding: 14px 13px;

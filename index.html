@@ -71,197 +71,188 @@
   </header>
 
   <div class="shell">
-    <!-- ==================== VIEW 1: LEARN (GUIDED PRACTICE) ==================== -->
+    <!-- ==================== VIEW 1: LEARN (UNIFIED 3-COLUMN WORKSPACE) ==================== -->
     <section id="view-practice" class="view-panel active">
-      <div class="practice-layout">
-        <!-- LEFT COLUMN: MAIN INTERACTIVE WORKSPACE -->
-        <div class="practice-main">
-          <!-- Lesson Control Bar -->
-          <div class="card practice-bar">
-            <div class="bar-cluster">
-              <div class="seg-group" id="modeSeg" title="Exercise type">
-                <button class="seg-btn active" data-mode="scale">Scales</button>
-                <button class="seg-btn" data-mode="chord">Chords</button>
-                <button class="seg-btn" data-mode="arpeggio">Arpeggios</button>
-                <button class="seg-btn" data-mode="song">Songs</button>
-              </div>
+      <div id="practiceLayout" class="practice-layout">
+        <!-- FULL-WIDTH LESSON CONTROL BAR -->
+        <div class="card practice-bar">
+          <div class="bar-cluster">
+            <div class="seg-group" id="modeSeg" title="Exercise type">
+              <button class="seg-btn active" data-mode="scale">Scales</button>
+              <button class="seg-btn" data-mode="chord">Chords</button>
+              <button class="seg-btn" data-mode="arpeggio">Arpeggios</button>
+              <button class="seg-btn" data-mode="song">Songs</button>
+              <button class="seg-btn" data-mode="theory">Theory</button>
+            </div>
 
-              <select id="selScaleA" title="Selected Scale" class="lesson-select"></select>
-              <select id="selChordA" title="Selected Chord" class="lesson-select" style="display:none;"></select>
-              <select id="selArpPattern" title="Arpeggio Pattern" class="lesson-select" style="display:none;"></select>
-              <select id="selPiece" title="Practice Piece / Song" class="lesson-select lesson-select-wide" style="display:none;"></select>
-              <select id="selRoot" title="Root Pitch"></select>
-              <select id="selInversion" title="Chord Inversion" style="display:none;">
-                <option value="0">Root Pos</option>
-                <option value="1">1st Inv</option>
-                <option value="2">2nd Inv</option>
-                <option value="3">3rd Inv</option>
+            <select id="selScaleA" title="Selected Scale" class="lesson-select"></select>
+            <select id="selChordA" title="Selected Chord" class="lesson-select" style="display:none;"></select>
+            <select id="selArpPattern" title="Arpeggio Pattern" class="lesson-select" style="display:none;"></select>
+            <select id="selPiece" title="Practice Piece / Song" class="lesson-select lesson-select-wide" style="display:none;"></select>
+            <select id="selTheoryDrill" title="Music Theory &amp; Sight-Reading Drill" class="lesson-select lesson-select-wide" style="display:none;"></select>
+            <select id="selRoot" title="Root Pitch"></select>
+            <select id="selInversion" title="Chord Inversion" style="display:none;">
+              <option value="0">Root Pos</option>
+              <option value="1">1st Inv</option>
+              <option value="2">2nd Inv</option>
+              <option value="3">3rd Inv</option>
+            </select>
+            <label id="lblTheoryHints" class="inline-check theory-hints-toggle" style="display:none;" title="Show staff note names &amp; memory hints during Theory drills">
+              <input id="chkTheoryHints" type="checkbox" checked /> Hints
+            </label>
+          </div>
+
+          <div class="bar-cluster">
+            <div class="seg-group" id="handSeg" title="Auto detects LH (left 2 octaves), RH (right 2 octaves), or Both — or lock manually">
+              <button class="seg-btn hand-btn hand-auto active" data-hand="auto" title="Auto-Detect Hand (Left 2 octaves = LH, Right 2 octaves = RH, Both when playing together)">
+                <span>Auto</span>
+                <span id="autoHandBadge" class="auto-hand-tag">RH</span>
+              </button>
+              <button class="seg-btn hand-btn" data-hand="lh" title="Lock Left Hand (LH)" aria-label="Left Hand (LH)">
+                <svg class="hand-icon" viewBox="0 0 32 32" width="20" height="20" aria-hidden="true">
+                  <defs>
+                    <mask id="handMaskLH">
+                      <rect width="32" height="32" fill="white" />
+                      <text x="14" y="24.2" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="8.6" font-weight="900" letter-spacing="-0.4" fill="black">LH</text>
+                    </mask>
+                  </defs>
+                  <g fill="currentColor" mask="url(#handMaskLH)">
+                    <rect x="4.8" y="8.2" width="3.5" height="10.2" rx="1.75" />
+                    <rect x="9.1" y="4.8" width="3.7" height="12.8" rx="1.85" />
+                    <rect x="13.6" y="3.4" width="3.8" height="14.0" rx="1.9" />
+                    <rect x="18.2" y="5.6" width="3.7" height="12.2" rx="1.85" />
+                    <path d="M 22.1 17.4 L 26.6 13.4 C 27.6 12.5 29.1 13.1 29.1 14.4 C 29.1 15.0 28.8 15.5 28.4 15.9 L 23.8 21.8 Z" />
+                    <rect x="4.8" y="14.4" width="17.8" height="14.2" rx="5.6" />
+                  </g>
+                </svg>
+              </button>
+              <button class="seg-btn hand-btn" data-hand="rh" title="Lock Right Hand (RH)" aria-label="Right Hand (RH)">
+                <svg class="hand-icon" viewBox="0 0 32 32" width="20" height="20" aria-hidden="true">
+                  <defs>
+                    <mask id="handMaskRH">
+                      <rect width="32" height="32" fill="white" />
+                      <text x="18" y="24.2" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="8.6" font-weight="900" letter-spacing="-0.4" fill="black">RH</text>
+                    </mask>
+                  </defs>
+                  <g fill="currentColor" mask="url(#handMaskRH)">
+                    <rect x="23.7" y="8.2" width="3.5" height="10.2" rx="1.75" />
+                    <rect x="19.2" y="4.8" width="3.7" height="12.8" rx="1.85" />
+                    <rect x="14.6" y="3.4" width="3.8" height="14.0" rx="1.9" />
+                    <rect x="10.1" y="5.6" width="3.7" height="12.2" rx="1.85" />
+                    <path d="M 9.9 17.4 L 5.4 13.4 C 4.4 12.5 2.9 13.1 2.9 14.4 C 2.9 15.0 3.2 15.5 3.6 15.9 L 8.2 21.8 Z" />
+                    <rect x="9.4" y="14.4" width="17.8" height="14.2" rx="5.6" />
+                  </g>
+                </svg>
+              </button>
+              <button class="seg-btn hand-btn hand-both" data-hand="both" title="Lock Both Hands (LH + RH)" aria-label="Both Hands">
+                <span>Both</span>
+              </button>
+            </div>
+
+            <button id="btnDemo" class="btn-subtle">♪ Demo</button>
+            <button id="btnMelodyLoop" class="btn-subtle">∞ Loop</button>
+            <button id="btnMetro" class="btn-subtle" title="Toggle Metronome">⏱ Metro</button>
+            <label class="pill bpm-pill" title="Tempo (BPM)">
+              BPM
+              <input id="inpBpm" type="number" min="20" max="300" value="84" />
+            </label>
+            <button id="btnToggleCircle" class="btn-sm btn-active" title="Toggle 12-Tone Circle panel for wider Cascade focus">◎ Circle</button>
+          </div>
+        </div>
+
+        <!-- COLUMN 1 (LEFT, COLLAPSIBLE): 12-TONE OCTAVE CIRCLE -->
+        <section id="circleCard" class="card circle-card">
+          <div class="card-head">
+            <h2 class="card-title">12-Tone Octave Circle</h2>
+            <div class="head-controls">
+              <select id="selLabelMode" title="Node label style">
+                <option value="notes">Notes (C, D♭…)</option>
+                <option value="solfege">Solfège (Do…)</option>
+                <option value="degrees">Degrees (1, ♭2…)</option>
+                <option value="semitones">Semitones (0–11)</option>
               </select>
-            </div>
-
-            <div class="bar-cluster">
-              <div class="seg-group" id="handSeg" title="Auto detects LH (left 2 octaves), RH (right 2 octaves), or Both — or lock manually">
-                <button class="seg-btn hand-btn hand-auto active" data-hand="auto" title="Auto-Detect Hand (Left 2 octaves = LH, Right 2 octaves = RH, Both when playing together)">
-                  <span>Auto</span>
-                  <span id="autoHandBadge" class="auto-hand-tag">RH</span>
-                </button>
-                <button class="seg-btn hand-btn" data-hand="lh" title="Lock Left Hand (LH)" aria-label="Left Hand (LH)">
-                  <svg class="hand-icon" viewBox="0 0 32 32" width="20" height="20" aria-hidden="true">
-                    <defs>
-                      <mask id="handMaskLH">
-                        <rect width="32" height="32" fill="white" />
-                        <text x="14" y="24.2" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="8.6" font-weight="900" letter-spacing="-0.4" fill="black">LH</text>
-                      </mask>
-                    </defs>
-                    <g fill="currentColor" mask="url(#handMaskLH)">
-                      <rect x="4.8" y="8.2" width="3.5" height="10.2" rx="1.75" />
-                      <rect x="9.1" y="4.8" width="3.7" height="12.8" rx="1.85" />
-                      <rect x="13.6" y="3.4" width="3.8" height="14.0" rx="1.9" />
-                      <rect x="18.2" y="5.6" width="3.7" height="12.2" rx="1.85" />
-                      <path d="M 22.1 17.4 L 26.6 13.4 C 27.6 12.5 29.1 13.1 29.1 14.4 C 29.1 15.0 28.8 15.5 28.4 15.9 L 23.8 21.8 Z" />
-                      <rect x="4.8" y="14.4" width="17.8" height="14.2" rx="5.6" />
-                    </g>
-                  </svg>
-                </button>
-                <button class="seg-btn hand-btn" data-hand="rh" title="Lock Right Hand (RH)" aria-label="Right Hand (RH)">
-                  <svg class="hand-icon" viewBox="0 0 32 32" width="20" height="20" aria-hidden="true">
-                    <defs>
-                      <mask id="handMaskRH">
-                        <rect width="32" height="32" fill="white" />
-                        <text x="18" y="24.2" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="8.6" font-weight="900" letter-spacing="-0.4" fill="black">RH</text>
-                      </mask>
-                    </defs>
-                    <g fill="currentColor" mask="url(#handMaskRH)">
-                      <rect x="23.7" y="8.2" width="3.5" height="10.2" rx="1.75" />
-                      <rect x="19.2" y="4.8" width="3.7" height="12.8" rx="1.85" />
-                      <rect x="14.6" y="3.4" width="3.8" height="14.0" rx="1.9" />
-                      <rect x="10.1" y="5.6" width="3.7" height="12.2" rx="1.85" />
-                      <path d="M 9.9 17.4 L 5.4 13.4 C 4.4 12.5 2.9 13.1 2.9 14.4 C 2.9 15.0 3.2 15.5 3.6 15.9 L 8.2 21.8 Z" />
-                      <rect x="9.4" y="14.4" width="17.8" height="14.2" rx="5.6" />
-                    </g>
-                  </svg>
-                </button>
-                <button class="seg-btn hand-btn hand-both" data-hand="both" title="Lock Both Hands (LH + RH)" aria-label="Both Hands">
-                  <span>Both</span>
-                </button>
-              </div>
-
-              <button id="btnDemo" class="btn-subtle">♪ Demo</button>
-              <button id="btnMelodyLoop" class="btn-subtle">∞ Loop</button>
-              <button id="btnMetro" class="btn-subtle" title="Toggle Metronome">⏱ Metro</button>
-              <label class="pill bpm-pill" title="Tempo (BPM)">
-                BPM
-                <input id="inpBpm" type="number" min="20" max="300" value="84" />
-              </label>
+              <button id="btnRotL" class="btn-sm" title="Rotate mode left">⟲</button>
+              <button id="btnRotR" class="btn-sm" title="Rotate mode right">⟳</button>
+              <button id="btnCompare" class="btn-sm">⇄ Compare</button>
+              <button id="btnSpider" class="btn-sm" title="Toggle Spider Mode (inward-curved web lines)">🕸 Spider</button>
             </div>
           </div>
 
-          <!-- Focused Interactive Stage: Circle + Cascade/Step Cards Player -->
-          <div class="practice-grid">
-            <!-- LEFT: Concentric Octave Circle -->
-            <section class="card circle-card">
-              <div class="card-head">
-                <h2 class="card-title">12-Tone Octave Circle (C-1 – C5+)</h2>
-                <div class="head-controls">
-                  <select id="selLabelMode" title="Node label style">
-                    <option value="notes">Notes (C, D♭…)</option>
-                    <option value="solfege">Solfège (Do…)</option>
-                    <option value="degrees">Degrees (1, ♭2…)</option>
-                    <option value="semitones">Semitones (0–11)</option>
-                  </select>
-                  <button id="btnRotL" class="btn-sm" title="Rotate mode left">⟲</button>
-                  <button id="btnRotR" class="btn-sm" title="Rotate mode right">⟳</button>
-                  <button id="btnCompare" class="btn-sm">⇄ Compare</button>
-                  <button id="btnSpider" class="btn-sm" title="Toggle Spider Mode (inward-curved web lines)">🕸 Spider</button>
-                </div>
-              </div>
-
-              <div class="circle-stage">
-                <svg id="circleSvg" viewBox="-228 -228 456 456" aria-label="12-tone pitch class circle with octave rings"></svg>
-                <div id="circleTitle" class="circle-title"></div>
-              </div>
-
-              <div id="compareBox" class="compare-row">
-                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                  <span style="font-size:0.74rem;font-weight:700;color:var(--amber);">Scale B:</span>
-                  <select id="selScaleB" style="max-width:210px;"></select>
-                </div>
-                <div id="compareSummary" class="small-hint"></div>
-              </div>
-            </section>
-
-            <!-- RIGHT: Dhwani Guided Player (Cascade + Step Cards) -->
-            <section class="card tutor-card">
-              <div class="card-head" style="margin-bottom:0;">
-                <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-                  <h2 class="card-title">Guided Practice</h2>
-                  <div class="seg-group" id="viewModeSeg" title="Playing view">
-                    <button class="seg-btn active" data-nview="cascade">Cascade</button>
-                    <button class="seg-btn" data-nview="steps">Step Cards</button>
-                  </div>
-                </div>
-                <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
-                  <span id="practiceCountBadge" class="pill ok">Practiced: 0×</span>
-                  <span id="masteryStarsBadge" class="pill"><span class="stars">☆☆☆</span></span>
-                </div>
-              </div>
-
-              <div class="kpi-strip">
-                <div class="kpi"><label>Progress</label><div id="kpiStep" class="val">0 / 0</div></div>
-                <div class="kpi"><label>Accuracy</label><div id="kpiAcc" class="val emerald">100%</div></div>
-                <div class="kpi"><label>Tempo</label><div id="kpiBpm" class="val">84</div></div>
-                <div class="kpi"><label>Best BPM</label><div id="kpiBestBpm" class="val amber">—</div></div>
-              </div>
-
-              <div class="stage-wrap">
-                <div class="stage-top">
-                  <div class="tutor-banner">
-                    <span id="beatPulse" class="beat-pulse listening"></span>
-                    <span id="tutorPrompt">Listening — play the first note on your keyboard</span>
-                  </div>
-                  <div style="display:flex;gap:6px;">
-                    <button id="btnRestartRun" class="btn-sm" title="Restart current exercise">↺ Restart</button>
-                    <button id="btnLogManualRep" class="btn-sm btn-emerald" title="Manually count a completed practice rep">+1 Rep</button>
-                  </div>
-                </div>
-
-                <!-- Cascade View (Vertical Falling Note Blocks + Hold Bars) -->
-                <div id="cascadeStage" class="cascade-stage" aria-label="Cascade View"></div>
-
-                <!-- Compact Root-to-Root Ping-Pong Step Cards View -->
-                <div id="stepRibbon" class="step-ribbon" style="display:none;" aria-label="Step Cards View"></div>
-
-                <div id="tutorProgressTrack" class="progress-track" role="slider" tabindex="0" aria-label="Scrub through song or practice steps" aria-valuemin="0" aria-valuemax="1" aria-valuenow="0" title="Click or drag along the rainbow bar to jump to any bar or step">
-                  <div class="progress-rail">
-                    <div id="tutorProgressFill" class="progress-fill"></div>
-                  </div>
-                  <div id="tutorProgressThumb" class="progress-thumb" aria-hidden="true"></div>
-                  <div id="tutorScrubTooltip" class="progress-tooltip" aria-hidden="true"></div>
-                </div>
-              </div>
-
-              <div class="tutor-footer-bar">
-                <label class="inline-check"><input id="chkShowFingers" type="checkbox" checked /> Finger Numbers</label>
-                <span class="zone-legend" title="Left 2 octaves (C2–B3) map to Left Hand; Right 2 octaves (C4–C6) map to Right Hand">
-                  <span class="zone-dot lh"></span>LH C2–B3
-                  <span class="zone-sep">·</span>
-                  <span class="zone-dot rh"></span>RH C4–C6
-                </span>
-              </div>
-            </section>
+          <div class="circle-stage">
+            <svg id="circleSvg" viewBox="-228 -228 456 456" aria-label="12-tone pitch class circle with octave rings"></svg>
+            <div id="circleTitle" class="circle-title"></div>
           </div>
 
-          <!-- FULL-WIDTH ILLUMINATED KEYBOARD -->
-          <section class="card piano-dock">
-            <div class="card-head" style="margin-bottom:0;">
-              <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          <div id="compareBox" class="compare-row">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <span style="font-size:0.74rem;font-weight:700;color:var(--amber);">Scale B:</span>
+              <select id="selScaleB" style="max-width:210px;"></select>
+            </div>
+            <div id="compareSummary" class="small-hint"></div>
+          </div>
+        </section>
+
+        <!-- COLUMN 2 (CENTER): UNIFIED CASCADE / STAFF NOTES / STEP CARDS + FLUSH ILLUMINATED KEYBOARD -->
+        <section id="unifiedStage" class="card tutor-card unified-stage">
+          <div class="card-head" style="margin-bottom:0;">
+            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+              <h2 class="card-title">Guided Practice</h2>
+              <div class="seg-group" id="viewModeSeg" title="Playing view">
+                <button class="seg-btn active" data-nview="cascade">Cascade</button>
+                <button class="seg-btn" data-nview="staff">Staff Notes</button>
+                <button class="seg-btn" data-nview="steps">Step Cards</button>
+              </div>
+            </div>
+            <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+              <span id="learnBadgePill" class="pill learn-badge-pill clickable" role="button" tabindex="0" title="View Collectible Badge Case"></span>
+              <span id="practiceCountBadge" class="pill ok">Practiced: 0×</span>
+              <span id="masteryStarsBadge" class="pill"><span class="stars">☆☆☆</span></span>
+            </div>
+          </div>
+
+          <div class="kpi-strip">
+            <div class="kpi"><label>Progress</label><div id="kpiStep" class="val">0 / 0</div></div>
+            <div class="kpi"><label>Accuracy</label><div id="kpiAcc" class="val emerald">100%</div></div>
+            <div class="kpi"><label>Tempo</label><div id="kpiBpm" class="val">84</div></div>
+            <div class="kpi"><label>Best BPM</label><div id="kpiBestBpm" class="val amber">—</div></div>
+          </div>
+
+          <div class="stage-wrap unified-stage-wrap">
+            <div class="stage-top">
+              <div class="tutor-banner">
+                <span id="beatPulse" class="beat-pulse listening"></span>
+                <span id="tutorPrompt">Listening — play the first note on your keyboard</span>
+              </div>
+              <div style="display:flex;gap:6px;">
+                <button id="btnRestartRun" class="btn-sm" title="Restart current exercise">↺ Restart</button>
+                <button id="btnLogManualRep" class="btn-sm btn-emerald" title="Manually count a completed practice rep">+1 Rep</button>
+              </div>
+            </div>
+
+            <!-- Interactive Grand Staff Sheet-Music View (toggled via Staff Notes button) -->
+            <div id="staffStage" class="staff-stage" style="display:none;" aria-label="Musical Notes Grand Staff View">
+              <svg id="staffSvg" class="staff-svg" role="img" aria-label="Interactive Grand Staff notation"></svg>
+            </div>
+
+            <!-- Compact Root-to-Root Ping-Pong Step Cards View -->
+            <div id="stepRibbon" class="step-ribbon" style="display:none;" aria-label="Step Cards View"></div>
+
+            <!-- Flush 1:1 Aligned ROLI-Style Thin Glowing Cascade + Illuminated Keyboard -->
+            <div class="unified-highway-scroll">
+              <div class="unified-highway-bezel">
+                <div id="cascadeStage" class="cascade-stage" aria-label="Key-Aligned ROLI Cascade View"></div>
+                <div id="pianoKeys" class="piano-keys" data-keytheme="rainbow"></div>
+              </div>
+            </div>
+
+            <!-- Compact Keyboard Status & Illumination Theme Bar -->
+            <div class="kbd-subbar">
+              <div class="kbd-subbar-left">
                 <div class="piano-bezel-dots" title="Hardware Indicators">
                   <span class="bezel-dot power"></span>
                   <span class="bezel-dot bt"></span>
                   <span class="bezel-dot"></span>
-                  <span class="bezel-dot"></span>
                 </div>
-                <h2 class="card-title">Dhwani • Illuminated Keyboard</h2>
                 <span id="activeNotesReadout" class="pill kbd-readout-pill">Keys: —</span>
                 <span id="liveChordPill" class="pill ivory-pill kbd-chord-pill" title="Live detected chord from played notes">Chord: —</span>
                 <span id="arpKeyLegend" class="pill arp-legend-pill" style="display:none;" title="Arpeggio badges: amber #1 = note hit order, circle = finger">
@@ -269,21 +260,37 @@
                 </span>
                 <span id="nextTargetHint" class="pill warn" style="display:none;">Next: —</span>
               </div>
-              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                <div class="seg-group" id="keyThemeSeg" title="Key illumination style">
-                  <button class="seg-btn active" data-ktheme="rainbow">Rainbow</button>
-                  <button class="seg-btn" data-ktheme="scale">Scale &amp; Root</button>
-                  <button class="seg-btn" data-ktheme="ebony">Ebony &amp; Ivory</button>
-                </div>
+              <div class="seg-group" id="keyThemeSeg" title="Key illumination style">
+                <button class="seg-btn active" data-ktheme="rainbow">Rainbow</button>
+                <button class="seg-btn" data-ktheme="scale">Scale &amp; Root</button>
+                <button class="seg-btn" data-ktheme="ebony">Ebony &amp; Ivory</button>
               </div>
             </div>
-            <div class="piano-scroll">
-              <div id="pianoKeys" class="piano-keys" data-keytheme="rainbow"></div>
-            </div>
-          </section>
-        </div><!-- /.practice-main -->
 
-        <!-- RIGHT COLUMN: ROOMY LESSON GUIDE, WIKIPEDIA HISTORY, POPULAR SONGS & CITATIONS -->
+            <!-- Interactive Rainbow Song / Exercise Scrubber -->
+            <div id="tutorProgressTrack" class="progress-track" role="slider" tabindex="0" aria-label="Scrub through song or practice steps" aria-valuemin="0" aria-valuemax="1" aria-valuenow="0" title="Click or drag along the rainbow bar to jump to any bar or step">
+              <div class="progress-rail">
+                <div id="tutorProgressFill" class="progress-fill"></div>
+              </div>
+              <div id="tutorProgressThumb" class="progress-thumb" aria-hidden="true"></div>
+              <div id="tutorScrubTooltip" class="progress-tooltip" aria-hidden="true"></div>
+            </div>
+
+            <!-- Learn-As-You-Go Micro-Theory HUD -->
+            <div id="theoryHud" class="theory-hud" aria-label="Live Music Theory Helper"></div>
+          </div>
+
+          <div class="tutor-footer-bar">
+            <label class="inline-check"><input id="chkShowFingers" type="checkbox" checked /> Finger Numbers</label>
+            <span class="zone-legend" title="Left 2 octaves (C2–B3) map to Left Hand; Right 2 octaves (C4–C6) map to Right Hand">
+              <span class="zone-dot lh"></span>LH C2–B3
+              <span class="zone-sep">·</span>
+              <span class="zone-dot rh"></span>RH C4–C6
+            </span>
+          </div>
+        </section>
+
+        <!-- COLUMN 3 (RIGHT): ROOMY LESSON GUIDE, WIKIPEDIA HISTORY, POPULAR SONGS & CITATIONS -->
         <aside class="card guide-sidebar" aria-label="Lesson Guide, History and Verified Technique">
           <div class="guide-sidebar-head">
             <h2 class="card-title">Lesson Guide, History &amp; Verified Technique</h2>
@@ -355,13 +362,14 @@
               <button class="seg-btn" data-lib="chord">Chords <span class="seg-count" id="cntChords">0</span></button>
               <button class="seg-btn" data-lib="arpeggio">Arpeggios <span class="seg-count" id="cntArps">0</span></button>
               <button class="seg-btn" data-lib="song">Songs &amp; Pieces <span class="seg-count" id="cntSongs">0</span></button>
+              <button class="seg-btn" data-lib="theory">Theory <span class="seg-count" id="cntTheory">0</span></button>
             </div>
             <div class="browse-search-wrap">
               <svg class="browse-search-ico" viewBox="0 0 20 20" fill="none" aria-hidden="true">
                 <circle cx="9" cy="9" r="6" stroke="currentColor" stroke-width="1.6"/>
                 <path d="M13.6 13.6L17.2 17.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
               </svg>
-              <input id="inpLibSearch" class="lib-search" type="search" placeholder="Search scales, chords, songs, composers, ragas…" autocomplete="off" />
+              <input id="inpLibSearch" class="lib-search" type="search" placeholder="Search scales, chords, songs, theory, composers, ragas…" autocomplete="off" />
             </div>
           </div>
           <div class="browse-cat-bar">
@@ -374,7 +382,7 @@
       </div>
     </section>
 
-    <!-- ==================== VIEW 3: PROGRESS & LOCAL FILE STORAGE ==================== -->
+    <!-- ==================== VIEW 3: PROGRESS, COLLECTIBLE BADGE CASE & LOCAL FILE STORAGE ==================== -->
     <section id="view-progress" class="view-panel">
       <div class="card">
         <div class="card-head">
@@ -403,9 +411,31 @@
         </div>
       </div>
 
+      <!-- COLLECTIBLE GEOMETRIC BADGE CASE -->
+      <div class="card badge-case-card">
+        <div class="card-head">
+          <div>
+            <h2 class="card-title">Collectible Mastery Badge Case</h2>
+            <p class="badge-pedagogy-sub">Conservatory piano pedagogy thresholds: <strong>5 reps</strong> Bronze (Rule of 5 / 5 Pennies) · <strong>10 reps</strong> Silver (Rule of 10) · <strong>21 reps</strong> Gold (3–7–21 Myelin Rule) · <strong>50 reps</strong> Prism Holo (Recital Benchmark).</p>
+          </div>
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+            <span id="badgeSummaryPill" class="pill ivory-pill">0 / 0 Badges</span>
+            <div class="seg-group" id="badgeFilterSeg" title="Filter collectible badges">
+              <button class="seg-btn active" data-bfilter="all">All</button>
+              <button class="seg-btn" data-bfilter="scale">Scales</button>
+              <button class="seg-btn" data-bfilter="chord">Chords</button>
+              <button class="seg-btn" data-bfilter="arpeggio">Arpeggios</button>
+              <button class="seg-btn" data-bfilter="song">Songs</button>
+              <button class="seg-btn" data-bfilter="theory">Theory</button>
+            </div>
+          </div>
+        </div>
+        <div id="badgeCaseGrid" class="badge-grid"></div>
+      </div>
+
       <div class="card">
         <div class="card-head">
-          <h2 class="card-title">Practiced Scales, Chords, Arpeggios &amp; Songs</h2>
+          <h2 class="card-title">Practiced Scales, Chords, Arpeggios, Songs &amp; Theory</h2>
           <button id="btnResetProgress" class="btn-sm btn-danger">Reset All Progress</button>
         </div>
         <div class="prog-table-wrap">
@@ -659,13 +689,13 @@
             </div>
           </div>
 
-          <!-- CATEGORY 4: APPEARANCE, LIGHT MODE, FLUID BG & VS CODE-STYLE THEME EDITOR -->
+          <!-- CATEGORY 4: APPEARANCE, LIGHT MODE, CHROMATIC PARTICLE SHEET & VS CODE-STYLE THEME EDITOR -->
           <div class="settings-pane" data-spane="appearance">
             <div class="card settings-card">
               <div class="card-head">
                 <div>
-                  <h2 class="card-title">Color Theme &amp; Fluid Chromatic Background</h2>
-                  <p class="settings-sub">Switch between curated Dark &amp; Light themes and tune the moving chromatic-aberration prism backdrop.</p>
+                  <h2 class="card-title">Color Theme &amp; Chromatic Particle-Sheet Background</h2>
+                  <p class="settings-sub">Switch between curated Dark &amp; Light themes and tune the undulating 3D dot-matrix particle sheet with RGB chromatic dispersion.</p>
                 </div>
               </div>
 
@@ -675,10 +705,10 @@
                   <select id="selUiTheme"></select>
                 </div>
                 <div class="field">
-                  <label for="selFluidBg">Moving Fluid Chromatic Backdrop</label>
+                  <label for="selFluidBg">Chromatic Particle-Sheet Backdrop</label>
                   <select id="selFluidBg">
-                    <option value="subtle">Subtle Prism (Recommended)</option>
-                    <option value="vivid">Vivid Chromatic Dispersion</option>
+                    <option value="subtle">Subtle Particle Wave (Recommended)</option>
+                    <option value="vivid">Vivid RGB Dispersion Sheet</option>
                     <option value="off">Off (Solid Canvas)</option>
                   </select>
                 </div>
@@ -770,6 +800,7 @@
   <input id="hiddenFileInput" type="file" accept=".json,application/json" style="display:none;" />
   <input id="hiddenThemeInput" type="file" accept=".json,application/json" style="display:none;" />
 
+  <div id="badgeUnlockBanner" class="badge-unlock-banner" role="status" aria-live="polite"></div>
   <div id="toast" class="toast"></div>
   <script type="module" src="./js/main.js"></script>
 </body>

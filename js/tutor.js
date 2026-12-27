@@ -1,6 +1,7 @@
 import {
   state, library, NOTE_SHARP, ROLI_RAINBOW,
-  getScaleMeta, getChordMeta, getArpMeta, getPieceMeta, getActiveRelPcs, getPitchColor,
+  getScaleMeta, getChordMeta, getArpMeta, getPieceMeta, getTheoryDrillMeta,
+  getKeyboardKeyGeometry, getActiveRelPcs, getPitchColor,
   scaleDegreeToMidi, noteNameMidi, showToast
 } from "./state.js";
 import {
@@ -10,6 +11,8 @@ import { ensureAudio, playMetroClick } from "./audio.js";
 import { saveBrowserProgress, writeProgressToLinkedFile } from "./storage.js";
 import { humanizeNote } from "./humanize.js";
 import { createAutoHandDetector } from "./hand-detector.js";
+import { renderGrandStaff, describeNoteTheory } from "./notation.js";
+import { getProgressStatsForItem } from "./badges.js";
 
 export const handDetector = createAutoHandDetector();
 
@@ -21,7 +24,8 @@ let tutorCbs = {
   onVisualRefresh: () => {},
   onProgressUpdated: () => {},
   onTargetNotesChanged: () => {},
-  onHandAutoChanged: () => {}
+  onHandAutoChanged: () => {},
+  onBadgeUnlocked: () => {}
 };
 
 export function initTutorCallbacks(cbs) {
@@ -77,6 +81,10 @@ export function getCurrentItemKey() {
     const piece = getPieceMeta(state.pieceId);
     return `song:${piece ? piece.id : state.pieceId}`;
   }
+  if (state.practiceMode === "theory") {
+    const drill = getTheoryDrillMeta(state.theoryDrillId);
+    return `theory:${drill ? drill.id : state.theoryDrillId}`;
+  }
   if (state.practiceMode === "chord") return `chord:${state.chordAId}:${state.root}`;
   if (state.practiceMode === "arpeggio") return `arpeggio:${state.arpId}:${state.scaleAId}:${state.root}`;
   return `scale:${state.scaleAId}:${state.root}`;
@@ -86,6 +94,10 @@ export function getCurrentItemDisplayName() {
   if (state.practiceMode === "song") {
     const piece = getPieceMeta(state.pieceId);
     return piece ? `${piece.name} — ${piece.composer}` : "Practice Piece";
+  }
+  if (state.practiceMode === "theory") {
+    const drill = getTheoryDrillMeta(state.theoryDrillId);
+    return drill ? drill.name : "Music Theory Drill";
   }
   const rootName = NOTE_SHARP[state.root];
   if (state.practiceMode === "chord") {
@@ -118,6 +130,13 @@ function updateTutorPrompt(overrideHtml = null) {
     return;
   }
   const cur = state.tutorSteps[Math.min(state.tutorIdx, total - 1)];
+  if (state.practiceMode === "theory") {
+    const promptTxt = state.theoryHints
+      ? (cur.theoryPrompt || cur.label)
+      : `Read the staff — play Step ${Math.min(state.tutorIdx, total - 1) + 1} / ${total}`;
+    el.innerHTML = `<strong>Theory</strong> • ${promptTxt}`;
+    return;
+  }
   const fText = formatStepFingers(cur);
   const fSuffix = fText ? ` (${fText})` : "";
   const arpStepPrefix = state.practiceMode === "arpeggio" ? `<span class="prompt-seq">#${Math.min(state.tutorIdx, total - 1) + 1}</span> ` : "";
@@ -181,6 +200,34 @@ export function buildSongSteps(piece, hand = "both") {
   });
 }
 
+export function buildTheorySteps(drill) {
+  if (!drill || !Array.isArray(drill.steps) || drill.steps.length === 0) return [];
+  const useFlats = Boolean(drill.useFlats);
+  return drill.steps.map((st, idx) => {
+    const notes = Array.isArray(st.notes) ? st.notes.map(n => Math.round(Number(n))) : [];
+    const fingers = notes.map((m, i) => ({
+      midi: m,
+      f: (Array.isArray(st.f) && st.f[i]) ? st.f[i] : "",
+      hand: st.hand === "both" ? (m < 60 ? "lh" : "rh") : (st.hand || (m < 60 ? "lh" : "rh")),
+      dur: 1
+    }));
+    const label = notes.map(m => noteNameMidi(m, useFlats)).join(" + ");
+    return {
+      notes,
+      holdNotes: notes,
+      fingers,
+      dur: 1,
+      holdBeats: 1,
+      requiresHold: false,
+      label,
+      sub: `Q${idx + 1}`,
+      theoryPrompt: st.prompt || label,
+      theoryHint: st.hint || "",
+      stepIndex: idx
+    };
+  });
+}
+
 export function buildTutorSteps() {
   clearActiveHold();
   const steps = [];
@@ -194,6 +241,10 @@ export function buildTutorSteps() {
     const piece = getPieceMeta(state.pieceId);
     const songSteps = buildSongSteps(piece, state.hand);
     steps.push(...songSteps);
+  } else if (state.practiceMode === "theory") {
+    const drill = getTheoryDrillMeta(state.theoryDrillId);
+    const theorySteps = buildTheorySteps(drill);
+    steps.push(...theorySteps);
   } else if (state.practiceMode === "scale") {
     const fData = generateScaleFingerings(pcs, state.root);
     const ascRel = [...pcs, 12];
@@ -316,88 +367,207 @@ export function resetTutorRun() {
   tutorCbs.onVisualRefresh();
 }
 
+export function updateTheoryHud(liveMidi = null) {
+  const hud = typeof document !== "undefined" ? document.getElementById("theoryHud") : null;
+  if (!hud) return;
+
+  const sc = getScaleMeta(state.scaleAId);
+  const drill = state.practiceMode === "theory" ? getTheoryDrillMeta(state.theoryDrillId) : null;
+  const useFlats = state.practiceMode === "theory"
+    ? Boolean(drill?.useFlats)
+    : Boolean(sc?.useFlats);
+
+  const curStep = state.tutorSteps[Math.min(state.tutorIdx, Math.max(0, state.tutorSteps.length - 1))];
+  const inspectMidi = typeof liveMidi === "number"
+    ? liveMidi
+    : (state.playingMidiNotes.size > 0
+      ? [...state.playingMidiNotes][state.playingMidiNotes.size - 1]
+      : (curStep?.notes?.[curStep.notes.length - 1] ?? (60 + state.root)));
+
+  const info = describeNoteTheory(inspectMidi, state.root, useFlats);
+  const hideQuizAnswer = state.practiceMode === "theory" && !state.theoryHints && typeof liveMidi !== "number" && state.playingMidiNotes.size === 0;
+
+  if (hideQuizAnswer) {
+    hud.innerHTML = `
+      <span class="thud-pill thud-accent">Sight-Reading Quiz</span>
+      <span class="thud-item">Read the staff note and play it on your keyboard</span>
+      <span class="thud-muted">Enable "Theory Hints" for mnemonics</span>
+    `;
+    return;
+  }
+
+  const extraHint = (state.practiceMode === "theory" && state.theoryHints && curStep?.theoryHint)
+    ? `<span class="thud-mnemonic">${curStep.theoryHint}</span>`
+    : `<span class="thud-mnemonic">${info.mnemonic}</span>`;
+
+  hud.innerHTML = `
+    <span class="thud-pill thud-accent">${info.noteName}</span>
+    <span class="thud-item"><strong>Staff:</strong> ${info.staffLabel}</span>
+    <span class="thud-item"><strong>Degree:</strong> ${info.degreeLabel}</span>
+    <span class="thud-item"><strong>Interval:</strong> ${info.intervalLabel}</span>
+    <span class="thud-item"><strong>Solfège:</strong> ${info.solfege}</span>
+    ${extraHint}
+  `;
+}
+
 export function renderTutorStage() {
   const cascadeEl = document.getElementById("cascadeStage");
+  const staffEl = document.getElementById("staffStage");
   const ribbonEl = document.getElementById("stepRibbon");
   if (!cascadeEl || !ribbonEl) return;
+  const stageWrap = cascadeEl.closest(".stage-wrap");
+  const isCascade = state.notationView !== "staff" && state.notationView !== "steps";
+  if (stageWrap) stageWrap.classList.toggle("is-cascade-active", isCascade);
 
-  if (state.notationView === "cascade") {
-    cascadeEl.style.display = "flex";
-    ribbonEl.style.display = "none";
-    renderCascadeStage(cascadeEl);
-  } else {
+  if (state.notationView === "staff" && staffEl) {
     cascadeEl.style.display = "none";
+    ribbonEl.style.display = "none";
+    staffEl.style.display = "flex";
+    renderStaffStage();
+  } else if (state.notationView === "steps") {
+    cascadeEl.style.display = "none";
+    if (staffEl) staffEl.style.display = "none";
     ribbonEl.style.display = "flex";
     renderStepRibbon(ribbonEl);
+  } else {
+    cascadeEl.style.display = "block";
+    if (staffEl) staffEl.style.display = "none";
+    ribbonEl.style.display = "none";
+    renderCascadeStage(cascadeEl);
   }
+  updateTheoryHud();
+}
+
+export function renderStaffStage() {
+  const svg = typeof document !== "undefined" ? document.getElementById("staffSvg") : null;
+  if (!svg) return;
+  const sc = getScaleMeta(state.scaleAId);
+  const drill = state.practiceMode === "theory" ? getTheoryDrillMeta(state.theoryDrillId) : null;
+  const useFlats = state.practiceMode === "theory"
+    ? Boolean(drill?.useFlats)
+    : Boolean(sc?.useFlats);
+  const showFingers = document.getElementById("chkShowFingers")?.checked ?? true;
+  const showNoteNames = state.practiceMode === "theory" ? Boolean(state.theoryHints) : true;
+
+  renderGrandStaff(svg, {
+    steps: state.tutorSteps,
+    currentIdx: state.tutorIdx,
+    playingMidis: state.playingMidiNotes,
+    root: state.root,
+    scaleId: state.scaleAId,
+    useFlats,
+    showNoteNames,
+    showFingers,
+    keyTheme: state.keyTheme,
+    onStepClick: idx => {
+      const st = state.tutorSteps[idx];
+      if (!st) return;
+      st.notes.forEach((m, i) => {
+        const h = humanizeNote({ midi: m, chordIndex: i, chordSize: st.notes.length, presetId: state.humanizePreset });
+        setTimeout(() => tutorCbs.onTriggerTimedNote(m, Math.round(420 * h.durationScale), h.velocity), h.delayMs);
+      });
+    }
+  });
+}
+
+function mapMidiToVisibleGeometry(midi, geom) {
+  if (geom.byMidi.has(midi)) return geom.byMidi.get(midi);
+  // Gracefully octave-fold out-of-range notes on 24-key LUMI keyboards
+  let folded = midi;
+  while (folded < geom.start) folded += 12;
+  while (folded >= geom.start + geom.count) folded -= 12;
+  return geom.byMidi.get(folded) || null;
 }
 
 function renderCascadeStage(el) {
   const showF = document.getElementById("chkShowFingers")?.checked ?? true;
   const isArp = state.practiceMode === "arpeggio";
   const isSong = state.practiceMode === "song";
-  el.innerHTML = `
-    <div class="cascade-hitline"></div>
-    <div class="cascade-lane-labels">${NOTE_SHARP.map(n => `<span>${n}</span>`).join("")}</div>
-  `;
+  const geom = getKeyboardKeyGeometry(state.keyCount);
 
-  const visibleCount = isSong ? 6 : 5;
+  // Subtle ROLI-style vertical key-lane guide lines aligned 1:1 with the Illuminated Keyboard below
+  let lanesHtml = '<div class="cascade-lanes" aria-hidden="true">';
+  for (let i = 0; i < geom.count; i++) {
+    const midi = geom.start + i;
+    const g = geom.byMidi.get(midi);
+    if (!g || g.isBlack) continue;
+    const isOctC = midi % 12 === 0;
+    lanesHtml += `<span class="cascade-lane-line${isOctC ? " is-octave" : ""}" style="left:${g.leftPct.toFixed(4)}%;width:${g.widthPct.toFixed(4)}%"></span>`;
+  }
+  lanesHtml += '</div><div class="cascade-hitline"></div>';
+  el.innerHTML = lanesHtml;
+
+  const visibleCount = isSong ? 8 : 7;
   const startIdx = Math.min(state.tutorIdx, Math.max(0, state.tutorSteps.length - 1));
-  const stepSpacing = isSong ? 44 : 38;
+  const stepSpacing = isSong ? 46 : 40;
+  let currentFocusPct = null;
 
-  for (let offset = 0; offset < visibleCount; offset++) {
+  // Render upcoming steps from farthest -> nearest so current active bars & beams layer cleanly in front
+  for (let offset = visibleCount - 1; offset >= 0; offset--) {
     const idx = startIdx + offset;
-    if (idx >= state.tutorSteps.length) break;
+    if (idx >= state.tutorSteps.length) continue;
     const st = state.tutorSteps[idx];
-    const bottomPx = 30 + offset * stepSpacing;
-    const opacity = Math.max(0.28, 1 - offset * 0.14);
+    const bottomPx = 12 + offset * stepSpacing;
+    const opacity = Math.max(0.36, 1 - offset * 0.095);
     const isCurrent = offset === 0;
 
-    const uniqueFingers = st.fingers.length > 0 ? st.fingers : st.notes.map(m => ({ midi: m, f: "", hand: m < 60 ? "lh" : "rh", dur: st.dur || 1 }));
+    const uniqueFingers = st.fingers.length > 0
+      ? st.fingers
+      : st.notes.map(m => ({ midi: m, f: "", hand: m < 60 ? "lh" : "rh", dur: st.dur || 1 }));
     const renderItems = uniqueFingers.slice(0, 8);
 
-    const pcCounts = new Map();
     renderItems.forEach(fg => {
-      const pc = ((fg.midi % 12) + 12) % 12;
-      pcCounts.set(pc, (pcCounts.get(pc) || 0) + 1);
-    });
+      const keyGeom = mapMidiToVisibleGeometry(fg.midi, geom);
+      if (!keyGeom) return;
+      if (isCurrent && currentFocusPct === null) currentFocusPct = keyGeom.centerPct;
 
-    renderItems.forEach((fg) => {
       const pc = ((fg.midi % 12) + 12) % 12;
-      const hasSamePcCollision = (pcCounts.get(pc) || 0) > 1;
-      const collisionShift = hasSamePcCollision ? (fg.hand === "lh" ? -4.8 : 4.8) : 0;
-      const leftPct = ((pc + 0.5) / 12) * 100 + collisionShift;
-      const color = state.keyTheme === "ebony" ? "#faf8f4" : (state.keyTheme === "scale" ? getPitchColor(pc) : ROLI_RAINBOW[pc]);
-      const dur = fg.dur || st.dur || 0.75;
+      const color = state.keyTheme === "ebony"
+        ? "#faf8f4"
+        : (state.keyTheme === "scale" ? getPitchColor(pc) : ROLI_RAINBOW[pc]);
+      const dur = fg.dur || st.dur || 0.8;
       const isHold = isSong && dur >= 1.5;
-      const holdBarH = isHold ? Math.min(72, Math.max(36, Math.round(dur * 16))) : 0;
+      // Sleek thin vertical ROLI neon capsules (elongated vertical light-rods!)
+      const barH = isHold ? Math.min(116, Math.max(58, Math.round(dur * 28))) : 38;
+      const barWidthPct = keyGeom.isBlack ? keyGeom.widthPct * 0.50 : keyGeom.widthPct * 0.36;
 
+      // 1. Luminous vertical Bar-to-Key Glow Beam connecting the bar down onto its exact piano key top!
+      if (offset <= 4) {
+        const beam = document.createElement("div");
+        beam.className = "cascade-beam" + (isCurrent ? " is-current" : "");
+        beam.style.left = `${keyGeom.centerPct.toFixed(4)}%`;
+        beam.style.width = `${(keyGeom.isBlack ? keyGeom.widthPct * 0.92 : keyGeom.widthPct * 0.88).toFixed(4)}%`;
+        beam.style.height = `${bottomPx + Math.round(barH * 0.45)}px`;
+        beam.style.setProperty("--beam-color", color);
+        beam.style.opacity = isCurrent ? "1" : String(Math.max(0.24, 0.62 - offset * 0.11));
+        el.appendChild(beam);
+      }
+
+      // 2. Thin ROLI 3D Glowing Note Capsule Bar
       const block = document.createElement("div");
-      block.className = "cascade-block"
+      block.className = "cascade-block cascade-bar"
         + (isCurrent ? " is-current" : "")
         + (isHold ? " is-hold" : "")
+        + (keyGeom.isBlack ? " is-black-key" : " is-white-key")
         + (fg.hand === "lh" ? " hand-lh" : " hand-rh");
       block.dataset.idx = String(idx);
       block.dataset.midi = String(fg.midi);
-      block.style.left = `${Math.max(7, Math.min(93, leftPct))}%`;
+      block.style.left = `${keyGeom.centerPct.toFixed(4)}%`;
+      block.style.width = `${barWidthPct.toFixed(4)}%`;
       block.style.bottom = `${bottomPx}px`;
+      block.style.height = `${barH}px`;
       block.style.opacity = String(opacity);
-      block.style.background = color;
       block.style.setProperty("--block-color", color);
-      if (hasSamePcCollision) {
-        block.style.zIndex = fg.hand === "rh" ? (isCurrent ? "6" : "4") : (isCurrent ? "5" : "2");
-      }
-      if (isHold) {
-        block.style.height = `${holdBarH}px`;
-      }
+      block.title = `${noteNameMidi(fg.midi)}${fg.f ? ` (${fg.hand.toUpperCase()}${fg.f})` : ""}${isHold ? ` • Hold ${Math.round(dur * 10) / 10}b` : ""}`;
 
-      const noteTxt = isSong ? noteNameMidi(fg.midi) : NOTE_SHARP[pc];
-      const seqTxt = isArp ? `<span class="cb-seq" title="Hit order #${idx + 1}">#${idx + 1}</span>` : "";
-      const fTxt = showF && fg.f ? `<span class="cb-f" title="Finger ${fg.hand === "rh" ? "RH" : "LH"}${fg.f}">${fg.hand === "rh" ? "R" : "L"}${fg.f}</span>` : "";
-      const holdTxt = isHold ? `<span class="cb-hold-tag">${Math.round(dur * 10) / 10}b</span>` : "";
       const holdFillHtml = isHold ? `<span class="cb-hold-fill"></span>` : "";
+      const fTag = showF && fg.f ? `${fg.f}` : "";
+      const seqTag = isArp && isCurrent ? `#${idx + 1}` : "";
+      const labelHtml = (fTag || seqTag)
+        ? `<span class="cb-bar-tag">${seqTag || fTag}</span>`
+        : "";
 
-      block.innerHTML = `${holdFillHtml}<span class="cb-content">${seqTxt}<span>${noteTxt}</span>${fTxt}${holdTxt}</span>`;
+      block.innerHTML = `${holdFillHtml}${labelHtml}`;
       block.addEventListener("click", () => {
         const msPerBeat = 60000 / Math.max(20, state.bpm);
         st.notes.forEach((m, i) => {
@@ -414,6 +584,13 @@ function renderCascadeStage(el) {
       el.appendChild(block);
     });
   }
+
+  // On narrow touch viewports where the unified highway scrolls horizontally, keep the active target key framed in view
+  const scrollWrap = el.closest(".unified-highway-scroll");
+  if (scrollWrap && currentFocusPct !== null && scrollWrap.scrollWidth > scrollWrap.clientWidth + 4) {
+    const targetX = (currentFocusPct / 100) * scrollWrap.scrollWidth - scrollWrap.clientWidth * 0.5;
+    scrollWrap.scrollLeft = Math.max(0, Math.min(scrollWrap.scrollWidth - scrollWrap.clientWidth, targetX));
+  }
 }
 
 /**
@@ -424,7 +601,7 @@ function renderCascadeStage(el) {
 export function buildCompactStepCards(steps, practiceMode, tutorIdx) {
   if (!steps.length) return [];
 
-  if (practiceMode === "song") {
+  if (practiceMode === "song" || practiceMode === "theory") {
     const windowSize = 8;
     const winStart = Math.max(0, Math.min(steps.length - windowSize, tutorIdx - 1));
     const slice = steps.slice(winStart, winStart + windowSize);
@@ -1104,9 +1281,12 @@ export function evaluateTutorInput(playedMidi) {
         state.tutorHits++;
         advanceTutorStep();
       }
-    } else if (isRunInProgress) {
+    } else if (isRunInProgress || state.practiceMode === "theory") {
       state.tutorMisses++;
       flashWrongStep();
+      if (state.practiceMode === "theory" && step.theoryHint) {
+        updateTutorPrompt(`<span style="color:var(--amber);">Hint:</span> ${step.theoryHint}`);
+      }
       renderTutorHeaderStats();
     }
   } else {
@@ -1120,9 +1300,12 @@ export function evaluateTutorInput(playedMidi) {
         state.tutorHits++;
         advanceTutorStep();
       }
-    } else if (isRunInProgress && !isOneOfTargets) {
+    } else if ((isRunInProgress || state.practiceMode === "theory") && !isOneOfTargets) {
       state.tutorMisses++;
       flashWrongStep();
+      if (state.practiceMode === "theory" && step.theoryHint) {
+        updateTutorPrompt(`<span style="color:var(--amber);">Hint:</span> ${step.theoryHint}`);
+      }
       renderTutorHeaderStats();
     }
   }
@@ -1180,10 +1363,22 @@ export function completeTutorRun(manual = false) {
   tutorCbs.onVisualRefresh();
 }
 
+function getCurrentBadgeItemId() {
+  if (state.practiceMode === "scale") return state.scaleAId;
+  if (state.practiceMode === "chord") return state.chordAId;
+  if (state.practiceMode === "arpeggio") return state.arpId;
+  if (state.practiceMode === "song") return state.pieceId;
+  return state.theoryDrillId;
+}
+
 function recordPracticeCompletion(acc, bpm) {
   const key = getCurrentItemKey();
+  const mode = state.practiceMode;
+  const itemId = getCurrentBadgeItemId();
   const today = new Date().toISOString().slice(0, 10);
   const prog = state.progress;
+
+  const prevBadge = getProgressStatsForItem(prog, mode, itemId);
 
   if (prog.lastPracticeDate !== today) {
     if (prog.lastPracticeDate) {
@@ -1202,15 +1397,17 @@ function recordPracticeCompletion(acc, bpm) {
   if (!prog.records[key]) {
     prog.records[key] = {
       key,
-      mode: state.practiceMode,
+      mode,
       scaleId: state.scaleAId,
       chordId: state.chordAId,
       arpId: state.arpId,
       pieceId: state.pieceId,
+      theoryId: state.theoryDrillId,
       root: state.root,
       name: getCurrentItemDisplayName(),
       count: 0,
       bestBpm: 0,
+      bestAcc: acc,
       lastAcc: acc,
       lastPracticed: new Date().toISOString(),
       hands: { rh: 0, lh: 0, both: 0 }
@@ -1221,6 +1418,7 @@ function recordPracticeCompletion(acc, bpm) {
   rec.name = getCurrentItemDisplayName();
   rec.count += 1;
   rec.lastAcc = acc;
+  rec.bestAcc = Math.max(Number(rec.bestAcc) || 0, acc);
   rec.lastPracticed = new Date().toISOString();
   if (acc >= 85 && bpm > (rec.bestBpm || 0)) rec.bestBpm = bpm;
   rec.hands = rec.hands || { rh: 0, lh: 0, both: 0 };
@@ -1230,7 +1428,7 @@ function recordPracticeCompletion(acc, bpm) {
     ts: new Date().toISOString(),
     key,
     name: rec.name,
-    mode: state.practiceMode,
+    mode,
     root: state.root,
     hand: state.hand.toUpperCase(),
     bpm,
@@ -1243,6 +1441,12 @@ function recordPracticeCompletion(acc, bpm) {
     writeProgressToLinkedFile(true);
   }
   tutorCbs.onProgressUpdated();
+
+  // Check if a new Pokémon-style Pedagogy Badge tier was unlocked!
+  const nextBadge = getProgressStatsForItem(prog, mode, itemId);
+  if (nextBadge.earned && nextBadge.tierId !== prevBadge.tierId) {
+    tutorCbs.onBadgeUnlocked({ type: mode, itemId, tier: nextBadge.earned, stats: nextBadge, name: rec.name });
+  }
 }
 
 export function toggleMetronome() {

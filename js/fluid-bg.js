@@ -1,16 +1,13 @@
 /**
- * Moving Fluid Chromatic-Aberration Background Engine (Gemini Nano Banana 3–inspired)
+ * Crisp 3D Chromatic Particle-Sheet Disturbance Background Engine (Gemini Nano Banana 3–inspired)
  *
- * Renders smooth, slow-drifting liquid prism waves behind translucent glass surfaces,
- * splitting each organic fluid lobe into offset Red/Pink, Cyan/Blue, and Violet/Amber
- * spectral channels so edges exhibit luminous optical chromatic aberration without
- * distracting from note reading.
+ * Renders an undulating high-resolution lattice of crisp circular particles draped like a
+ * flexible 3D sheet with traveling wave folds, diagonal creases, and optical per-particle
+ * RGB chromatic aberration (splitting each dot into offset Red/Rose, Green/Mint, and
+ * Blue/Cyan sub-dots proportional to wave curvature).
  *
- * Performance & Accessibility:
- * - Renders at low internal resolution (0.45x DPR, CSS scaled smoothly) -> < 1% GPU/CPU
- * - Automatically pauses when document.hidden === true
- * - Respects prefers-reduced-motion: reduce (renders one static prism frame)
- * - Softly responds to live played MIDI notes with an organic energy pulse
+ * Live MIDI notes inject smooth traveling ripple waves across the particle sheet.
+ * Automatically pauses when hidden and respects prefers-reduced-motion.
  */
 
 const FLUID_STORAGE_KEY = "dhwani_fluid_bg_v1";
@@ -19,66 +16,48 @@ let canvas = null;
 let ctx = null;
 let rafId = null;
 let intensity = "subtle"; // "off" | "subtle" | "vivid"
-let energy = 0;
 let startTs = 0;
 let lastFrameTs = 0;
 let reducedMotion = false;
 let initialized = false;
 
-const LOBES = [
-  { x: 0.22, y: 0.26, rx: 0.34, ry: 0.24, sx: 0.00021, sy: 0.00017, phase: 0.4,  aberration: 1.0 },
-  { x: 0.78, y: 0.22, rx: 0.36, ry: 0.26, sx: 0.00018, sy: 0.00023, phase: 2.1,  aberration: 1.2 },
-  { x: 0.52, y: 0.78, rx: 0.42, ry: 0.25, sx: 0.00015, sy: 0.00019, phase: 4.0,  aberration: 0.9 },
-  { x: 0.16, y: 0.76, rx: 0.28, ry: 0.22, sx: 0.00024, sy: 0.00014, phase: 5.2,  aberration: 1.1 }
-];
-
-function hexToRgba(hex, alpha) {
-  const clean = (hex || "#00c2ff").trim().replace("#", "");
-  if (clean.length !== 6) return `rgba(0, 194, 255, ${alpha})`;
-  const r = parseInt(clean.slice(0, 2), 16) || 0;
-  const g = parseInt(clean.slice(2, 4), 16) || 0;
-  const b = parseInt(clean.slice(4, 6), 16) || 0;
-  return `rgba(${r}, ${g}, ${b}, ${alpha.toFixed(4)})`;
-}
-
-function readThemePrismColors() {
-  if (typeof getComputedStyle === "undefined" || !document?.documentElement) {
-    return { a: "#ff3b6b", b: "#00c8ff", c: "#8b5cf6", isLight: false };
-  }
-  const cs = getComputedStyle(document.documentElement);
-  const a = cs.getPropertyValue("--chroma-a").trim() || "#ff3b6b";
-  const b = cs.getPropertyValue("--chroma-b").trim() || "#00c8ff";
-  const c = cs.getPropertyValue("--chroma-c").trim() || "#8b5cf6";
-  const isLight = document.documentElement.dataset.colorMode === "light";
-  return { a, b, c, isLight };
-}
+/** @type {Array<{ u: number, v: number, bornTs: number, strength: number }>} */
+const ripples = [];
 
 function resizeCanvas() {
   if (!canvas || typeof window === "undefined") return;
-  const scale = 0.38;
-  const w = Math.max(320, Math.round(window.innerWidth * scale));
-  const h = Math.max(200, Math.round(window.innerHeight * scale));
+  const dpr = Math.min(1.5, window.devicePixelRatio || 1);
+  const w = Math.max(480, Math.round(window.innerWidth * dpr));
+  const h = Math.max(320, Math.round(window.innerHeight * dpr));
   if (canvas.width !== w || canvas.height !== h) {
     canvas.width = w;
     canvas.height = h;
   }
 }
 
-function drawFluidRibbon(c, cx, cy, rad, angle, colorHex, alpha) {
-  c.save();
-  c.translate(cx, cy);
-  c.rotate(angle);
-  c.scale(1.45, 0.78);
-  const grad = c.createRadialGradient(0, 0, rad * 0.04, 0, 0, rad);
-  grad.addColorStop(0, hexToRgba(colorHex, alpha));
-  grad.addColorStop(0.42, hexToRgba(colorHex, alpha * 0.52));
-  grad.addColorStop(0.78, hexToRgba(colorHex, alpha * 0.12));
-  grad.addColorStop(1, hexToRgba(colorHex, 0));
-  c.fillStyle = grad;
-  c.beginPath();
-  c.arc(0, 0, rad, 0, Math.PI * 2);
-  c.fill();
-  c.restore();
+function evaluateSheetHeight(u, v, t, nowMs) {
+  // Primary slow diagonal cloth swell
+  const w1 = Math.sin(u * 5.2 + v * 3.1 - t * 0.00055) * 0.55;
+  // Secondary cross-wave producing realistic organic folds/creases
+  const w2 = Math.cos(u * 3.4 - v * 6.0 + t * 0.00042) * 0.42;
+  // Subtle harmonic ridge
+  const w3 = Math.sin((u * 8.5 - v * 4.2) + Math.sin(t * 0.00028) * 2.2) * 0.22;
+
+  let z = w1 + w2 + w3;
+
+  // Interactive MIDI note ripples traveling outward across the particle sheet
+  for (let i = 0; i < ripples.length; i++) {
+    const rp = ripples[i];
+    const age = (nowMs - rp.bornTs) * 0.001;
+    if (age > 2.8) continue;
+    const dx = u - rp.u;
+    const dy = (v - rp.v) * 0.65;
+    const dist = Math.sqrt(dx * dx + dy * dy);
+    const front = age * 0.52;
+    const envelope = Math.exp(-Math.pow((dist - front) * 7.5, 2)) * Math.exp(-age * 1.15);
+    z += Math.sin((dist - front) * 26) * envelope * rp.strength * 1.15;
+  }
+  return z;
 }
 
 function renderFrame(ts) {
@@ -88,54 +67,111 @@ function renderFrame(ts) {
     return;
   }
 
-  // Throttle to ~30fps for buttery silk motion at minimal GPU cost
+  // Smooth ~30fps cap for silky wave motion with low CPU/GPU usage
   if (lastFrameTs && (ts - lastFrameTs) < 32 && !reducedMotion) {
     rafId = requestAnimationFrame(renderFrame);
     return;
   }
   lastFrameTs = ts;
 
+  const nowMs = ts;
   const t = ts - startTs;
   const w = canvas.width;
   const h = canvas.height;
-  const { a, b, c: colC, isLight } = readThemePrismColors();
+  const isLight = typeof document !== "undefined" && document.documentElement?.dataset?.colorMode === "light";
 
-  // Smooth energy decay from played MIDI notes
-  energy *= 0.94;
-  if (energy < 0.002) energy = 0;
-
-  const mult = intensity === "vivid" ? 1.55 : 1.0;
-  const baseAlpha = (isLight ? 0.16 : 0.20) * mult * (1 + energy * 0.42);
-  const shiftBase = Math.min(w, h) * (0.026 + energy * 0.018) * mult;
-
-  ctx.clearRect(0, 0, w, h);
-  ctx.globalCompositeOperation = isLight ? "multiply" : "screen";
-
-  for (let i = 0; i < LOBES.length; i++) {
-    const lobe = LOBES[i];
-    const driftX = Math.sin(t * lobe.sx + lobe.phase) * 0.12 + Math.cos(t * lobe.sy * 0.7 + i) * 0.05;
-    const driftY = Math.cos(t * lobe.sy + lobe.phase * 1.3) * 0.11 + Math.sin(t * lobe.sx * 0.8 + i) * 0.05;
-    const cx = (lobe.x + driftX) * w;
-    const cy = (lobe.y + driftY) * h;
-    const rad = Math.min(w, h) * (lobe.rx + Math.sin(t * 0.0003 + lobe.phase) * 0.035) * (1 + energy * 0.08);
-    const angle = Math.sin(t * 0.00018 + lobe.phase) * 0.9 + i * 0.7;
-
-    // Chromatic Aberration Dispersion: 3 slightly offset spectral passes (Red, Cyan, Violet)
-    const disp = shiftBase * lobe.aberration;
-    const dx = Math.cos(angle + 0.5) * disp;
-    const dy = Math.sin(angle + 0.5) * disp;
-
-    drawFluidRibbon(ctx, cx - dx, cy - dy * 0.6, rad, angle, a, baseAlpha);
-    drawFluidRibbon(ctx, cx + dx, cy + dy * 0.6, rad * 1.04, angle + 0.12, b, baseAlpha * 0.95);
-    drawFluidRibbon(ctx, cx + dy * 0.45, cy - dx * 0.45, rad * 0.92, angle - 0.15, colC, baseAlpha * 0.85);
+  // Prune expired MIDI ripples
+  while (ripples.length > 0 && (nowMs - ripples[0].bornTs) > 2900) {
+    ripples.shift();
   }
 
-  // Soft liquid prism sweep ribbon across center horizon
-  const waveY = h * (0.48 + Math.sin(t * 0.00022) * 0.08);
-  const waveX = w * (0.5 + Math.cos(t * 0.00016) * 0.18);
-  const waveRad = Math.max(w, h) * 0.32;
-  drawFluidRibbon(ctx, waveX - shiftBase * 1.4, waveY, waveRad, 0.25, a, baseAlpha * 0.55);
-  drawFluidRibbon(ctx, waveX + shiftBase * 1.4, waveY + shiftBase * 0.3, waveRad, 0.28, b, baseAlpha * 0.55);
+  ctx.clearRect(0, 0, w, h);
+
+  // Crisp regular dot-matrix lattice dimensions scaled cleanly to viewport aspect
+  const cols = w >= 1600 ? 78 : (w >= 1000 ? 60 : 42);
+  const rows = Math.max(24, Math.round(cols * (h / w)));
+  const spacingX = w / (cols - 4);
+  const spacingY = h / (rows - 4);
+  const baseDotR = Math.max(1.25, Math.min(2.35, spacingX * 0.135));
+  const vividMult = intensity === "vivid" ? 1.45 : 1.0;
+
+  // Compute sheet displacements once, then batch draw R, G, B chromatic channels
+  const points = [];
+  const eps = 0.018;
+
+  for (let r = -1; r <= rows + 1; r++) {
+    const v = r / rows;
+    for (let c = -1; c <= cols + 1; c++) {
+      const u = c / cols;
+
+      // Diagonal organic vignette mask (keeps lower-left calm while upper/right/ridge shimmers like reference)
+      const diagWave = Math.sin(u * 2.2 - v * 1.6 + t * 0.00018) * 0.18;
+      const ridgeMask = Math.max(0, Math.min(1, (u * 0.72 + (1 - v) * 0.58 + diagWave) - 0.14));
+      if (ridgeMask < 0.04) continue;
+
+      const z = evaluateSheetHeight(u, v, t, nowMs);
+      const zx = (evaluateSheetHeight(u + eps, v, t, nowMs) - z) / eps;
+      const zy = (evaluateSheetHeight(u, v + eps, t, nowMs) - z) / eps;
+
+      // Project 3D cloth warp onto 2D screen coordinates
+      const warpAmp = Math.min(w, h) * 0.028;
+      const sx = (c - 1) * spacingX + zx * warpAmp * 0.22 + Math.sin(v * Math.PI) * z * warpAmp * 0.35;
+      const sy = (r - 1) * spacingY + z * warpAmp + zy * warpAmp * 0.14;
+
+      if (sx < -20 || sx > w + 20 || sy < -20 || sy > h + 20) continue;
+
+      // Specular lighting along wave crests & crease slopes
+      const slopeMag = Math.min(2.4, Math.sqrt(zx * zx + zy * zy) * 0.26);
+      const crest = Math.max(0, Math.min(1, 0.45 + z * 0.38 + slopeMag * 0.32));
+      const alpha = ridgeMask * crest * (isLight ? 0.34 : 0.44) * vividMult;
+      if (alpha < 0.03) continue;
+
+      // Per-particle optical RGB chromatic aberration offset vector along the wave slope!
+      const dispScale = (1.15 + slopeMag * 2.15) * (baseDotR * 0.78) * vividMult;
+      const angle = Math.atan2(zy, zx);
+      const dx = Math.cos(angle) * dispScale;
+      const dy = Math.sin(angle) * dispScale;
+
+      const rad = baseDotR * (0.72 + crest * 0.58);
+      points.push({ sx, sy, dx, dy, rad, alpha: Math.min(0.82, alpha) });
+    }
+  }
+
+  // Group into 3 alpha buckets so crisp particles render fast with clean depth & optical RGB split
+  ctx.globalCompositeOperation = isLight ? "multiply" : "lighter";
+  const channels = isLight
+    ? [
+        { col: "230, 52, 98",  ox: -1, oy: -0.6 }, // Crimson-Red
+        { col: "22, 168, 108", ox: 0,  oy: 0.7  }, // Emerald-Green
+        { col: "36, 118, 235", ox: 1,  oy: -0.3 }  // Cobalt-Blue
+      ]
+    : [
+        { col: "255, 68, 118", ox: -1, oy: -0.6 }, // Prism Red/Pink
+        { col: "64, 240, 152", ox: 0,  oy: 0.75 }, // Prism Green/Mint
+        { col: "66, 154, 255", ox: 1,  oy: -0.3 }  // Prism Blue/Cyan
+      ];
+
+  const buckets = [
+    { min: 0.03, max: 0.18, a: isLight ? 0.14 : 0.18 },
+    { min: 0.18, max: 0.36, a: isLight ? 0.28 : 0.36 },
+    { min: 0.36, max: 1.00, a: isLight ? 0.46 : 0.62 }
+  ];
+
+  for (const ch of channels) {
+    for (const b of buckets) {
+      ctx.fillStyle = `rgba(${ch.col}, ${b.a})`;
+      ctx.beginPath();
+      for (let i = 0; i < points.length; i++) {
+        const p = points[i];
+        if (p.alpha < b.min || p.alpha >= b.max) continue;
+        const px = p.sx + p.dx * ch.ox;
+        const py = p.sy + p.dy * ch.oy;
+        ctx.moveTo(px + p.rad, py);
+        ctx.arc(px, py, p.rad, 0, Math.PI * 2);
+      }
+      ctx.fill();
+    }
+  }
 
   ctx.globalCompositeOperation = "source-over";
 
@@ -167,7 +203,7 @@ export function setFluidBgIntensity(mode, { persist = true } = {}) {
     document.documentElement.dataset.fluidBg = next;
   }
   if (canvas) {
-    canvas.style.opacity = next === "off" ? "0" : (next === "vivid" ? "1" : "0.82");
+    canvas.style.opacity = next === "off" ? "0" : (next === "vivid" ? "1" : "0.86");
   }
   if (rafId) {
     cancelAnimationFrame(rafId);
@@ -186,9 +222,13 @@ export function getFluidBgIntensity() {
   return intensity;
 }
 
-export function pulseFluidBg(strength = 0.45) {
+export function pulseFluidBg(strength = 0.45, normX = null) {
   if (intensity === "off" || reducedMotion) return;
-  energy = Math.min(1.0, energy + Math.max(0.05, Math.min(0.6, strength)));
+  const now = typeof performance !== "undefined" ? performance.now() : Date.now();
+  const u = typeof normX === "number" ? Math.max(0.08, Math.min(0.92, normX)) : (0.25 + Math.random() * 0.55);
+  const v = 0.25 + Math.random() * 0.48;
+  ripples.push({ u, v, bornTs: now, strength: Math.max(0.25, Math.min(1.0, strength * 1.4)) });
+  if (ripples.length > 8) ripples.shift();
 }
 
 export function refreshFluidBgTheme() {

@@ -1,6 +1,7 @@
 import {
   state, library, NOTE_SHARP, NOTE_FLAT, BLACK_PCS,
-  getScaleMeta, getChordMeta, getArpMeta, getPieceMeta, getActiveRelPcs, getKeyboardBounds,
+  getScaleMeta, getChordMeta, getArpMeta, getPieceMeta, getTheoryDrillMeta,
+  getActiveRelPcs, getKeyboardBounds, getKeyboardKeyGeometry,
   getPitchColor, deriveCompanionHex, scaleDegreeToMidi, showToast
 } from "./state.js";
 import {
@@ -28,10 +29,14 @@ import {
 import { initCircleCallbacks, renderCircle } from "./circle.js";
 import {
   initTutorCallbacks, detectLiveChord, getCurrentItemDisplayName,
-  buildTutorSteps, resetTutorRun, renderTutorStage, renderTutorHeaderStats, applyKeyFingersAndTarget,
+  buildTutorSteps, resetTutorRun, renderTutorStage, renderStaffStage, updateTheoryHud,
+  renderTutorHeaderStats, applyKeyFingersAndTarget,
   evaluateTutorInput, notifyTutorNoteOff, notifyTutorSustainRelease, completeTutorRun, toggleMetronome, playDemo,
   stopDemoPlayback, toggleMelodyLoop, stopMelodyLoop, initProgressScrubber, handDetector
 } from "./tutor.js";
+import {
+  renderBadgeSvg, buildBadgeCaseCatalog, getProgressStatsForItem, BADGE_TIERS
+} from "./badges.js";
 import { hydrateWikipediaBox } from "./wikipedia.js";
 import { humanizeNote, humanizeSingleTouch, HUMANIZE_PRESETS } from "./humanize.js";
 import {
@@ -43,10 +48,15 @@ import {
 } from "./fluid-bg.js";
 
 /* ================= NOTE INPUT & TIMED PLAYBACK ================= */
+function midiToNormX(midi) {
+  const { start, count } = getKeyboardBounds();
+  return Math.max(0.05, Math.min(0.95, (midi - start) / Math.max(1, count - 1)));
+}
+
 function onUserNoteOn(midi, velNorm, voiceId) {
   startVoice(voiceId, midi, velNorm);
   state.playingMidiNotes.add(midi);
-  pulseFluidBg(velNorm * 0.42);
+  pulseFluidBg(velNorm * 0.56, midiToNormX(midi));
   renderPlayingState();
   evaluateTutorInput(midi);
 }
@@ -96,7 +106,7 @@ function triggerTimedNote(midi, durationMs = 340, velocity = null, sendOut = tru
   startVoice(vid, midi, vel);
   sendDawNote(midi, true, vel);
   state.playingMidiNotes.add(midi);
-  pulseFluidBg(vel * 0.34);
+  pulseFluidBg(vel * 0.44, midiToNormX(midi));
   renderPlayingState();
   if (sendOut && document.getElementById("chkFlashLive")?.checked) sendLiveNoteFlash(midi, true);
   setTimeout(() => {
@@ -176,6 +186,8 @@ function getCitationsForCurrentItem() {
     }
   } else if (state.practiceMode === "song") {
     links.push(C.pianoteHandsVid, C.pianoteTechArt, C.pianoteScalesVid);
+  } else if (state.practiceMode === "theory") {
+    links.push(C.omtModesArt, C.omtTriadsArt, C.pianoteScalesVid);
   } else {
     const id = state.arpId;
     if (id === "alberti") links.push(C.albertiVid, C.pianoteTechArt);
@@ -225,7 +237,21 @@ function renderInspector() {
   let fallbackHistory = "";
   let wikiSlug = "";
 
-  if (state.practiceMode === "song") {
+  if (state.practiceMode === "theory") {
+    const drill = getTheoryDrillMeta(state.theoryDrillId);
+    fallbackHistory = drill
+      ? `${drill.name} (${drill.level} • ${drill.group}). ${drill.desc}`
+      : "Interactive sight-reading and music theory practice on the Grand Staff.";
+    wikiSlug = drill?.wiki || "Musical_notation";
+    badgeEl.className = "source-badge verified";
+    badgeEl.textContent = drill ? `𝄞 ${drill.level} • ${drill.group}` : "𝄞 Music Theory";
+    document.getElementById("scaleDescription").innerHTML = drill
+      ? `<strong style="color:var(--ivory);">${escapeHtml(drill.name)}</strong><br>${escapeHtml(drill.desc)}<br><span style="color:var(--muted);">${(drill.steps || []).length} interactive sight-reading questions • Toggle "Hints" off to quiz yourself!</span>`
+      : "Select a Music Theory drill to begin.";
+    document.getElementById("rhFingerSeq").textContent = drill?.clef === "bass" ? "—" : "1 – 2 – 3 – 4 – 5";
+    document.getElementById("lhFingerSeq").textContent = drill?.clef === "treble" ? "—" : "5 – 4 – 3 – 2 – 1";
+    document.getElementById("techniqueTip").textContent = `Theory Tip: ${drill?.tip || "Say the note name and staff line/space aloud before playing each key."}`;
+  } else if (state.practiceMode === "song") {
     const piece = getPieceMeta(state.pieceId);
     const rhEv = (piece?.events || []).filter(e => e.hand === "rh");
     const lhEv = (piece?.events || []).filter(e => e.hand === "lh");
@@ -305,6 +331,10 @@ function renderInspector() {
         ...(library.songs.byKey?.[keyLookup] || library.songs.scales?.[state.scaleAId] || []).slice(0, 4)
       ];
       if (songsHintEl) songsHintEl.textContent = `Repertoire & ${piece?.key || rootDisplay} • Google ↗`;
+    } else if (state.practiceMode === "theory") {
+      const keyLookup = `scale:${state.scaleAId}:${state.root}`;
+      songs = (library.songs.byKey?.[keyLookup] || library.songs.scales?.[state.scaleAId] || []).slice(0, 4);
+      if (songsHintEl) songsHintEl.textContent = `Sight-Reading Context • Google ↗`;
     } else {
       const activeId = state.practiceMode === "scale"
         ? state.scaleAId
@@ -442,7 +472,8 @@ function buildPianoDOM() {
   container.dataset.keytheme = state.keyTheme;
   container.style.setProperty("--play-color", state.playColor);
 
-  const { start, count } = getKeyboardBounds();
+  const geom = getKeyboardKeyGeometry(state.keyCount);
+  const { start, count } = geom;
   const whiteNotes = [];
   for (let i = 0; i < count; i++) {
     const midi = start + i;
@@ -477,17 +508,17 @@ function buildPianoDOM() {
     container.appendChild(el);
   });
 
-  const whiteWidthPct = 100 / whiteNotes.length;
-  let whiteIndex = 0;
   for (let i = 0; i < count; i++) {
     const midi = start + i;
     const pc = midi % 12;
-    if (!BLACK_PCS.has(pc)) { whiteIndex++; continue; }
+    if (!BLACK_PCS.has(pc)) continue;
+    const keyGeom = geom.byMidi.get(midi);
+    if (!keyGeom) continue;
     const el = document.createElement("div");
     el.className = "key-black";
     el.dataset.midi = midi;
-    el.style.width = `${whiteWidthPct * 0.64}%`;
-    el.style.left = `calc(${whiteIndex * whiteWidthPct}% - ${whiteWidthPct * 0.32}%)`;
+    el.style.width = `${keyGeom.widthPct.toFixed(4)}%`;
+    el.style.left = `${keyGeom.leftPct.toFixed(4)}%`;
     applyKeyStyle(el, pc);
 
     el.innerHTML = `<span class="k-seq"></span><span class="k-finger"></span><span class="k-dot"></span><span class="k-label">${NOTE_FLAT[pc]}</span>`;
@@ -540,6 +571,10 @@ function renderPlayingState() {
   }
   document.getElementById("liveChordPill").textContent = `Chord: ${detectLiveChord(state.playingMidiNotes)}`;
   renderCircle();
+  updateTheoryHud();
+  if (state.notationView === "staff") {
+    renderStaffStage();
+  }
 }
 
 /* ================= BROWSE & PROGRESS VIEWS ================= */
@@ -571,6 +606,23 @@ function auditionLibraryItem(type, item, btnEl) {
   libAuditionBtn = btnEl;
   btnEl.classList.add("playing");
   btnEl.setAttribute("aria-label", "Stop preview");
+
+  if (type === "theory" && Array.isArray(item.steps) && item.steps.length) {
+    const previewSteps = item.steps.slice(0, 6);
+    const stepMs = 240;
+    previewSteps.forEach((st, idx) => {
+      const notes = Array.isArray(st.notes) ? st.notes : [];
+      notes.forEach((m, i) => {
+        const h = humanizeNote({ midi: m, chordIndex: i, chordSize: notes.length, presetId: state.humanizePreset });
+        const t = setTimeout(() => triggerTimedNote(m, 320, h.velocity, true), idx * stepMs + h.delayMs);
+        libAuditionTimers.push(t);
+      });
+    });
+    libAuditionTimers.push(setTimeout(() => {
+      if (libAuditionBtn === btnEl) stopLibraryAudition();
+    }, previewSteps.length * stepMs + 340));
+    return;
+  }
 
   if (type === "song" && Array.isArray(item.events) && item.events.length) {
     const beatMs = 60000 / Math.max(40, item.bpm || 92);
@@ -663,6 +715,10 @@ function buildPcStripHtml(pcSet, rootPc, noteTooltip) {
 }
 
 function buildLibrarySignatureHtml(type, it) {
+  if (type === "theory") {
+    const clefLabel = it.clef === "bass" ? "𝄢 Bass Clef" : it.clef === "grand" ? "𝄞𝄢 Grand Staff" : "𝄞 Treble Clef";
+    return `<span class="lib-formula">${escapeHtml(clefLabel)} · ${escapeHtml(it.level || "Foundations")}</span><span class="lib-steps-meta">${(it.steps || []).length} prompts</span>`;
+  }
   if (type === "song") {
     const holdCount = (it.events || []).filter(ev => (ev.dur || 1) >= 1.5).length;
     return `<span class="lib-formula">${escapeHtml(it.key || "C Major")} · ${escapeHtml(it.timeSig || "4/4")} · ${it.bpm || 90} BPM</span><span class="lib-steps-meta">${escapeHtml(it.level || "Practice")}${holdCount ? ` · ${holdCount} holds` : ""}</span>`;
@@ -693,6 +749,8 @@ function renderLibrary() {
   document.getElementById("cntArps").textContent   = library.arpeggios.length;
   const cntSongsEl = document.getElementById("cntSongs");
   if (cntSongsEl) cntSongsEl.textContent = library.pieces.length;
+  const cntTheoryEl = document.getElementById("cntTheory");
+  if (cntTheoryEl) cntTheoryEl.textContent = library.theoryDrills.length;
 
   const items = state.libType === "scale"
     ? library.scales
@@ -700,12 +758,14 @@ function renderLibrary() {
       ? library.chords
       : state.libType === "song"
         ? library.pieces
-        : library.arpeggios;
+        : state.libType === "theory"
+          ? library.theoryDrills
+          : library.arpeggios;
   const histBucket = state.libType === "scale"
     ? library.history.scales
     : state.libType === "chord"
       ? library.history.chords
-      : state.libType === "song"
+      : (state.libType === "song" || state.libType === "theory")
         ? {}
         : library.history.arpeggios;
   const typeNoun = state.libType === "scale"
@@ -714,7 +774,9 @@ function renderLibrary() {
       ? "chords"
       : state.libType === "song"
         ? "songs & pieces"
-        : "arpeggios";
+        : state.libType === "theory"
+          ? "theory drills"
+          : "arpeggios";
 
   const cats = ["All", ...new Set(items.map(x => x.group))];
   if (!cats.includes(state.libCat)) state.libCat = "All";
@@ -795,27 +857,25 @@ function renderLibrary() {
       const isSel = (state.libType === "scale" && state.scaleAId === it.id && state.practiceMode === "scale")
                  || (state.libType === "chord" && state.chordAId === it.id && state.practiceMode === "chord")
                  || (state.libType === "arpeggio" && state.arpId === it.id && state.practiceMode === "arpeggio")
-                 || (state.libType === "song" && state.pieceId === it.id && state.practiceMode === "song");
+                 || (state.libType === "song" && state.pieceId === it.id && state.practiceMode === "song")
+                 || (state.libType === "theory" && state.theoryDrillId === it.id && state.practiceMode === "theory");
       row.className = "lib-row" + (isSel ? " selected" : "");
       row.setAttribute("role", "button");
       row.setAttribute("tabindex", "0");
 
-      const keyPrefix = state.libType === "scale"
-        ? `scale:${it.id}:`
-        : state.libType === "chord"
-          ? `chord:${it.id}:`
-          : state.libType === "song"
-            ? `song:${it.id}`
-            : `arpeggio:${it.id}:`;
-      const totalForItem = Object.values(state.progress.records)
-        .filter(r => r.key.startsWith(keyPrefix))
-        .reduce((acc, r) => acc + r.count, 0);
+      const badgeStats = getProgressStatsForItem(state.progress, state.libType, it.id);
+      const totalForItem = badgeStats.totalReps;
+      const miniBadgeHtml = badgeStats.earned
+        ? `<span class="lib-mini-badge" title="${escapeHtml(`${badgeStats.earned.label} ${badgeStats.earned.title} (${totalForItem}× reps)`)}">${renderBadgeSvg(state.libType, it, badgeStats.earned, 26)}</span>`
+        : "";
 
       const chordSymHtml = state.libType === "chord"
         ? `<span class="lib-row-symbol">${escapeHtml(NOTE_SHARP[state.root] + (it.symbol || ""))}</span>`
         : state.libType === "song" && it.composer
           ? `<span class="lib-row-symbol">${escapeHtml(it.composer)}</span>`
-          : "";
+          : state.libType === "theory" && it.level
+            ? `<span class="lib-row-symbol">${escapeHtml(it.level)}</span>`
+            : "";
       const activeTagHtml = isSel ? `<span class="lib-row-active-tag">Active</span>` : "";
 
       const histText = histBucket[it.id] || "";
@@ -828,13 +888,14 @@ function renderLibrary() {
         ? `<span class="lib-practiced${totalForItem >= 5 ? " mastered" : ""}" title="Completed ${totalForItem}×">${totalForItem}×</span>`
         : "";
 
-      const previewTitle = state.libType === "song"
+      const previewTitle = (state.libType === "song" || state.libType === "theory")
         ? `Preview ${it.name}`
         : `Preview in ${NOTE_SHARP[state.root]}`;
 
       row.innerHTML = `
         <div class="lib-row-main">
           <div class="lib-row-title-line">
+            ${miniBadgeHtml}
             <span class="lib-row-name">${escapeHtml(it.name)}</span>
             ${chordSymHtml}
             ${activeTagHtml}
@@ -862,24 +923,7 @@ function renderLibrary() {
 
       const openItem = () => {
         stopLibraryAudition();
-        if (state.libType === "song") {
-          state.pieceId = it.id;
-          setPracticeMode("song");
-        } else {
-          setPracticeMode(state.libType);
-          if (state.libType === "scale") {
-            state.scaleAId = it.id;
-            state.scaleAPcs = [...it.pcs];
-            document.getElementById("selScaleA").value = it.id;
-          } else if (state.libType === "chord") {
-            state.chordAId = it.id;
-            document.getElementById("selChordA").value = it.id;
-          } else {
-            state.arpId = it.id;
-            document.getElementById("selArpPattern").value = it.id;
-          }
-          renderAll(true, 30);
-        }
+        openPracticeForCatalogItem(state.libType, it.id);
         switchView("practice");
         showToast(`Loaded: ${it.name}`);
       };
@@ -900,6 +944,147 @@ function renderLibrary() {
   });
 }
 
+function openPracticeForCatalogItem(type, id) {
+  if (type === "song") {
+    state.pieceId = id;
+    setPracticeMode("song");
+    return;
+  }
+  if (type === "theory") {
+    state.theoryDrillId = id;
+    setPracticeMode("theory");
+    return;
+  }
+  setPracticeMode(type);
+  if (type === "scale") {
+    const sc = getScaleMeta(id);
+    state.scaleAId = sc.id;
+    state.scaleAPcs = [...sc.pcs];
+    document.getElementById("selScaleA").value = sc.id;
+  } else if (type === "chord") {
+    state.chordAId = id;
+    document.getElementById("selChordA").value = id;
+  } else if (type === "arpeggio") {
+    state.arpId = id;
+    document.getElementById("selArpPattern").value = id;
+  }
+  renderAll(true, 30);
+}
+
+/* ================= POKÉMON-STYLE COLLECTIBLE BADGE CASE & UNLOCK BANNER ================= */
+let badgeUnlockTimer = null;
+
+function getCurrentBadgeContext() {
+  if (state.practiceMode === "song") return { type: "song", id: state.pieceId, item: getPieceMeta(state.pieceId) };
+  if (state.practiceMode === "theory") return { type: "theory", id: state.theoryDrillId, item: getTheoryDrillMeta(state.theoryDrillId) };
+  if (state.practiceMode === "chord") return { type: "chord", id: state.chordAId, item: getChordMeta(state.chordAId) };
+  if (state.practiceMode === "arpeggio") return { type: "arpeggio", id: state.arpId, item: getArpMeta(state.arpId) };
+  return { type: "scale", id: state.scaleAId, item: getScaleMeta(state.scaleAId) };
+}
+
+function renderLearnBadgePill() {
+  const pill = document.getElementById("learnBadgePill");
+  if (!pill) return;
+  const ctx = getCurrentBadgeContext();
+  if (!ctx.item) {
+    pill.style.display = "none";
+    return;
+  }
+  pill.style.display = "inline-flex";
+  const stats = getProgressStatsForItem(state.progress, ctx.type, ctx.id);
+  const svg = renderBadgeSvg(ctx.type, ctx.item, stats.earned, 24);
+  if (stats.earned) {
+    pill.innerHTML = `${svg}<span>${escapeHtml(stats.earned.label)}</span>`;
+    pill.title = `${stats.earned.label} ${stats.earned.title} (${stats.reps}× reps) — ${stats.earned.pedagogy} Click to open Badge Case.`;
+  } else {
+    const rem = Math.max(1, (stats.nextTier?.minReps || 5) - stats.reps);
+    pill.innerHTML = `${svg}<span>${stats.reps}/${stats.nextTier?.minReps || 5} → Bronze</span>`;
+    pill.title = `${rem} more rep${rem === 1 ? "" : "s"} at ≥85% accuracy to forge the Bronze Penny Badge (Rule of 5). Click to open Badge Case.`;
+  }
+}
+
+function showBadgeUnlockBanner(payload) {
+  const banner = document.getElementById("badgeUnlockBanner");
+  if (!banner || !payload?.tier) return;
+  const { type, itemId, itemName, tier, reps } = payload;
+  let item = null;
+  if (type === "scale") item = getScaleMeta(itemId);
+  else if (type === "chord") item = getChordMeta(itemId);
+  else if (type === "arpeggio") item = getArpMeta(itemId);
+  else if (type === "song") item = getPieceMeta(itemId);
+  else if (type === "theory") item = getTheoryDrillMeta(itemId);
+
+  const svg = renderBadgeSvg(type, item, tier, 58);
+  banner.innerHTML = `
+    <div class="badge-art" style="width:58px;height:58px;flex-shrink:0;">${svg}</div>
+    <div class="badge-unlock-copy">
+      <span class="badge-unlock-kicker">★ ${escapeHtml(tier.label)} ${escapeHtml(tier.title)} Forged!</span>
+      <span class="badge-unlock-title">${escapeHtml(itemName || item?.name || "Mastery Badge")}</span>
+      <span class="badge-unlock-sub">${reps}× verified reps • ${escapeHtml(tier.pedagogy.split(":")[0])}</span>
+    </div>
+  `;
+  banner.classList.add("show");
+  clearTimeout(badgeUnlockTimer);
+  badgeUnlockTimer = setTimeout(() => banner.classList.remove("show"), 5200);
+}
+
+function renderBadgeCase() {
+  const grid = document.getElementById("badgeCaseGrid");
+  const summary = document.getElementById("badgeSummaryPill");
+  if (!grid) return;
+
+  const catalog = buildBadgeCaseCatalog(library, state.progress);
+  if (summary) {
+    summary.textContent = `${catalog.unlockedCount} / ${catalog.totalCount} Badges`;
+  }
+
+  const filter = state.badgeFilter || "all";
+  const entries = filter === "all"
+    ? catalog.entries
+    : catalog.entries.filter(e => e.type === filter);
+
+  grid.innerHTML = "";
+  entries.forEach(entry => {
+    const card = document.createElement("div");
+    card.className = `badge-card tier-${entry.tierId}` + (entry.earned ? "" : " is-locked");
+    card.setAttribute("role", "button");
+    card.setAttribute("tabindex", "0");
+    card.title = entry.earned
+      ? `${entry.name} — ${entry.earned.label} ${entry.earned.title} (${entry.reps}× reps, ${Math.round(entry.bestAcc)}% best acc). ${entry.earned.pedagogy}`
+      : `${entry.name} — ${entry.reps}/${entry.nextTier?.minReps || 5} reps toward ${entry.nextTier?.label || "Bronze"} (≥${entry.nextTier?.minAcc || 85}% acc). Click to practice.`;
+
+    const tierLabel = entry.earned ? entry.earned.label : "Locked";
+    const progText = entry.nextTier
+      ? `${entry.reps}/${entry.nextTier.minReps} → ${entry.nextTier.label}`
+      : `${entry.reps}× Max Virtuoso`;
+
+    card.innerHTML = `
+      <div class="badge-art">${renderBadgeSvg(entry.type, entry.item, entry.earned, 66)}</div>
+      <div class="badge-name">${escapeHtml(entry.name)}</div>
+      <div class="badge-type-tag">${escapeHtml(entry.type)}</div>
+      <span class="badge-tier-pill tier-${entry.tierId}">${escapeHtml(tierLabel)}</span>
+      <div class="badge-progress-wrap">
+        <div class="badge-progress-bar"><div class="badge-progress-fill" style="width:${entry.progressPct}%"></div></div>
+        <div class="badge-progress-meta">${escapeHtml(progText)}</div>
+      </div>
+    `;
+
+    const launch = () => {
+      openPracticeForCatalogItem(entry.type, entry.id);
+      switchView("practice");
+      showToast(`Practicing for ${entry.name} Badge`);
+    };
+    card.addEventListener("click", launch);
+    card.addEventListener("keydown", e => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        launch();
+      }
+    });
+    grid.appendChild(card);
+  });
+}
+
 function renderProgressView() {
   const prog = state.progress;
   const recs = Object.values(prog.records).sort((a, b) => (b.lastPracticed || "").localeCompare(a.lastPracticed || ""));
@@ -908,10 +1093,13 @@ function renderProgressView() {
   document.getElementById("statStreak").textContent = `${prog.streakDays || 0} day${prog.streakDays === 1 ? "" : "s"}`;
   document.getElementById("statMastered").textContent = recs.filter(r => r.count >= 5).length;
 
+  renderBadgeCase();
+  renderLearnBadgePill();
+
   const tbody = document.getElementById("progTableBody");
   tbody.innerHTML = "";
   if (recs.length === 0) {
-    tbody.innerHTML = '<tr><td colspan="8" class="small-hint">Complete a practice run (or click +1 Rep) to track scales, chords, arpeggios, and songs here.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="8" class="small-hint">Complete a practice run (or click +1 Rep) to track scales, chords, arpeggios, songs, and theory drills here.</td></tr>';
   } else {
     recs.forEach(r => {
       const tr = document.createElement("tr");
@@ -937,6 +1125,12 @@ function renderProgressView() {
         if (r.mode === "song" && r.pieceId) {
           state.pieceId = r.pieceId;
           setPracticeMode("song");
+          switchView("practice");
+          return;
+        }
+        if (r.mode === "theory" && r.theoryId) {
+          state.theoryDrillId = r.theoryId;
+          setPracticeMode("theory");
           switchView("practice");
           return;
         }
@@ -1037,6 +1231,24 @@ function populateSelectors() {
     else if (library.pieces[0]) {
       state.pieceId = library.pieces[0].id;
       selPiece.value = state.pieceId;
+    }
+  }
+
+  const selTheory = document.getElementById("selTheoryDrill");
+  if (selTheory) {
+    selTheory.innerHTML = "";
+    [...new Set(library.theoryDrills.map(d => d.group))].forEach(g => {
+      const og = document.createElement("optgroup");
+      og.label = g;
+      library.theoryDrills
+        .filter(d => d.group === g)
+        .forEach(d => og.appendChild(new Option(`${d.name} (${d.level})`, d.id)));
+      selTheory.appendChild(og);
+    });
+    if (library.theoryDrills.some(d => d.id === state.theoryDrillId)) selTheory.value = state.theoryDrillId;
+    else if (library.theoryDrills[0]) {
+      state.theoryDrillId = library.theoryDrills[0].id;
+      selTheory.value = state.theoryDrillId;
     }
   }
 
@@ -1443,12 +1655,42 @@ function applyPieceContext(pieceId, { syncBpm = true } = {}) {
   }
 }
 
+function applyTheoryContext(drillId) {
+  const drill = getTheoryDrillMeta(drillId);
+  if (!drill) return;
+  state.theoryDrillId = drill.id;
+  state.root = drill.root ?? 0;
+  state.scaleAId = drill.scaleId || "ionian";
+  state.scaleAPcs = [...getScaleMeta(state.scaleAId).pcs];
+  const selTheory = document.getElementById("selTheoryDrill");
+  const selRoot = document.getElementById("selRoot");
+  const selScaleA = document.getElementById("selScaleA");
+  if (selTheory) selTheory.value = drill.id;
+  if (selRoot) selRoot.value = String(state.root);
+  if (selScaleA) selScaleA.value = state.scaleAId;
+}
+
+function setNotationView(nview) {
+  state.notationView = (nview === "staff" || nview === "steps") ? nview : "cascade";
+  document.querySelectorAll("#viewModeSeg .seg-btn").forEach(x =>
+    x.classList.toggle("active", x.dataset.nview === state.notationView)
+  );
+  renderTutorStage();
+}
+
 function setPracticeMode(mode) {
   stopDemoPlayback();
   stopMelodyLoop();
   state.practiceMode = mode;
   if (mode === "song") {
     applyPieceContext(state.pieceId, { syncBpm: true });
+  } else if (mode === "theory") {
+    applyTheoryContext(state.theoryDrillId);
+    // Sight-reading drills default into Grand Staff view so notes appear immediately on staff
+    state.notationView = "staff";
+    document.querySelectorAll("#viewModeSeg .seg-btn").forEach(x =>
+      x.classList.toggle("active", x.dataset.nview === state.notationView)
+    );
   }
   resetTutorRun();
   document.querySelectorAll("#modeSeg .seg-btn").forEach(b => b.classList.toggle("active", b.dataset.mode === mode));
@@ -1458,8 +1700,12 @@ function setPracticeMode(mode) {
   document.getElementById("selArpPattern").style.display = mode === "arpeggio" ? "" : "none";
   const selPiece = document.getElementById("selPiece");
   if (selPiece) selPiece.style.display = mode === "song" ? "" : "none";
+  const selTheory = document.getElementById("selTheoryDrill");
+  if (selTheory) selTheory.style.display = mode === "theory" ? "" : "none";
+  const lblHints = document.getElementById("lblTheoryHints");
+  if (lblHints) lblHints.style.display = mode === "theory" ? "inline-flex" : "none";
   const selRoot = document.getElementById("selRoot");
-  if (selRoot) selRoot.style.display = mode === "song" ? "none" : "";
+  if (selRoot) selRoot.style.display = (mode === "song" || mode === "theory") ? "none" : "";
   renderAll(true, 30);
 }
 
@@ -1476,6 +1722,7 @@ function renderAll(triggerHw = false, debounceMs = 40) {
   renderInspector();
   buildPianoDOM();
   renderCircle();
+  renderLearnBadgePill();
   if (triggerHw && document.getElementById("chkAutoSync")?.checked) {
     scheduleHardwareSync(false, debounceMs);
   }
@@ -1545,9 +1792,7 @@ function wireEvents() {
     }
   }));
   document.querySelectorAll("#viewModeSeg .seg-btn").forEach(b => b.addEventListener("click", () => {
-    state.notationView = b.dataset.nview;
-    document.querySelectorAll("#viewModeSeg .seg-btn").forEach(x => x.classList.toggle("active", x.dataset.nview === state.notationView));
-    renderTutorStage();
+    setNotationView(b.dataset.nview);
   }));
   document.querySelectorAll("#keyThemeSeg .seg-btn").forEach(b => b.addEventListener("click", () => {
     state.keyTheme = b.dataset.ktheme;
@@ -1556,6 +1801,28 @@ function wireEvents() {
     renderCircle();
     renderTutorStage();
     if (document.getElementById("chkAutoSync")?.checked) scheduleHardwareSync(false, 40);
+  }));
+
+  document.getElementById("btnToggleCircle")?.addEventListener("click", e => {
+    state.circleCollapsed = !state.circleCollapsed;
+    document.getElementById("practiceLayout")?.classList.toggle("circle-collapsed", state.circleCollapsed);
+    e.currentTarget.classList.toggle("btn-active", !state.circleCollapsed);
+  });
+
+  document.getElementById("learnBadgePill")?.addEventListener("click", () => switchView("progress"));
+  document.getElementById("learnBadgePill")?.addEventListener("keydown", e => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      switchView("progress");
+    }
+  });
+
+  document.querySelectorAll("#badgeFilterSeg .seg-btn").forEach(b => b.addEventListener("click", () => {
+    state.badgeFilter = b.dataset.bfilter || "all";
+    document.querySelectorAll("#badgeFilterSeg .seg-btn").forEach(x =>
+      x.classList.toggle("active", x.dataset.bfilter === state.badgeFilter)
+    );
+    renderBadgeCase();
   }));
 
   document.getElementById("selScaleA").addEventListener("change", e => {
@@ -1570,6 +1837,16 @@ function wireEvents() {
     stopDemoPlayback();
     applyPieceContext(e.target.value, { syncBpm: true });
     renderAll(true, 30);
+  });
+  document.getElementById("selTheoryDrill")?.addEventListener("change", e => {
+    stopDemoPlayback();
+    applyTheoryContext(e.target.value);
+    renderAll(true, 30);
+  });
+  document.getElementById("chkTheoryHints")?.addEventListener("change", e => {
+    state.theoryHints = Boolean(e.target.checked);
+    renderTutorStage();
+    buildTutorSteps();
   });
   document.getElementById("selScaleB").addEventListener("change", e => {
     state.scaleBId = e.target.value;
@@ -1617,13 +1894,13 @@ function wireEvents() {
   }));
   document.getElementById("inpLibSearch").addEventListener("input", e => { state.libQuery = e.target.value; renderLibrary(); });
 
-  // Settings Tab: Appearance, Fluid BG & Custom Theme Editor
+  // Settings Tab: Appearance, Chromatic Particle-Sheet BG & Custom Theme Editor
   document.getElementById("selUiTheme").addEventListener("change", e => {
     selectUiTheme(e.target.value, { persist: true, toast: true });
   });
   document.getElementById("selFluidBg")?.addEventListener("change", e => {
     state.fluidBg = setFluidBgIntensity(e.target.value, { persist: true });
-    showToast(`Fluid backdrop: ${state.fluidBg}`);
+    showToast(`Particle backdrop: ${state.fluidBg}`);
   });
   document.getElementById("inpThemeName")?.addEventListener("input", e => {
     if (!themeDraft) return;
@@ -1907,11 +2184,12 @@ function wireEvents() {
 async function boot() {
   state.progress = loadBrowserProgress();
 
-  const [scalesRes, chordsRes, arpsRes, piecesRes, histRes, wikiRes, songsRes, palRes, citeRes] = await Promise.all([
+  const [scalesRes, chordsRes, arpsRes, piecesRes, theoryRes, histRes, wikiRes, songsRes, palRes, citeRes] = await Promise.all([
     fetch("./data/scales.json").then(r => r.json()),
     fetch("./data/chords.json").then(r => r.json()),
     fetch("./data/arpeggios.json").then(r => r.json()),
     fetch("./data/pieces.json").then(r => r.json()),
+    fetch("./data/theory.json").then(r => r.json()),
     fetch("./data/history.json").then(r => r.json()),
     fetch("./data/wikipedia.json").then(r => r.json()),
     fetch("./data/songs.json").then(r => r.json()),
@@ -1924,6 +2202,7 @@ async function boot() {
   library.chords = chordsRes;
   library.arpeggios = arpsRes;
   library.pieces = Array.isArray(piecesRes) ? piecesRes : [];
+  library.theoryDrills = Array.isArray(theoryRes) ? theoryRes : [];
   library.history = histRes;
   library.wikipedia = wikiRes;
   library.songs = songsRes;
@@ -1983,7 +2262,7 @@ async function boot() {
     getTitle: getCurrentItemDisplayName,
     onPlayMidi: triggerTimedNote,
     onToggleCustomPc: pc => {
-      if (pc === 0 || state.practiceMode === "chord" || state.practiceMode === "song") {
+      if (pc === 0 || state.practiceMode === "chord" || state.practiceMode === "song" || state.practiceMode === "theory") {
         triggerTimedNote(60 + state.root + pc, 320);
         return;
       }
@@ -2000,7 +2279,12 @@ async function boot() {
   initTutorCallbacks({
     onTriggerTimedNote: triggerTimedNote,
     onVisualRefresh: renderCircle,
-    onProgressUpdated: () => { renderProgressView(); renderLibrary(); },
+    onProgressUpdated: () => { renderProgressView(); renderLibrary(); renderLearnBadgePill(); },
+    onBadgeUnlocked: payload => {
+      showBadgeUnlockBanner(payload);
+      renderLearnBadgePill();
+      renderBadgeCase();
+    },
     onTargetNotesChanged: notes => { if (document.getElementById("chkFlashLive")?.checked) setHardwareTargetNotes(notes); },
     onHandAutoChanged: (newHand) => {
       updateHandUI();
@@ -2012,7 +2296,7 @@ async function boot() {
   populateSelectors();
   wireEvents();
 
-  // Initialize Fluid Chromatic Background & Saved UI Theme
+  // Initialize Chromatic Particle-Sheet Background & Saved UI Theme
   initFluidBackground();
   state.fluidBg = loadFluidBgPreference();
   const selFluid = document.getElementById("selFluidBg");
