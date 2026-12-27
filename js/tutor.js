@@ -341,7 +341,7 @@ export function buildTutorSteps() {
     });
   }
 
-  pendingOctSwitch = null;
+  clearPendingOctSwitch();
   state.tutorActive = true;
   state.tutorSteps = steps;
   state.tutorIdx = 0;
@@ -355,7 +355,7 @@ export function buildTutorSteps() {
 
 export function resetTutorRun() {
   clearActiveHold();
-  pendingOctSwitch = null;
+  clearPendingOctSwitch();
   state.tutorActive = true;
   state.tutorIdx = 0;
   state.tutorHits = 0;
@@ -1056,35 +1056,98 @@ function matchesChordOrGroup(reqNotes, heldSet) {
   return false;
 }
 
-let pendingOctSwitch = null;
+let pendingOctSwitch = { lh: null, rh: null };
+
+function clearPendingOctSwitch(hand = null) {
+  if (hand === "lh") pendingOctSwitch.lh = null;
+  else if (hand === "rh") pendingOctSwitch.rh = null;
+  else {
+    pendingOctSwitch.lh = null;
+    pendingOctSwitch.rh = null;
+  }
+}
+
+function isHandNoteInCurrentSteps(hand, midi) {
+  return state.tutorSteps.some(st =>
+    Array.isArray(st.fingers) && st.fingers.length > 0
+      ? st.fingers.some(fg => fg.hand === hand && fg.midi === midi)
+      : st.notes.includes(midi)
+  );
+}
 
 function commitOctaveSwitch(hand, targetBase, labelMidi) {
   const isEdge = (hand === "lh" && targetBase === 36) || (hand === "rh" && targetBase === 72);
+  const octTag = hand === "lh" ? (targetBase === 36 ? "L1" : "L2") : (targetBase === 72 ? "R2" : "R1");
+  // Save the opposite hand's pending switch across buildTutorSteps() so simultaneous 2-hand presses don't cancel each other
+  const otherHand = hand === "lh" ? "rh" : "lh";
+  const preservedOther = pendingOctSwitch[otherHand];
   if (hand === "lh") state.lhBaseOct = targetBase;
   else state.rhBaseOct = targetBase;
   buildTutorSteps();
+  pendingOctSwitch[otherHand] = preservedOther;
   tutorCbs.onVisualRefresh();
-  showToast(`${hand.toUpperCase()} → ${isEdge ? "Edge" : "Middle"} Octave (${noteNameMidi(labelMidi)})`);
+  showToast(`${hand.toUpperCase()} → ${octTag} ${isEdge ? "Edge" : "Middle"} (${noteNameMidi(labelMidi)})`);
+}
+
+function commitBothHandsOctaveSwitch(nextLhBase, nextRhBase) {
+  state.lhBaseOct = nextLhBase;
+  state.rhBaseOct = nextRhBase;
+  buildTutorSteps();
+  tutorCbs.onVisualRefresh();
+  const lhTag = nextLhBase === 36 ? "L1" : "L2";
+  const rhTag = nextRhBase === 72 ? "R2" : "R1";
+  showToast(`Both Hands → ${lhTag} (${noteNameMidi(nextLhBase + state.root)}) + ${rhTag} (${noteNameMidi(nextRhBase + state.root)})`);
+}
+
+function resolveHandRootBase(midi) {
+  const pc = ((midi % 12) + 12) % 12;
+  if (pc !== state.root) return null;
+  const base = midi - state.root;
+  if (base === 36 || base === 48) return { hand: "lh", base, rootMidi: midi };
+  if (base === 60 || base === 72) return { hand: "rh", base, rootMidi: midi };
+  if (base === 84 && state.root === 0) return { hand: "rh", base: 72, rootMidi: 72 };
+  return null;
 }
 
 export function maybeSwitchDynamicOctave(playedMidi) {
   // Never switch octaves while a run is already in progress (protects peak/turnaround & accompaniment notes)
   if (state.keyCount !== 49 || state.tutorIdx !== 0) {
-    pendingOctSwitch = null;
+    clearPendingOctSwitch();
     return false;
   }
 
   const now = Date.now();
   const playedPc = ((playedMidi % 12) + 12) % 12;
 
-  // 1. Check pending shared-boundary switch (e.g., C5 was pressed while RH is on C4..C5, or C3 while LH is on C2..C3)
-  if (pendingOctSwitch) {
-    const pend = pendingOctSwitch;
+  // 0. Fast-Path for Both Hands Mode: if player holds any valid LH root (L1/L2) + RH root (R1/R2)
+  // simultaneously at Step 0, immediately lock BOTH octaves without needing to drop to single-hand first!
+  if (state.hand === "both") {
+    let heldLhBase = null;
+    let heldRhBase = null;
+    for (const m of state.playingMidiNotes) {
+      const info = resolveHandRootBase(m);
+      if (!info) continue;
+      if (info.hand === "lh") heldLhBase = info.base;
+      else if (info.hand === "rh") heldRhBase = info.base;
+    }
+    if (heldLhBase !== null && heldRhBase !== null &&
+        (heldLhBase !== state.lhBaseOct || heldRhBase !== state.rhBaseOct)) {
+      commitBothHandsOctaveSwitch(heldLhBase, heldRhBase);
+      return true;
+    }
+  }
+
+  // Determine which hand zone this key belongs to (C2–B3 = LH, C4–C6 = RH)
+  const noteHand = playedMidi < 60 ? "lh" : "rh";
+
+  // 1. Check THIS hand's pending shared-boundary switch (independent LH / RH slots so 2-hand playing never collides!)
+  const pend = pendingOctSwitch[noteHand];
+  if (pend) {
     const elapsed = now - pend.ts;
     if (elapsed > 2500) {
-      pendingOctSwitch = null;
-    } else if (playedMidi === pend.rootMidi && elapsed <= 650) {
-      // Explicit quick double-tap on the boundary root while idle -> preview/switch to that octave
+      pendingOctSwitch[noteHand] = null;
+    } else if (playedMidi === pend.rootMidi && elapsed <= 700) {
+      // Explicit quick double-tap on the boundary root while idle -> immediately switch that hand's octave
       commitOctaveSwitch(pend.hand, pend.targetBase, pend.rootMidi);
       return true;
     } else {
@@ -1093,71 +1156,44 @@ export function maybeSwitchDynamicOctave(playedMidi) {
       if (inTargetUpperOct) {
         // User played root -> next note strictly inside the new octave (e.g., C5 -> D5 or C3 -> D3)
         commitOctaveSwitch(pend.hand, pend.targetBase, pend.rootMidi);
-        // Preserve Step 0 hit seamlessly for single-note scale/arpeggio runs
+        // Preserve Step 0 hit seamlessly for both single-hand and two-hand runs
         const firstStep = state.tutorSteps[0];
-        if (firstStep && firstStep.notes.length === 1 && firstStep.notes[0] === pend.rootMidi) {
+        if (firstStep && firstStep.notes.includes(pend.rootMidi)) {
           state.tutorIdx = 1;
           state.tutorHits = 1;
         }
         return true;
       }
-      // Playing downward or back in current octave (e.g., C5 -> B4 or C4) cancels pending switch
-      pendingOctSwitch = null;
+      // Playing downward or back in current octave (e.g., C5 -> B4 or C4) cancels only THIS hand's pending switch
+      pendingOctSwitch[noteHand] = null;
     }
   }
 
-  if (playedPc !== state.root) return false;
+  const rootInfo = resolveHandRootBase(playedMidi);
+  if (!rootInfo) return false;
 
-  const pressedBase = playedMidi - state.root;
-  const isInCurrentSteps = state.tutorSteps.some(s => s.notes.includes(playedMidi));
+  const { hand, base: pressedBase, rootMidi } = rootInfo;
+  if (state.hand !== "both" && state.hand !== hand) return false;
 
-  // Left Hand: left edge (36) <-> middle-left (48)
-  if (state.hand === "lh" || state.hand === "both") {
-    if (pressedBase === 36 && state.lhBaseOct !== 36) {
-      if (!isInCurrentSteps) {
-        commitOctaveSwitch("lh", 36, playedMidi);
-        return true;
-      }
-      pendingOctSwitch = { hand: "lh", targetBase: 36, rootMidi: playedMidi, ts: now };
-      return false;
-    }
-    if (pressedBase === 48 && state.lhBaseOct !== 48) {
-      if (!isInCurrentSteps) {
-        commitOctaveSwitch("lh", 48, playedMidi);
-        return true;
-      }
-      // C3 (48) is the top note of LH C2..C3 — wait for upward confirmation (e.g., D3) or double-tap
-      pendingOctSwitch = { hand: "lh", targetBase: 48, rootMidi: playedMidi, ts: now };
-      return false;
-    }
+  const currentBase = hand === "lh" ? state.lhBaseOct : state.rhBaseOct;
+  if (pressedBase === currentBase) return false;
+
+  // Exclusive C6 (84) when root=C is always R2 Edge
+  if (playedMidi === 84 && state.root === 0) {
+    commitOctaveSwitch("rh", 72, 72);
+    return true;
   }
 
-  // Right Hand: middle-right (60) <-> right edge (72)
-  if (state.hand === "rh" || state.hand === "both") {
-    if (pressedBase === 72 && state.rhBaseOct !== 72) {
-      if (!isInCurrentSteps) {
-        commitOctaveSwitch("rh", 72, playedMidi);
-        return true;
-      }
-      // C5 (72) is the top note of RH C4..C5 — wait for upward confirmation (e.g., D5) or double-tap
-      pendingOctSwitch = { hand: "rh", targetBase: 72, rootMidi: playedMidi, ts: now };
-      return false;
-    }
-    if (pressedBase === 84 && state.root === 0 && state.rhBaseOct !== 72) {
-      // C6 (84) is exclusively in the right-edge octave (never part of C4..C5)
-      commitOctaveSwitch("rh", 72, 72);
-      return true;
-    }
-    if (pressedBase === 60 && state.rhBaseOct !== 60) {
-      if (!isInCurrentSteps) {
-        commitOctaveSwitch("rh", 60, playedMidi);
-        return true;
-      }
-      pendingOctSwitch = { hand: "rh", targetBase: 60, rootMidi: playedMidi, ts: now };
-      return false;
-    }
+  // Check ONLY this hand's notes in tutorSteps (so LH's C4 peak never blocks RH from switching to R1 C4!)
+  const inOwnHandSteps = isHandNoteInCurrentSteps(hand, playedMidi);
+  if (!inOwnHandSteps) {
+    commitOctaveSwitch(hand, pressedBase, rootMidi);
+    return true;
   }
 
+  // Shared boundary note within THIS hand's own scale (e.g., C3 is top of L1 C2..C3; C5 is top of R1 C4..C5):
+  // arm per-hand pending switch awaiting upward confirmation (D3/D5) or quick double-tap
+  pendingOctSwitch[hand] = { hand, targetBase: pressedBase, rootMidi, ts: now };
   return false;
 }
 

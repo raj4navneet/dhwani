@@ -1,18 +1,19 @@
 /**
- * Optical 3D Chromatic-Aberration Particle-Sheet Disturbance Engine
+ * Optical 3D Chromatic-Aberration Silk Sheet + Ambient Prism Glow Engine
  *
- * Renders a fine, densely woven 3D undulating silk dot-matrix sheet onto an offscreen
- * luminance buffer, then optically composites separated Red, Green, and Blue/Cyan
- * lens-sheared channels (radial magnification + wave-reactive chromatic aberration).
+ * Visual Architecture:
+ * - Soft ambient blurred prism glow blobs (reading theme --chroma-a/b/c tokens) gently
+ *   illuminate the deep canvas with ruby-magenta, electric cyan, and deep violet tone.
+ * - A fine, densely woven 3D undulating silk micro-dot sheet drapes across the prism field,
+ *   composited through 3 radially sheared optical-lens RGB channels (`screen` in Dark Mode,
+ *   `multiply` in Light Mode) so folds reveal vivid chromatic aberration rather than white.
  *
- * Music-Reactive Physics:
- * - Calm, low-contrast silky sheen at rest with gentle traveling cloth creases.
- * - Every note played (physical MIDI, REAPER Bridge, virtual/computer keys, Demo,
- *   Melody Loop, Song playback, Browse auditions, Diatonic chords) launches a traveling
- *   acoustic ripple wave from that key's horizontal position, lifting the 3D sheet,
- *   illuminating the expanding ring, and widening the optical chromatic-aberration fringe.
- * - Holding chords sustains gentle harmonic energy across the sheet until release.
- * - Automatically pauses when hidden and respects prefers-reduced-motion.
+ * Ultra-Subtle Sound-Only Physics:
+ * - 100% still and 0% CPU/GPU when silent (requestAnimationFrame stops completely).
+ * - Wakes immediately when ANY note plays (physical MIDI, REAPER Bridge, virtual/computer
+ *   keys, Demo, Melody Loop, Songs, Browse previews, Diatonic chords).
+ * - Uses a gentle low-pass smoothed energy envelope and whisper-subtle wave displacement so
+ *   motion is calm, silky, and never distracting, settling smoothly back to stillness.
  */
 
 const FLUID_STORAGE_KEY = "dhwani_fluid_bg_v1";
@@ -30,17 +31,48 @@ let ctxB = null;
 
 let rafId = null;
 let intensity = "subtle"; // "off" | "subtle" | "vivid"
-let wavePhase = 0.85;     // Advances ONLY when sound/notes are playing!
+let wavePhase = 0.85;     // Advances strictly while sound/notes are active
 let lastFramePerfMs = 0;
 let reducedMotion = false;
 let initialized = false;
 
-let activeEnergy = 0;
+let targetEnergy = 0;
+let smoothedEnergy = 0;
 let heldNoteCount = 0;
 let lastNoteNormX = 0.5;
+let smoothedNoteX = 0.5;
+
+let themeColors = {
+  a: [255, 52, 108],
+  b: [0, 198, 255],
+  c: [139, 92, 246]
+};
 
 /** @type {Array<{ u: number, v: number, bornMs: number, strength: number, pitchRatio: number }>} */
 const ripples = [];
+
+function parseHexToRgb(str, fallback) {
+  if (!str) return fallback;
+  const s = String(str).trim();
+  const hex = s.startsWith("#") ? s.slice(1) : "";
+  if (hex.length === 6) {
+    const n = parseInt(hex, 16);
+    if (Number.isFinite(n)) return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  }
+  const m = s.match(/rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i);
+  if (m) return [Number(m[1]), Number(m[2]), Number(m[3])];
+  return fallback;
+}
+
+function readThemeChroma() {
+  if (typeof document === "undefined" || typeof getComputedStyle === "undefined") return;
+  const cs = getComputedStyle(document.documentElement);
+  themeColors = {
+    a: parseHexToRgb(cs.getPropertyValue("--chroma-a"), [255, 52, 108]),
+    b: parseHexToRgb(cs.getPropertyValue("--chroma-b"), [0, 198, 255]),
+    c: parseHexToRgb(cs.getPropertyValue("--chroma-c"), [139, 92, 246])
+  };
+}
 
 function createOffscreen(w, h) {
   const c = document.createElement("canvas");
@@ -59,8 +91,7 @@ function resizeCanvas() {
     canvas.height = h;
   }
 
-  // Offscreen luminance + RGB aberration buffers at crisp half-to-full resolution (~860px wide)
-  const bw = Math.max(420, Math.min(920, Math.round(window.innerWidth * 0.62)));
+  const bw = Math.max(420, Math.min(900, Math.round(window.innerWidth * 0.6)));
   const bh = Math.max(260, Math.round(bw * (window.innerHeight / Math.max(1, window.innerWidth))));
   if (!bufMask || bufMask.width !== bw || bufMask.height !== bh) {
     bufMask = createOffscreen(bw, bh);
@@ -75,36 +106,34 @@ function resizeCanvas() {
 }
 
 function evaluateSheet(u, v, phase, nowMs) {
-  // Smooth organic 3D cloth wave folds & diagonal silk creases (still until phase advances from sound!)
-  const w1 = Math.sin(u * 4.4 + v * 2.8 - phase * 0.42) * 0.56;
-  const w2 = Math.cos(u * 2.9 - v * 5.2 + phase * 0.31) * 0.44;
-  // Diagonal crease fold running across the sheet
-  const creaseArg = (u * 3.8 + v * 3.1) - 2.6 + Math.sin(phase * 0.24) * 0.55;
-  const crease = Math.exp(-creaseArg * creaseArg * 1.15) * Math.sin(creaseArg * 3.2) * 0.65;
+  // Gentle 3D cloth wave folds & diagonal silk creases (strictly still until phase advances from sound)
+  const w1 = Math.sin(u * 4.2 + v * 2.7 - phase * 0.42) * 0.54;
+  const w2 = Math.cos(u * 2.8 - v * 5.0 + phase * 0.31) * 0.42;
+  const creaseArg = (u * 3.6 + v * 3.0) - 2.55 + Math.sin(phase * 0.24) * 0.48;
+  const crease = Math.exp(-creaseArg * creaseArg * 1.15) * Math.sin(creaseArg * 3.0) * 0.6;
 
   let z = w1 + w2 + crease;
   let rippleGlow = 0;
 
-  // Expanding acoustic disturbance waves from every played note (live MIDI, Demo, Loop, Song, Chords)
+  // Whisper-subtle expanding acoustic ripples from played notes
   for (let i = 0; i < ripples.length; i++) {
     const rp = ripples[i];
     const age = (nowMs - rp.bornMs) * 0.001;
-    if (age < 0 || age > 1.85) continue;
+    if (age < 0 || age > 1.75) continue;
 
     const dx = u - rp.u;
-    const dy = (v - rp.v) * 0.68;
+    const dy = (v - rp.v) * 0.7;
     const dist = Math.sqrt(dx * dx + dy * dy);
-    const speed = 0.54 + rp.pitchRatio * 0.16;
+    const speed = 0.44 + rp.pitchRatio * 0.1;
     const front = age * speed;
     const delta = dist - front;
 
-    // Smooth wave packet with bright leading crest & crisp acoustic decay
-    const ringEnv = Math.exp(-(delta * delta) * 34) * Math.exp(-age * 1.55);
-    const wakeEnv = dist < front ? Math.exp(-(front - dist) * 6.0) * Math.exp(-age * 1.85) * 0.35 : 0;
-    const amp = (ringEnv + wakeEnv) * rp.strength;
+    const ringEnv = Math.exp(-(delta * delta) * 26) * Math.exp(-age * 1.65);
+    const amp = ringEnv * rp.strength;
 
-    z += Math.sin(delta * 22) * amp * 1.45;
-    rippleGlow += amp * 1.1;
+    // Very subtle physical lift & soft ring highlight (never jarring)
+    z += Math.sin(delta * 15) * amp * 0.34;
+    rippleGlow += amp * 0.38;
   }
 
   return { z, rippleGlow };
@@ -119,8 +148,35 @@ function tintChannel(targetCtx, sourceCanvas, colorStyle, w, h) {
   targetCtx.globalCompositeOperation = "source-over";
 }
 
+function drawAmbientPrismBlobs(targetCtx, w, h, phase, energy, isLight, vividMult) {
+  const [ra, ga, ba] = themeColors.a;
+  const [rb, gb, bb] = themeColors.b;
+  const [rc, gc, bc] = themeColors.c;
+
+  // Soft blurred atmospheric prism blobs layered gently beneath the optical dot-sheet
+  const baseA = (isLight ? 0.10 : 0.14) * vividMult * (1 + energy * 0.18);
+  const drift = Math.sin(phase * 0.35) * 0.025;
+  const driftY = Math.cos(phase * 0.28) * 0.02;
+
+  const blobs = [
+    { x: (0.76 + drift) * w,  y: (0.18 + driftY) * h, r: Math.max(w, h) * 0.48, rgb: [ra, ga, ba], a: baseA * 1.05 },
+    { x: (0.28 - drift) * w,  y: (0.22 - driftY) * h, r: Math.max(w, h) * 0.44, rgb: [rb, gb, bb], a: baseA * 0.95 },
+    { x: (0.82 - driftY) * w, y: (0.74 + drift) * h,  r: Math.max(w, h) * 0.46, rgb: [rc, gc, bc], a: baseA * 0.9 }
+  ];
+
+  targetCtx.globalCompositeOperation = isLight ? "multiply" : "screen";
+  for (const bl of blobs) {
+    const g = targetCtx.createRadialGradient(bl.x, bl.y, 0, bl.x, bl.y, bl.r);
+    g.addColorStop(0, `rgba(${bl.rgb[0]}, ${bl.rgb[1]}, ${bl.rgb[2]}, ${bl.a.toFixed(4)})`);
+    g.addColorStop(0.52, `rgba(${bl.rgb[0]}, ${bl.rgb[1]}, ${bl.rgb[2]}, ${(bl.a * 0.42).toFixed(4)})`);
+    g.addColorStop(1, "rgba(0, 0, 0, 0)");
+    targetCtx.fillStyle = g;
+    targetCtx.fillRect(0, 0, w, h);
+  }
+}
+
 function hasActiveMotion() {
-  return !reducedMotion && (ripples.length > 0 || heldNoteCount > 0 || activeEnergy > 0.004);
+  return !reducedMotion && (ripples.length > 0 || heldNoteCount > 0 || targetEnergy > 0.003 || smoothedEnergy > 0.003);
 }
 
 function renderFrame(forceImmediate = false) {
@@ -132,7 +188,6 @@ function renderFrame(forceImmediate = false) {
   }
 
   const nowMs = typeof performance !== "undefined" ? performance.now() : Date.now();
-  // Smooth ~30fps cap while actively animating
   if (!forceImmediate && lastFramePerfMs && (nowMs - lastFramePerfMs) < 30 && !reducedMotion) {
     rafId = requestAnimationFrame(() => renderFrame(false));
     return;
@@ -140,47 +195,52 @@ function renderFrame(forceImmediate = false) {
   const dtSec = lastFramePerfMs ? Math.min(0.08, Math.max(0.001, (nowMs - lastFramePerfMs) * 0.001)) : 0.033;
   lastFramePerfMs = nowMs;
 
-  // Prune finished acoustic ripples
-  while (ripples.length > 0 && (nowMs - ripples[0].bornMs) > 1900) {
+  // Prune finished ripples
+  while (ripples.length > 0 && (nowMs - ripples[0].bornMs) > 1800) {
     ripples.shift();
   }
 
-  // Advance musical energy envelope & cloth phase STRICTLY when sound/notes are playing!
-  const heldFloor = Math.min(0.55, heldNoteCount * 0.16);
-  activeEnergy = Math.max(heldFloor, activeEnergy * Math.exp(-dtSec * 2.9));
-  if (activeEnergy < 0.004 && heldNoteCount === 0 && ripples.length === 0) {
-    activeEnergy = 0;
+  // Ultra-smooth, subtle low-pass energy envelope (never jerky or strong!)
+  const heldFloor = Math.min(0.32, heldNoteCount * 0.09);
+  targetEnergy = Math.max(heldFloor, targetEnergy * Math.exp(-dtSec * 2.8));
+  if (targetEnergy < 0.003 && heldNoteCount === 0 && ripples.length === 0) {
+    targetEnergy = 0;
   }
-  if (activeEnergy > 0) {
-    wavePhase += dtSec * (activeEnergy * 1.55);
+  smoothedEnergy += (targetEnergy - smoothedEnergy) * Math.min(1, dtSec * 3.0);
+  if (smoothedEnergy < 0.002 && targetEnergy === 0) {
+    smoothedEnergy = 0;
+  }
+  smoothedNoteX += (lastNoteNormX - smoothedNoteX) * Math.min(1, dtSec * 2.2);
+
+  // Very subtle cloth glide strictly while sound is active
+  if (smoothedEnergy > 0) {
+    wavePhase += dtSec * (smoothedEnergy * 0.28);
   }
 
-  const tSec = wavePhase;
+  const phase = wavePhase;
   const w = canvas.width;
   const h = canvas.height;
   const bw = bufMask.width;
   const bh = bufMask.height;
   const isLight = typeof document !== "undefined" && document.documentElement?.dataset?.colorMode === "light";
-  const vividMult = intensity === "vivid" ? 1.38 : 1.0;
+  const vividMult = intensity === "vivid" ? 1.32 : 1.0;
 
-  // 1. Render fine, densely packed 3D warped micro-dot silk mesh into offscreen luminance buffer
+  // 1. Render dense fine 3D micro-dot silk mesh into offscreen luminance buffer
   ctxMask.clearRect(0, 0, bw, bh);
 
-  // Dense micro-dot lattice (~116 x 72 on desktop) — reads as fine woven silk mesh, NOT coarse balls
-  const cols = bw >= 760 ? 116 : (bw >= 560 ? 88 : 64);
+  const cols = bw >= 760 ? 114 : (bw >= 560 ? 86 : 62);
   const rows = Math.max(36, Math.round(cols * (bh / bw)));
   const stepX = bw / (cols - 4);
   const stepY = bh / (rows - 4);
-  const baseR = Math.max(0.85, Math.min(1.55, stepX * 0.205));
-  const warpAmp = Math.min(bw, bh) * (0.034 + activeEnergy * 0.022);
+  const baseR = Math.max(0.85, Math.min(1.5, stepX * 0.195));
+  const warpAmp = Math.min(bw, bh) * (0.032 + smoothedEnergy * 0.006);
   const eps = 0.022;
 
-  // Bucket micro-dots into 4 luminance tiers for fast batched rendering
   const buckets = [
-    { min: 0.05, max: 0.20, a: 0.15, pts: [] },
+    { min: 0.05, max: 0.20, a: 0.16, pts: [] },
     { min: 0.20, max: 0.42, a: 0.34, pts: [] },
-    { min: 0.42, max: 0.68, a: 0.58, pts: [] },
-    { min: 0.68, max: 9.99, a: 0.88, pts: [] }
+    { min: 0.42, max: 0.68, a: 0.56, pts: [] },
+    { min: 0.68, max: 9.99, a: 0.78, pts: [] }
   ];
 
   for (let r = -1; r <= rows + 1; r++) {
@@ -188,30 +248,27 @@ function renderFrame(forceImmediate = false) {
     for (let c = -1; c <= cols + 1; c++) {
       const u = c / cols;
 
-      const s0 = evaluateSheet(u, v, tSec, nowMs);
-      // Organic vignette mask: calm velvet shadow in lower-left, luminous folded silk across upper/right & anywhere a music ripple travels!
-      const diagSwell = Math.sin(u * 2.1 - v * 1.5 + tSec * 0.16) * 0.15;
+      const s0 = evaluateSheet(u, v, phase, nowMs);
+      const diagSwell = Math.sin(u * 2.1 - v * 1.5 + phase * 0.16) * 0.14;
       const baseMask = Math.max(0, Math.min(1, (u * 0.78 + (1 - v) * 0.62 + diagSwell) - 0.26));
-      const mask = Math.min(1, baseMask + s0.rippleGlow * 0.95);
+      const mask = Math.min(1, baseMask + s0.rippleGlow * 0.55);
       if (mask < 0.05) continue;
 
-      const sx1 = evaluateSheet(u + eps, v, tSec, nowMs).z;
-      const sy1 = evaluateSheet(u, v + eps, tSec, nowMs).z;
+      const sx1 = evaluateSheet(u + eps, v, phase, nowMs).z;
+      const sy1 = evaluateSheet(u, v + eps, phase, nowMs).z;
       const zx = (sx1 - s0.z) / eps;
       const zy = (sy1 - s0.z) / eps;
 
-      // Project 3D cloth fold + musical wave displacement onto 2D lattice coordinates
-      const px = (c - 1) * stepX + zx * warpAmp * 0.26 + Math.sin(v * Math.PI) * s0.z * warpAmp * 0.38;
-      const py = (r - 1) * stepY + s0.z * warpAmp * 0.95 + zy * warpAmp * 0.16;
+      const px = (c - 1) * stepX + zx * warpAmp * 0.25 + Math.sin(v * Math.PI) * s0.z * warpAmp * 0.36;
+      const py = (r - 1) * stepY + s0.z * warpAmp * 0.92 + zy * warpAmp * 0.15;
       if (px < -6 || px > bw + 6 || py < -6 || py > bh + 6) continue;
 
-      // Specular silk lighting along wave ridges & crease slopes + expanding musical ripple flash
-      const slope = Math.min(2.2, Math.sqrt(zx * zx + zy * zy) * 0.24);
-      const spec = Math.max(0, Math.min(1.25, 0.34 + s0.z * 0.34 + slope * 0.38 + s0.rippleGlow * 0.88));
-      const lum = mask * spec * (0.62 + activeEnergy * 0.36) * vividMult;
+      const slope = Math.min(2.0, Math.sqrt(zx * zx + zy * zy) * 0.24);
+      const spec = Math.max(0, Math.min(1.1, 0.32 + s0.z * 0.32 + slope * 0.36 + s0.rippleGlow * 0.42));
+      const lum = mask * spec * (0.64 + smoothedEnergy * 0.14) * vividMult;
       if (lum < 0.05) continue;
 
-      const rad = baseR * (0.72 + Math.min(1, spec) * 0.48 + Math.min(0.35, s0.rippleGlow * 0.32));
+      const rad = baseR * (0.74 + Math.min(0.95, spec) * 0.42 + Math.min(0.18, s0.rippleGlow * 0.18));
 
       for (let bi = 0; bi < buckets.length; bi++) {
         const b = buckets[bi];
@@ -239,62 +296,45 @@ function renderFrame(forceImmediate = false) {
     ctxMask.fill();
   }
 
-  // 2. Optical Chromatic-Aberration Channel Tinting (overlapping R + G + B -> authentic lens dispersion!)
+  // 2. Rich Saturated Prism Channel Tinting (prevents clipping to flat white -> vivid chromatic aberration!)
+  const [ra, ga, ba] = themeColors.a;
+  const [rb, gb, bb] = themeColors.b;
   if (isLight) {
-    tintChannel(ctxR, bufMask, "rgba(218, 52, 102, 0.44)", bw, bh);
-    tintChannel(ctxG, bufMask, "rgba(28, 152, 118, 0.42)", bw, bh);
-    tintChannel(ctxB, bufMask, "rgba(44, 116, 224, 0.46)", bw, bh);
+    tintChannel(ctxR, bufMask, `rgba(${ra}, ${ga}, ${ba}, 0.46)`, bw, bh);
+    tintChannel(ctxG, bufMask, "rgba(24, 158, 118, 0.36)", bw, bh);
+    tintChannel(ctxB, bufMask, `rgba(${rb}, ${gb}, ${bb}, 0.50)`, bw, bh);
   } else {
-    tintChannel(ctxR, bufMask, "rgba(255, 84, 134, 0.72)", bw, bh);
-    tintChannel(ctxG, bufMask, "rgba(96, 242, 178, 0.68)", bw, bh);
-    tintChannel(ctxB, bufMask, "rgba(88, 158, 255, 0.76)", bw, bh);
+    // Rich ruby-magenta, restrained emerald-teal center, electric prism blue/cyan — stays chromatic instead of white!
+    tintChannel(ctxR, bufMask, `rgba(${ra}, ${Math.round(ga * 0.55)}, ${Math.round(ba * 0.85)}, 0.74)`, bw, bh);
+    tintChannel(ctxG, bufMask, "rgba(42, 214, 148, 0.46)", bw, bh);
+    tintChannel(ctxB, bufMask, `rgba(${Math.round(rb * 0.72)}, ${Math.round(gb * 0.86)}, ${bb}, 0.78)`, bw, bh);
   }
 
-  // 3. Composite onto main canvas with true radial optical-lens chromatic aberration + musical wave dispersion!
+  // 3. Composite ambient soft prism blobs + optical chromatic-aberration silk sheet onto main canvas
   ctx.clearRect(0, 0, w, h);
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = "high";
 
-  // Subtle ambient chromatic aura behind active musical ripples so notes feel alive beneath the glass cards
-  if (ripples.length > 0 && !isLight) {
-    ctx.globalCompositeOperation = "screen";
-    for (let i = 0; i < ripples.length; i++) {
-      const rp = ripples[i];
-      const age = (nowMs - rp.bornMs) * 0.001;
-      if (age < 0 || age > 2.2) continue;
-      const rx = rp.u * w;
-      const ry = rp.v * h;
-      const radius = (0.08 + age * 0.42) * Math.max(w, h);
-      const a = Math.exp(-age * 1.45) * rp.strength * 0.11 * vividMult;
-      if (a < 0.004) continue;
-      const g = ctx.createRadialGradient(rx, ry, radius * 0.35, rx, ry, radius);
-      g.addColorStop(0, "rgba(0, 0, 0, 0)");
-      g.addColorStop(0.55, `rgba(120, 170, 255, ${a.toFixed(4)})`);
-      g.addColorStop(0.76, `rgba(255, 86, 148, ${(a * 0.85).toFixed(4)})`);
-      g.addColorStop(1, "rgba(0, 0, 0, 0)");
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, w, h);
-    }
-  }
+  drawAmbientPrismBlobs(ctx, w, h, phase, smoothedEnergy, isLight, vividMult);
 
-  ctx.globalCompositeOperation = isLight ? "multiply" : "lighter";
+  // Use 'screen' in Dark Mode (never blows out overlapping channels into harsh clipped white!)
+  ctx.globalCompositeOperation = isLight ? "multiply" : "screen";
 
-  // Optical chromatic aberration: tiny radial lens magnification + wave-reactive directional shift
-  // Subtle at rest (~1.5px fringe), expanding dynamically up to ~5px when playing / Demo / Loop!
-  const caScale = (0.0042 + activeEnergy * 0.0075) * vividMult;
-  const dirBiasX = (lastNoteNormX - 0.5) * (1.8 + activeEnergy * 5.0);
-  const shiftX = (Math.cos(tSec * 0.45) * 1.2 + dirBiasX) * vividMult;
-  const shiftY = (Math.sin(tSec * 0.38) * 1.0 + activeEnergy * 2.4) * vividMult;
+  // Noticeable, refined optical-lens radial chromatic aberration + very subtle sound-driven breathing
+  const caScale = (0.0115 + smoothedEnergy * 0.0032) * vividMult;
+  const dirBiasX = (smoothedNoteX - 0.5) * (1.2 + smoothedEnergy * 1.8);
+  const shiftX = (3.4 + dirBiasX) * vividMult;
+  const shiftY = (2.1 + smoothedEnergy * 0.85) * vividMult;
 
-  // Red channel (slightly expanded radially + shifted left/up)
+  // Red/Magenta prism channel (radially magnified + offset upper-left)
   const rW = w * (1 + caScale);
   const rH = h * (1 + caScale);
   ctx.drawImage(bufR, (w - rW) * 0.5 - shiftX, (h - rH) * 0.5 - shiftY, rW, rH);
 
-  // Green channel (optical center anchor — keeps core mesh crisp & unified!)
+  // Emerald-Green center anchor
   ctx.drawImage(bufG, 0, 0, w, h);
 
-  // Blue/Cyan channel (slightly contracted radially + shifted right/down)
+  // Cyan/Blue prism channel (radially contracted + offset lower-right)
   const bW = w * (1 - caScale);
   const bH = h * (1 - caScale);
   ctx.drawImage(bufB, (w - bW) * 0.5 + shiftX, (h - bH) * 0.5 + shiftY, bW, bH);
@@ -339,14 +379,14 @@ export function setFluidBgIntensity(mode, { persist = true } = {}) {
     document.documentElement.dataset.fluidBg = next;
   }
   if (canvas) {
-    canvas.style.opacity = next === "off" ? "0" : (next === "vivid" ? "1" : "0.84");
+    canvas.style.opacity = next === "off" ? "0" : (next === "vivid" ? "1" : "0.86");
   }
   if (rafId) {
     cancelAnimationFrame(rafId);
     rafId = null;
   }
   if (next !== "off" && canvas && ctx) {
-    // Draw one crisp still frame immediately; only animate continuously while notes are playing!
+    readThemeChroma();
     lastFramePerfMs = 0;
     renderFrame(true);
   } else if (ctx && canvas) {
@@ -360,8 +400,8 @@ export function getFluidBgIntensity() {
 }
 
 /**
- * Trigger an expanding optical chromatic-aberration ripple across the sheet whenever
- * a note is played by the user (MIDI/keyboard/mouse) OR by Dhwani (Demo/Loop/Song/Audition/Chord).
+ * Trigger a very subtle expanding chromatic ripple whenever a note is played
+ * (physical MIDI, REAPER Bridge, virtual/computer keys, Demo, Loop, Songs, Auditions, Chords).
  */
 export function pulseFluidBg(strength = 0.5, normX = null) {
   if (intensity === "off" || reducedMotion) return;
@@ -369,12 +409,11 @@ export function pulseFluidBg(strength = 0.5, normX = null) {
   const u = typeof normX === "number" && Number.isFinite(normX)
     ? Math.max(0.06, Math.min(0.94, normX))
     : (0.2 + Math.random() * 0.6);
-  // Launch ripples across the visible upper/mid sheet band aligned with the played key X
-  const v = 0.22 + (1 - Math.abs(u - 0.5)) * 0.34 + (Math.random() - 0.5) * 0.16;
-  const clampedStrength = Math.max(0.35, Math.min(1.0, (Number(strength) || 0.5) * 1.28));
+  const v = 0.24 + (1 - Math.abs(u - 0.5)) * 0.32 + (Math.random() - 0.5) * 0.14;
+  const clampedStrength = Math.max(0.25, Math.min(0.85, (Number(strength) || 0.5) * 0.85));
 
   lastNoteNormX = u;
-  activeEnergy = Math.min(1.2, activeEnergy + clampedStrength * 0.58);
+  targetEnergy = Math.min(0.9, targetEnergy + clampedStrength * 0.32);
   ripples.push({
     u,
     v: Math.max(0.1, Math.min(0.85, v)),
@@ -382,15 +421,11 @@ export function pulseFluidBg(strength = 0.5, normX = null) {
     strength: clampedStrength,
     pitchRatio: u
   });
-  if (ripples.length > 12) ripples.shift();
+  if (ripples.length > 10) ripples.shift();
 
   ensureAnimating();
 }
 
-/**
- * Inform the sheet how many notes are currently held (user or Demo/Loop) so sustained
- * chords maintain gentle motion until released — then settle completely still.
- */
 export function setFluidBgActiveNotes(count = 0) {
   heldNoteCount = Math.max(0, Number(count) || 0);
   if (heldNoteCount > 0) {
@@ -399,6 +434,7 @@ export function setFluidBgActiveNotes(count = 0) {
 }
 
 export function refreshFluidBgTheme() {
+  readThemeChroma();
   if (!canvas || !ctx || intensity === "off") return;
   if (!rafId) {
     renderFrame(true);
@@ -414,6 +450,7 @@ export function initFluidBackground() {
 
   initialized = true;
   reducedMotion = Boolean(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  readThemeChroma();
   resizeCanvas();
 
   window.addEventListener("resize", () => {

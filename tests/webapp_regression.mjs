@@ -696,7 +696,76 @@ async function testV3Modules() {
   assert.equal(g24.whiteCount, 14);
   assert.equal(g24.byMidi.size, 24);
 
-  console.log(`✓ Dhwani v3 module tests passed (${theoryDrills.length} theory drills, Grand Staff notation, 5 geometric badge types & pedagogy tiers, 1:1 Cascade-Key geometry)`);
+  // 5. Both-Hands L1/L2 x R1/R2 Dynamic Octave Switching (no need to drop to single-hand first!)
+  const { state, library } = await import("../js/state.js");
+  const { buildTutorSteps, maybeSwitchDynamicOctave } = await import("../js/tutor.js");
+  const scalesJson = JSON.parse(fs.readFileSync(path.join(ROOT, "data", "scales.json"), "utf8"));
+  library.scales = scalesJson.scales;
+  state.progress = { records: {}, history: [], totalReps: 0, streakDays: 0 };
+  const dummyEl = () => ({
+    textContent: "", innerHTML: "", value: "", style: {}, checked: true,
+    setAttribute: () => {},
+    classList: { toggle: () => {}, add: () => {}, remove: () => {}, contains: () => false }
+  });
+  const prevGetEl = globalThis.document.getElementById;
+  const skipStageIds = new Set(["cascadeStage", "stepRibbon", "staffStage", "staffSvg", "theoryHud"]);
+  globalThis.document.getElementById = id => (skipStageIds.has(id) ? null : (prevGetEl(id) || dummyEl()));
+  globalThis.document.querySelectorAll = () => [];
+  state.keyCount = 49;
+  state.practiceMode = "scale";
+  state.scaleAId = "ionian";
+  state.scaleAPcs = [0, 2, 4, 5, 7, 9, 11];
+  state.root = 0;
+  state.handMode = "both";
+  state.hand = "both";
+  state.lhBaseOct = 48; // L2 (C3)
+  state.rhBaseOct = 60; // R1 (C4)
+  buildTutorSteps();
+
+  // Simultaneous L1 (C2=36) + R2 (C5=72) while already in Both mode -> switches BOTH immediately!
+  state.playingMidiNotes.clear();
+  state.playingMidiNotes.add(36);
+  state.playingMidiNotes.add(72);
+  assert.equal(maybeSwitchDynamicOctave(72), true);
+  assert.equal(state.lhBaseOct, 36, "LH should switch to L1 (C2=36) while in Both mode");
+  assert.equal(state.rhBaseOct, 72, "RH should switch to R2 (C5=72) while in Both mode");
+
+  // Switching RH back from R2 (72) to R1 (60) when LH is L2 (48) — even though LH's top note IS C4 (60)!
+  state.lhBaseOct = 48;
+  state.rhBaseOct = 72;
+  buildTutorSteps();
+  state.playingMidiNotes.clear();
+  state.playingMidiNotes.add(60);
+  assert.equal(maybeSwitchDynamicOctave(60), true, "RH C4 must switch R2->R1 cleanly without LH's C4 peak blocking it");
+  assert.equal(state.rhBaseOct, 60);
+
+  // Sequential independent pending switches (L1=36 + R1=60 -> press C3=48 then C5=72 then D3=50 + D5=74)
+  state.lhBaseOct = 36;
+  state.rhBaseOct = 60;
+  buildTutorSteps();
+  state.playingMidiNotes.clear();
+  state.playingMidiNotes.add(48);
+  maybeSwitchDynamicOctave(48); // arms LH pending L2
+  state.playingMidiNotes.delete(48);
+  state.playingMidiNotes.add(72);
+  maybeSwitchDynamicOctave(72); // arms RH pending R2 without cancelling LH!
+  state.playingMidiNotes.delete(72);
+  state.playingMidiNotes.add(50);
+  assert.equal(maybeSwitchDynamicOctave(50), true, "Playing D3 must confirm LH->L2");
+  assert.equal(state.lhBaseOct, 48);
+  // Reset tutorIdx to 0 to confirm RH's preserved pending switch wasn't wiped
+  state.tutorIdx = 0;
+  state.playingMidiNotes.add(74);
+  assert.equal(maybeSwitchDynamicOctave(74), true, "Playing D5 must confirm preserved RH->R2");
+  assert.equal(state.rhBaseOct, 72);
+
+  // Mid-scale protection: at tutorIdx > 0, pressing C4 or C5 must NEVER switch octaves
+  state.tutorIdx = 3;
+  assert.equal(maybeSwitchDynamicOctave(60), false, "Mid-scale note must never switch octaves");
+  assert.equal(state.rhBaseOct, 72);
+  state.playingMidiNotes.clear();
+
+  console.log(`✓ Dhwani v3 module tests passed (${theoryDrills.length} theory drills, Grand Staff notation, 5 geometric badge types & pedagogy tiers, 1:1 Cascade-Key geometry, Both-Hands L1/L2 x R1/R2 octave switching)`);
 }
 
 testSyntaxAndStaticIntegrity();
