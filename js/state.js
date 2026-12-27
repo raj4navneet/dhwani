@@ -47,7 +47,7 @@ export const state = {
   scaleBId: "dorian",
   scaleBPcs: [0,2,3,5,7,9,10],
   labelMode: "notes",
-  timbre: "piano",
+  timbre: "grand_piano",
   bpm: 84,
   keyCount: 49,
   paletteId: "roli_neon",

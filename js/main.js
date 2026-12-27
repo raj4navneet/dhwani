@@ -6,7 +6,7 @@ import {
 import {
   generateScaleFingerings, getChordFingerings, getArpFingeringsForKey, findRoliFirmwareMatch
 } from "./fingering.js";
-import { startVoice, stopVoice, hasActiveVoice } from "./audio.js";
+import { INSTRUMENTS, normalizeTimbreId, startVoice, stopVoice, hasActiveVoice } from "./audio.js";
 import {
   createEmptyProgress, loadBrowserProgress, saveBrowserProgress, restoreFileHandle,
   writeProgressToLinkedFile, startAutoSaveLoop, exportProgressDownload, pickSaveFileLocation,
@@ -833,6 +833,46 @@ function populateSelectors() {
   selPal.innerHTML = "";
   library.palettes.forEach(p => selPal.add(new Option(p.name, p.id)));
   selPal.value = state.paletteId;
+
+  const instGroups = [...new Set(INSTRUMENTS.map(i => i.group))];
+  [document.getElementById("selTopTimbre"), document.getElementById("selTimbre")].forEach(sel => {
+    if (!sel) return;
+    sel.innerHTML = "";
+    instGroups.forEach(g => {
+      const og = document.createElement("optgroup");
+      og.label = g;
+      INSTRUMENTS.filter(i => i.group === g).forEach(i => og.appendChild(new Option(i.name, i.id)));
+      sel.appendChild(og);
+    });
+    sel.value = state.timbre;
+  });
+}
+
+const INSTRUMENT_STORAGE_KEY = "dhwani_instrument_v1";
+
+function setInstrument(id, { toast = false, persist = true } = {}) {
+  const norm = normalizeTimbreId(id);
+  state.timbre = norm;
+  const topSel = document.getElementById("selTopTimbre");
+  const drawerSel = document.getElementById("selTimbre");
+  if (topSel) topSel.value = norm;
+  if (drawerSel) drawerSel.value = norm;
+  if (persist) {
+    try { localStorage.setItem(INSTRUMENT_STORAGE_KEY, norm); } catch {}
+  }
+  if (toast) {
+    const meta = INSTRUMENTS.find(i => i.id === norm);
+    if (meta) showToast(`Instrument: ${meta.name}`);
+  }
+}
+
+function loadInstrumentPreference() {
+  try {
+    const saved = localStorage.getItem(INSTRUMENT_STORAGE_KEY);
+    setInstrument(saved || state.timbre, { toast: false, persist: false });
+  } catch {
+    setInstrument(state.timbre, { toast: false, persist: false });
+  }
 }
 
 const PALETTE_STORAGE_KEY = "dhwani_palette_v1";
@@ -1102,7 +1142,8 @@ function wireEvents() {
     state.uiTheme = e.target.value;
     document.documentElement.dataset.theme = state.uiTheme;
   });
-  document.getElementById("selTimbre").addEventListener("change", e => { state.timbre = e.target.value; });
+  document.getElementById("selTimbre").addEventListener("change", e => setInstrument(e.target.value, { toast: true }));
+  document.getElementById("selTopTimbre").addEventListener("change", e => setInstrument(e.target.value, { toast: true }));
   document.getElementById("selKeyRange").addEventListener("change", e => {
     state.keyCount = parseInt(e.target.value, 10);
     if (state.keyCount !== 49) {
@@ -1260,6 +1301,7 @@ async function boot() {
   updateFileSyncUI("none");
   restoreFileHandle();
   startAutoSaveLoop();
+  loadInstrumentPreference();
   loadPalettePreference();
   renderAll(false);
   renderLibrary();

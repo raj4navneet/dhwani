@@ -151,6 +151,45 @@ html[data-theme="classic-blue"] header.topbar {
 }
 
 .top-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.inst-select-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px 0 11px;
+  height: 32px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+  color: var(--ivory-soft);
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.inst-select-wrap:hover,
+.inst-select-wrap:focus-within {
+  border-color: var(--ivory);
+  background: var(--surface-3);
+}
+.inst-ico {
+  font-size: 0.8rem;
+  color: var(--muted);
+  line-height: 1;
+  pointer-events: none;
+}
+.inst-select {
+  border: none !important;
+  background: transparent !important;
+  color: var(--ivory) !important;
+  font-size: 0.74rem !important;
+  font-weight: 700 !important;
+  padding: 0 2px 0 0 !important;
+  width: 122px;
+  cursor: pointer;
+  outline: none;
+}
+.inst-select option,
+.inst-select optgroup {
+  background: var(--surface);
+  color: var(--ivory);
+}
 .palette-shuffle-btn {
   padding: 5px 12px !important;
   font-size: 0.74rem !important;

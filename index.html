@@ -24,6 +24,10 @@
     </nav>
 
     <div class="top-right">
+      <label class="inst-select-wrap" title="Switch instrument sound">
+        <span class="inst-ico" aria-hidden="true">♪</span>
+        <select id="selTopTimbre" class="inst-select" aria-label="Instrument"></select>
+      </label>
       <button id="btnShufflePalette" class="btn-subtle palette-shuffle-btn" title="Shuffle curated LED &amp; keyboard color palette">
         <span class="palette-dots">
           <span id="palDotRoot" class="palette-dot" style="background:#ff3b5c;"></span>
@@ -496,15 +500,8 @@
         </div>
         <div class="grid-2">
           <div class="field">
-            <label for="selTimbre">Instrument Timbre</label>
-            <select id="selTimbre">
-              <option value="piano">Warm Studio Piano</option>
-              <option value="oboe">Oboe (Double Reed)</option>
-              <option value="epiano">Electric Rhodes</option>
-              <option value="pluck">Plucked String</option>
-              <option value="organ">Jazz Drawbar Organ</option>
-              <option value="mute">Mute (External Synth)</option>
-            </select>
+            <label for="selTimbre">Instrument</label>
+            <select id="selTimbre"></select>
           </div>
           <div class="field">
             <label for="selKeyRange">Keyboard Range</label>
