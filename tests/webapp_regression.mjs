@@ -908,29 +908,51 @@ async function testV3Modules() {
   assert.ok(songSounding.bottomY > songAhead.bottomY, "Sounding bar must descend to the hitline");
   assert.ok(songSounding.h < songAhead.h, "Sounding bar must melt smoothly into the key as beatDelta becomes negative");
 
-  // 9. Interactive Tonnetz (Tone Web) Euler / Neo-Riemannian lattice tests
-  const { buildTonnetzLattice, findMatchingTonnetzTriangles } = await import("../js/tonnetz.js");
-  const tonnetzC = buildTonnetzLattice(0);
-  assert.equal(tonnetzC.nodes.length, 13, "Hexagonal Tonnetz should contain 13 nodes");
-  assert.equal(tonnetzC.triangles.length, 14, "Hexagonal Tonnetz should contain 14 equilateral triad triangles");
-  assert.equal(tonnetzC.triangles.filter(t => t.quality === "major").length, 7);
-  assert.equal(tonnetzC.triangles.filter(t => t.quality === "minor").length, 7);
-  assert.equal(tonnetzC.nodes.find(n => n.isCenter).pc, 0, "Center node must match active root");
+  // 9. Interactive 90°-Rotated Vertical 3D Cylindrical Tonnetz + Persistent Latched Trail tests
+  const {
+    buildTonnetzLattice, findMatchingTonnetzTriangles,
+    recordTonnetzPlayedNotes, getTonnetzLatchedState, clearTonnetzLatched
+  } = await import("../js/tonnetz.js");
+  const tonnetzC = buildTonnetzLattice(0, { spinAngle: 0 });
+  assert.ok(tonnetzC.nodes.length >= 13, `Expected >=13 visible front-cylinder nodes, got ${tonnetzC.nodes.length}`);
+  assert.ok(tonnetzC.triangles.length >= 16, `Expected >=16 cylinder triangles, got ${tonnetzC.triangles.length}`);
+  const centerNode = tonnetzC.nodes.find(n => n.isCenter);
+  assert.ok(centerNode && centerNode.pc === 0, "Center node must match active root");
+  // Verify 90-degree vertical rotation: Perfect 5th (G=7, p=+1, m=0) sits directly ABOVE C (y < center.y, x === center.x)
+  const gAboveC = tonnetzC.nodes.find(n => n.p === 1 && n.m === 0);
+  assert.ok(gAboveC && gAboveC.pc === 7 && gAboveC.y < centerNode.y && Math.abs(gAboveC.x - centerNode.x) < 0.01, "P5 axis must run vertically up the cylinder");
+
+  // Verify cylinder spin rotates x coordinates smoothly
+  const spun = buildTonnetzLattice(0, { spinAngle: 0.68 });
+  const spunC = spun.nodes.find(n => n.p === 0 && n.m === 0);
+  assert.ok(spunC && spunC.x > 10, "Spinning cylinder positively must shift center column to the right");
 
   const cMajMatch = findMatchingTonnetzTriangles(tonnetzC, new Set([0, 4, 7]));
-  assert.ok(cMajMatch.some(t => t.quality === "major" && t.rootPc === 0), "C Major (0,4,7) upward triangle must exist");
+  assert.ok(cMajMatch.some(t => t.quality === "major" && t.rootPc === 0), "C Major (0,4,7) right-pointing triangle must exist");
   const cMinMatch = findMatchingTonnetzTriangles(tonnetzC, new Set([0, 3, 7]));
-  assert.ok(cMinMatch.some(t => t.quality === "minor" && t.rootPc === 0), "C Minor (0,3,7) Parallel downward triangle must exist");
+  assert.ok(cMinMatch.some(t => t.quality === "minor" && t.rootPc === 0), "C Minor (0,3,7) Parallel left-pointing triangle must exist");
   const aMinMatch = findMatchingTonnetzTriangles(tonnetzC, new Set([9, 0, 4]));
   assert.ok(aMinMatch.some(t => t.quality === "minor" && t.rootPc === 9), "A Minor (9,0,4) Relative triangle must exist");
   const cmaj7Matches = findMatchingTonnetzTriangles(tonnetzC, new Set([0, 4, 7, 11]));
   assert.ok(
     cmaj7Matches.some(t => t.quality === "major" && t.rootPc === 0) &&
     cmaj7Matches.some(t => t.quality === "minor" && t.rootPc === 4),
-    "Cmaj7 (C-E-G-B) must illuminate both C Major △ and E Minor ▽ sharing the E-G edge"
+    "Cmaj7 (C-E-G-B) must illuminate both C Major ▷ and E Minor ◁ sharing the E-G edge"
   );
 
-  console.log(`✓ Dhwani v3 module tests passed (${theoryDrills.length} theory drills, Grand Staff notation, 5 geometric badge types & pedagogy tiers, 1:1 Cascade-Key geometry, Both-Hands L1/L2 x R1/R2 octave switching, Live Chord Auto-Switch detection, Session State Persistence, Keylight Optical Cascade, Interactive Tonnetz)`);
+  // Persistent latched trail stays lit until manually cleared
+  clearTonnetzLatched();
+  recordTonnetzPlayedNotes(new Set([60, 64, 67]), 67); // Play C Major chord
+  recordTonnetzPlayedNotes(new Set([57, 60, 64]), 57); // Then play A Minor chord
+  const latched = getTonnetzLatchedState();
+  assert.ok(latched.pcs.has(0) && latched.pcs.has(4) && latched.pcs.has(7) && latched.pcs.has(9), "All played notes must remain latched");
+  assert.ok(latched.triads.has("major:0") && latched.triads.has("minor:9"), "Both C Major and A Minor triads must stay latched");
+  clearTonnetzLatched();
+  const cleared = getTonnetzLatchedState();
+  assert.equal(cleared.pcs.size, 0, "Manual Clear must reset latched notes");
+  assert.equal(cleared.triads.size, 0, "Manual Clear must reset latched triads");
+
+  console.log(`✓ Dhwani v3 module tests passed (${theoryDrills.length} theory drills, Grand Staff notation, 5 geometric badge types & pedagogy tiers, 1:1 Cascade-Key geometry, Both-Hands L1/L2 x R1/R2 octave switching, Live Chord Auto-Switch detection, Session State Persistence, Keylight Optical Cascade, 3D Cylindrical Tonnetz + Persistent Latching)`);
 }
 
 testSyntaxAndStaticIntegrity();

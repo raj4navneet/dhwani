@@ -28,7 +28,10 @@ import {
   getBridgePort, testBridgeNote, refreshBridgeBpmSync
 } from "./bridge.js";
 import { initCircleCallbacks, renderCircle } from "./circle.js";
-import { initTonnetzCallbacks, renderTonnetz } from "./tonnetz.js";
+import {
+  initTonnetzCallbacks, renderTonnetz,
+  recordTonnetzPlayedNotes, clearTonnetzLatched, spinTonnetzCylinder
+} from "./tonnetz.js";
 import {
   initTutorCallbacks, detectLiveChord, detectChordMatch, getCurrentItemDisplayName,
   buildTutorSteps, resetTutorRun, renderTutorStage, renderStaffStage, updateTheoryHud,
@@ -324,6 +327,7 @@ function midiToNormX(midi) {
 function onUserNoteOn(midi, velNorm, voiceId) {
   startVoice(voiceId, midi, velNorm);
   state.playingMidiNotes.add(midi);
+  recordTonnetzPlayedNotes(state.playingMidiNotes, midi);
   pulseFluidBg(Math.max(0.45, velNorm * 0.95), midiToNormX(midi));
   notifyCascadeNoteOn(midi, velNorm);
   renderPlayingState();
@@ -2196,6 +2200,12 @@ function wireEvents() {
     renderCircle();
   renderTonnetz();
     scheduleSaveSessionState();
+  });
+  document.getElementById("btnTonnetzSpinL")?.addEventListener("click", () => spinTonnetzCylinder(0.68));
+  document.getElementById("btnTonnetzSpinR")?.addEventListener("click", () => spinTonnetzCylinder(-0.68));
+  document.getElementById("btnTonnetzClear")?.addEventListener("click", () => {
+    clearTonnetzLatched();
+    showToast("Cleared latched Tonnetz notes & chords");
   });
 
   document.querySelectorAll("#libTypeSeg .seg-btn").forEach(b => b.addEventListener("click", () => {

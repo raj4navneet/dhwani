@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Dhwani — Interactive Piano &amp; Music Studio</title>
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
-  <link rel="stylesheet" href="./css/styles.css?v=136" />
+  <link rel="stylesheet" href="./css/styles.css?v=137" />
 </head>
 <body>
   <!-- Gemini Nano Banana 3–inspired Moving Fluid Chromatic-Aberration Background -->
@@ -194,14 +194,21 @@
             <div id="compareSummary" class="small-hint"></div>
           </div>
 
-          <!-- INTERACTIVE TONNETZ (TONE WEB) DIRECTLY BELOW SEMITONE CIRCLE -->
+          <!-- INTERACTIVE 90°-ROTATED VERTICAL TONNETZ CYLINDER DIRECTLY BELOW SEMITONE CIRCLE -->
           <div class="tonnetz-section">
             <div class="tonnetz-head">
-              <span class="tonnetz-title">Tonnetz <span class="tonnetz-sub">(Tone Web)</span></span>
-              <span class="tonnetz-axes" title="Horizontal = Perfect 5th (P5) · Up-Right = Major 3rd (M3) · Down-Right = Minor 3rd (m3) · △ Major · ▽ Minor">P5 → · M3 ↗ · m3 ↘</span>
+              <div class="tonnetz-title-wrap">
+                <span class="tonnetz-title">Tonnetz Cylinder</span>
+                <span class="tonnetz-axes" title="Vertical = Perfect 5th (P5 ↑) · Around Cylinder = Major 3rd (M3 ↗) &amp; Minor 3rd (m3 ↘) · ▷ Major · ◁ Minor">P5 ↑ · M3 ↻</span>
+              </div>
+              <div class="tonnetz-controls">
+                <button id="btnTonnetzSpinL" class="btn-sm tonnetz-mini-btn" title="Spin Tonnetz cylinder left">◀</button>
+                <button id="btnTonnetzSpinR" class="btn-sm tonnetz-mini-btn" title="Spin Tonnetz cylinder right">▶</button>
+                <button id="btnTonnetzClear" class="btn-sm tonnetz-clear-btn" disabled title="Clear latched played notes and chords on the Tonnetz">✕ Clear</button>
+              </div>
             </div>
-            <svg id="tonnetzSvg" class="tonnetz-svg" viewBox="-146 -80 292 160" role="img" aria-label="Interactive Euler Tonnetz harmonic tone web"></svg>
-            <div id="tonnetzCaption" class="tonnetz-caption">Centered on <strong>C</strong> • Click any △ Major or ▽ Minor</div>
+            <svg id="tonnetzSvg" class="tonnetz-svg" viewBox="-142 -174 284 348" role="img" aria-label="Interactive 3D vertical cylindrical Tonnetz tone web"></svg>
+            <div id="tonnetzCaption" class="tonnetz-caption">▷ Major · ◁ Minor • Drag cylinder to spin</div>
           </div>
         </section>
 
@@ -824,6 +831,6 @@
 
   <div id="badgeUnlockBanner" class="badge-unlock-banner" role="status" aria-live="polite"></div>
   <div id="toast" class="toast"></div>
-  <script type="module" src="./js/main.js?v=136"></script>
+  <script type="module" src="./js/main.js?v=137"></script>
 </body>
 </html>
