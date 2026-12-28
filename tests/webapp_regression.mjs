@@ -880,7 +880,27 @@ async function testV3Modules() {
   assert.equal(sanitized.bpm, 300);
   assert.equal(sanitized.keyCount, undefined);
 
-  console.log(`✓ Dhwani v3 module tests passed (${theoryDrills.length} theory drills, Grand Staff notation, 5 geometric badge types & pedagogy tiers, 1:1 Cascade-Key geometry, Both-Hands L1/L2 x R1/R2 octave switching, Live Chord Auto-Switch detection, Session State Persistence)`);
+  // 8. Keylight-Style Cascade Engine pure geometry & color tests
+  const {
+    KEYLIGHT_COLORS, hexToRgbTuple, resolveCascadeNoteColor,
+    mapMidiToCascadeGeometry, computeCascadeBarRect
+  } = await import("../js/cascade.js");
+  assert.equal(hexToRgbTuple("#68a8ff"), "104,168,255");
+  assert.equal(hexToRgbTuple("#fff"), "255,255,255");
+  assert.equal(resolveCascadeNoteColor({ midi: 48, keyTheme: "keylight" }), KEYLIGHT_COLORS.lh);
+  assert.equal(resolveCascadeNoteColor({ midi: 60, keyTheme: "keylight" }), KEYLIGHT_COLORS.rh);
+  assert.equal(resolveCascadeNoteColor({ midi: 64, hand: "lh", keyTheme: "keylight" }), KEYLIGHT_COLORS.lh);
+  const klSanitized = sanitizeSessionState({ keyTheme: "keylight" }, library);
+  assert.equal(klSanitized.keyTheme, "keylight", "Session persistence must accept keylight theme");
+
+  const c4Geom = mapMidiToCascadeGeometry(60, g49);
+  const bar0 = computeCascadeBarRect({ keyGeom: c4Geom, stageW: 900, stageH: 300, offsetSteps: 0, stepSpacingPx: 42, durBeats: 1, isSong: false });
+  const barHold = computeCascadeBarRect({ keyGeom: c4Geom, stageW: 900, stageH: 300, offsetSteps: 0, stepSpacingPx: 42, durBeats: 3, isSong: true });
+  assert.ok(bar0.w >= 8 && bar0.h >= 26, "Cascade bar must have legible dimensions");
+  assert.ok(barHold.isHold && barHold.h > bar0.h, "Hold bars in Song mode must be taller than regular notes");
+  assert.ok(Math.abs(bar0.centerX - (c4Geom.centerPct / 100) * 900) < 0.01, "Cascade bar must align 1:1 with exact piano key center");
+
+  console.log(`✓ Dhwani v3 module tests passed (${theoryDrills.length} theory drills, Grand Staff notation, 5 geometric badge types & pedagogy tiers, 1:1 Cascade-Key geometry, Both-Hands L1/L2 x R1/R2 octave switching, Live Chord Auto-Switch detection, Session State Persistence, Keylight Optical Cascade)`);
 }
 
 testSyntaxAndStaticIntegrity();

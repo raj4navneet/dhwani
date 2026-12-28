@@ -302,7 +302,7 @@ const VALID_PRACTICE_MODES = new Set(["scale", "chord", "arpeggio", "song", "the
 const VALID_NOTATION_VIEWS = new Set(["cascade", "staff", "steps"]);
 const VALID_HAND_MODES = new Set(["auto", "lh", "rh", "both"]);
 const VALID_HANDS = new Set(["lh", "rh", "both"]);
-const VALID_KEY_THEMES = new Set(["rainbow", "scale", "ebony"]);
+const VALID_KEY_THEMES = new Set(["rainbow", "keylight", "scale", "ebony"]);
 const VALID_LABEL_MODES = new Set(["notes", "solfege", "degrees", "semitones"]);
 const VALID_KEY_COUNTS = new Set([24, 49, 61, 88]);
 

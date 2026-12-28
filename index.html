@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Dhwani — Interactive Piano &amp; Music Studio</title>
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
-  <link rel="stylesheet" href="./css/styles.css?v=131" />
+  <link rel="stylesheet" href="./css/styles.css?v=133" />
 </head>
 <body>
   <!-- Gemini Nano Banana 3–inspired Moving Fluid Chromatic-Aberration Background -->
@@ -244,10 +244,12 @@
             <!-- Compact Root-to-Root Ping-Pong Step Cards View -->
             <div id="stepRibbon" class="step-ribbon" style="display:none;" aria-label="Step Cards View"></div>
 
-            <!-- Flush 1:1 Aligned ROLI-Style Thin Glowing Cascade + Illuminated Keyboard -->
+            <!-- Flush 1:1 Aligned Keylight-Style Optical Cascade + Illuminated Keyboard -->
             <div class="unified-highway-scroll">
               <div class="unified-highway-bezel">
-                <div id="cascadeStage" class="cascade-stage" aria-label="Key-Aligned ROLI Cascade View"></div>
+                <div id="cascadeStage" class="cascade-stage" aria-label="Keylight-Style Optical Cascade View">
+                  <canvas id="cascadeCanvas" class="cascade-canvas" aria-hidden="true"></canvas>
+                </div>
                 <div id="pianoKeys" class="piano-keys" data-keytheme="rainbow"></div>
               </div>
             </div>
@@ -269,6 +271,7 @@
               </div>
               <div class="seg-group" id="keyThemeSeg" title="Key illumination style">
                 <button class="seg-btn active" data-ktheme="rainbow">Rainbow</button>
+                <button class="seg-btn" data-ktheme="keylight" title="Keylight Hands — Left Hand Cobalt Blue, Right Hand Warm Amber">Keylight</button>
                 <button class="seg-btn" data-ktheme="scale">Scale &amp; Root</button>
                 <button class="seg-btn" data-ktheme="ebony">Ebony &amp; Ivory</button>
               </div>
@@ -812,6 +815,6 @@
 
   <div id="badgeUnlockBanner" class="badge-unlock-banner" role="status" aria-live="polite"></div>
   <div id="toast" class="toast"></div>
-  <script type="module" src="./js/main.js?v=132"></script>
+  <script type="module" src="./js/main.js?v=133"></script>
 </body>
 </html>

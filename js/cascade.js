@@ -1,0 +1,716 @@
+import { ROLI_RAINBOW, getKeyboardKeyGeometry, getPitchColor } from "./state.js";
+
+export const KEYLIGHT_COLORS = {
+  lh: "#68a8ff", // Luminous Cobalt Blue (Left Hand)
+  rh: "#ff8a3d"  // Warm Amber Orange (Right Hand)
+};
+
+export function hexToRgbTuple(hex) {
+  const clean = String(hex || "#ffffff").trim().replace(/^#/, "");
+  if (clean.length === 3) {
+    const r = parseInt(clean[0] + clean[0], 16);
+    const g = parseInt(clean[1] + clean[1], 16);
+    const b = parseInt(clean[2] + clean[2], 16);
+    if (!Number.isNaN(r)) return `${r},${g},${b}`;
+  } else if (clean.length === 6) {
+    const r = parseInt(clean.slice(0, 2), 16);
+    const g = parseInt(clean.slice(2, 4), 16);
+    const b = parseInt(clean.slice(4, 6), 16);
+    if (!Number.isNaN(r)) return `${r},${g},${b}`;
+  }
+  return "255,255,255";
+}
+
+export function resolveCascadeNoteColor({
+  midi,
+  hand = null,
+  keyTheme = "rainbow",
+  getPitchColorFn = getPitchColor,
+  rainbowPalette = ROLI_RAINBOW
+}) {
+  const pc = ((midi % 12) + 12) % 12;
+  const resolvedHand = hand === "lh" || hand === "rh" ? hand : (midi < 60 ? "lh" : "rh");
+  if (keyTheme === "keylight") {
+    return resolvedHand === "lh" ? KEYLIGHT_COLORS.lh : KEYLIGHT_COLORS.rh;
+  }
+  if (keyTheme === "ebony") {
+    return resolvedHand === "lh" ? "#c8dcff" : "#faf3e3";
+  }
+  if (keyTheme === "scale") {
+    return getPitchColorFn(pc);
+  }
+  return rainbowPalette[pc] || "#00c2ff";
+}
+
+export function mapMidiToCascadeGeometry(midi, geom) {
+  if (!geom || !geom.byMidi) return null;
+  if (geom.byMidi.has(midi)) return geom.byMidi.get(midi);
+  let folded = midi;
+  while (folded < geom.start) folded += 12;
+  while (folded >= geom.start + geom.count) folded -= 12;
+  return geom.byMidi.get(folded) || null;
+}
+
+export function computeCascadeBarRect({
+  keyGeom,
+  stageW,
+  stageH,
+  offsetSteps,
+  stepSpacingPx,
+  durBeats = 0.8,
+  isSong = false
+}) {
+  const hitlineY = Math.max(24, stageH - 6);
+  const centerX = (keyGeom.centerPct / 100) * stageW;
+  const keyPxW = (keyGeom.widthPct / 100) * stageW;
+  const w = Math.max(8, keyPxW * (keyGeom.isBlack ? 0.64 : 0.52));
+  const isHold = Boolean(isSong && durBeats >= 1.5);
+  const h = isHold
+    ? Math.min(Math.max(54, stageH * 0.44), Math.max(46, Math.round(durBeats * stepSpacingPx * 0.72)))
+    : Math.max(26, Math.round(stepSpacingPx * 0.68));
+  const bottomY = hitlineY - offsetSteps * stepSpacingPx;
+  const y = bottomY - h;
+  const x = centerX - w / 2;
+  const radius = Math.min(w * 0.48, isHold ? 8 : 9);
+
+  // Smooth atmospheric top fade-in for notes entering the top 24% of the stage
+  const topFadeZone = Math.max(28, stageH * 0.24);
+  const visibility = bottomY <= 0 ? 0 : Math.max(0, Math.min(1, bottomY / topFadeZone));
+  const depthAlpha = Math.max(0.42, 1 - Math.max(0, offsetSteps) * 0.08);
+  const alpha = visibility * depthAlpha;
+
+  return { x, y, w, h, centerX, bottomY, radius, alpha, isHold };
+}
+
+export function createCascadeEngine() {
+  let stageEl = null;
+  let canvas = null;
+  let ctx = null;
+  let width = 0;
+  let height = 0;
+  let dpr = 1;
+  let resizeObserver = null;
+
+  // Snapshot of tutor state synced from tutor.js
+  let snap = {
+    steps: [],
+    tutorIdx: 0,
+    practiceMode: "scale",
+    keyCount: 49,
+    keyTheme: "rainbow",
+    showFingers: true,
+    onAuditionStep: null
+  };
+
+  // Smooth motion & interactive effects state
+  let visualStepPos = 0;
+  let lastTargetChangeTs = 0;
+  let wrongFlashUntil = 0;
+  let holdState = { stepIdx: -1, pct: 0 };
+  const plumes = [];       // { midi, color, rgb, gain, t0 }
+  const trails = [];       // { midi, color, rgb, t0, endTs }
+  const activeTrails = new Map(); // midi -> trail
+  const heldKeys = new Map();     // midi -> { color, rgb, t0 }
+  const spriteCache = new Map();  // rgb -> offscreen Canvas
+  let hitboxes = [];              // [{ x, y, w, h, step }]
+
+  let rafId = null;
+  let lastFrameTs = 0;
+
+  const PLUME_RISE_PX_S = 148;
+  const PLUME_DECAY_MS = 540;
+  const TRAIL_SPEED_PX_S = 132;
+  const TRAIL_FADE_MS = 920;
+  const BREATH_WINDOW_MS = 3200;
+
+  function nowMs() {
+    return typeof performance !== "undefined" && performance.now ? performance.now() : Date.now();
+  }
+
+  function isLightTheme() {
+    if (typeof document === "undefined") return false;
+    return document.documentElement?.getAttribute("data-color-mode") === "light";
+  }
+
+  function getPlumeSprite(rgb) {
+    if (spriteCache.has(rgb)) return spriteCache.get(rgb);
+    if (typeof document === "undefined") return null;
+    const c = document.createElement("canvas");
+    c.width = 64;
+    c.height = 256;
+    const g = c.getContext("2d");
+    const v = g.createLinearGradient(0, 0, 0, 256);
+    v.addColorStop(0, `rgba(${rgb},0)`);
+    v.addColorStop(0.46, `rgba(${rgb},0.36)`);
+    v.addColorStop(0.84, `rgba(${rgb},0.78)`);
+    v.addColorStop(1, `rgba(${rgb},1)`);
+    g.fillStyle = v;
+    g.fillRect(0, 0, 64, 256);
+
+    g.globalCompositeOperation = "destination-in";
+    const h = g.createLinearGradient(0, 0, 64, 0);
+    h.addColorStop(0, "rgba(0,0,0,0)");
+    h.addColorStop(0.22, "rgba(0,0,0,0.45)");
+    h.addColorStop(0.5, "rgba(0,0,0,1)");
+    h.addColorStop(0.78, "rgba(0,0,0,0.45)");
+    h.addColorStop(1, "rgba(0,0,0,0)");
+    g.fillStyle = h;
+    g.fillRect(0, 0, 64, 256);
+
+    if (spriteCache.size > 32) spriteCache.clear();
+    spriteCache.set(rgb, c);
+    return c;
+  }
+
+  function roundedRectPath(context, x, y, w, h, r) {
+    const rr = Math.max(0, Math.min(r, w / 2, h / 2));
+    context.beginPath();
+    if (typeof context.roundRect === "function") {
+      context.roundRect(x, y, w, h, rr);
+    } else {
+      context.moveTo(x + rr, y);
+      context.lineTo(x + w - rr, y);
+      context.quadraticCurveTo(x + w, y, x + w, y + rr);
+      context.lineTo(x + w, y + h - rr);
+      context.quadraticCurveTo(x + w, y + h, x + w - rr, y + h);
+      context.lineTo(x + rr, y + h);
+      context.quadraticCurveTo(x, y + h, x, y + h - rr);
+      context.lineTo(x, y + rr);
+      context.quadraticCurveTo(x, y, x + rr, y);
+      context.closePath();
+    }
+  }
+
+  function resize() {
+    if (!stageEl || !canvas || !ctx) return false;
+    const rect = stageEl.getBoundingClientRect();
+    const nextW = Math.round(rect.width);
+    const nextH = Math.round(rect.height);
+    if (nextW < 10 || nextH < 10) return false;
+    dpr = Math.min(globalThis.devicePixelRatio || 1, 2);
+    if (nextW !== width || nextH !== height || canvas.width !== Math.round(nextW * dpr) || canvas.height !== Math.round(nextH * dpr)) {
+      width = nextW;
+      height = nextH;
+      canvas.width = Math.max(1, Math.round(width * dpr));
+      canvas.height = Math.max(1, Math.round(height * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    return true;
+  }
+
+  function ensureMounted(el) {
+    if (!el || typeof document === "undefined") return false;
+    if (stageEl === el && canvas && ctx && el.contains(canvas)) return true;
+
+    stageEl = el;
+    canvas = el.querySelector("#cascadeCanvas");
+    if (!canvas) {
+      el.innerHTML = "";
+      canvas = document.createElement("canvas");
+      canvas.id = "cascadeCanvas";
+      canvas.className = "cascade-canvas";
+      el.appendChild(canvas);
+    }
+    ctx = canvas.getContext("2d");
+
+    if (!canvas.dataset.clickBound) {
+      canvas.dataset.clickBound = "1";
+      canvas.addEventListener("click", ev => {
+        if (!snap.onAuditionStep || !hitboxes.length) return;
+        const rect = canvas.getBoundingClientRect();
+        const px = ev.clientX - rect.left;
+        const py = ev.clientY - rect.top;
+        // Iterate reverse so topmost (nearest/current) bar wins overlap
+        for (let i = hitboxes.length - 1; i >= 0; i--) {
+          const hb = hitboxes[i];
+          if (px >= hb.x - 4 && px <= hb.x + hb.w + 4 && py >= hb.y - 3 && py <= hb.y + hb.h + 3) {
+            snap.onAuditionStep(hb.step);
+            return;
+          }
+        }
+      });
+      canvas.addEventListener("mousemove", ev => {
+        if (!hitboxes.length) return;
+        const rect = canvas.getBoundingClientRect();
+        const px = ev.clientX - rect.left;
+        const py = ev.clientY - rect.top;
+        let over = false;
+        for (let i = hitboxes.length - 1; i >= 0; i--) {
+          const hb = hitboxes[i];
+          if (px >= hb.x - 4 && px <= hb.x + hb.w + 4 && py >= hb.y - 3 && py <= hb.y + hb.h + 3) {
+            over = true;
+            break;
+          }
+        }
+        canvas.style.cursor = over ? "pointer" : "default";
+      });
+    }
+
+    if (resizeObserver) {
+      try { resizeObserver.disconnect(); } catch {}
+    }
+    if (typeof ResizeObserver !== "undefined") {
+      resizeObserver = new ResizeObserver(() => {
+        if (resize()) paint(nowMs());
+      });
+      resizeObserver.observe(stageEl);
+    }
+    resize();
+    return Boolean(ctx);
+  }
+
+  function wake() {
+    if (typeof requestAnimationFrame === "undefined" || !ctx) return;
+    if (rafId !== null) return;
+    lastFrameTs = nowMs();
+    rafId = requestAnimationFrame(loop);
+  }
+
+  function hasActiveMotion(now) {
+    const targetIdx = Math.min(snap.tutorIdx, Math.max(0, snap.steps.length - 1));
+    if (Math.abs(visualStepPos - targetIdx) > 0.0025) return true;
+    if (plumes.length > 0) return true;
+    if (trails.length > 0 || heldKeys.size > 0) return true;
+    if (holdState.stepIdx >= 0 && holdState.pct > 0) return true;
+    if (wrongFlashUntil > now) return true;
+    if (snap.steps.length > 0 && now - lastTargetChangeTs < BREATH_WINDOW_MS) return true;
+    return false;
+  }
+
+  function loop(ts) {
+    rafId = null;
+    if (!stageEl || stageEl.style.display === "none") return;
+    if (!resize()) return;
+
+    const dt = Math.min(0.05, Math.max(0.001, (ts - lastFrameTs) / 1000));
+    lastFrameTs = ts;
+
+    // Smooth critically-damped glide toward target step index
+    const targetIdx = Math.min(snap.tutorIdx, Math.max(0, snap.steps.length - 1));
+    const diff = targetIdx - visualStepPos;
+    if (Math.abs(diff) > 2.6 || Math.abs(diff) < 0.002) {
+      visualStepPos = targetIdx;
+    } else {
+      const alpha = 1 - Math.exp(-dt / 0.058);
+      visualStepPos += diff * alpha;
+    }
+
+    // Prune expired plumes and trails
+    for (let i = plumes.length - 1; i >= 0; i--) {
+      if (ts - plumes[i].t0 > PLUME_DECAY_MS * 3.1) plumes.splice(i, 1);
+    }
+    for (let i = trails.length - 1; i >= 0; i--) {
+      if (trails[i].endTs !== null && ts - trails[i].endTs > TRAIL_FADE_MS) trails.splice(i, 1);
+    }
+
+    paint(ts);
+
+    if (hasActiveMotion(ts)) {
+      rafId = requestAnimationFrame(loop);
+    }
+  }
+
+  function paint(now) {
+    if (!ctx || width < 10 || height < 10) return;
+    const light = isLightTheme();
+    const geom = getKeyboardKeyGeometry(snap.keyCount);
+    const hitlineY = height - 4;
+    const isSong = snap.practiceMode === "song";
+    const isArp = snap.practiceMode === "arpeggio";
+    const visibleSteps = isSong ? 7 : 6;
+    const stepSpacing = Math.max(34, Math.min(54, (height - 26) / (visibleSteps + 0.35)));
+    // Stage backdrop stays dark studio charcoal in both Dark & Light UI themes so additive Keylight glow pops
+    const blendMode = "lighter";
+
+    ctx.clearRect(0, 0, width, height);
+    hitboxes = [];
+
+    // 1. Subtle 1:1 Vertical Key-Lane Guides + Octave C Dividers
+    ctx.save();
+    for (let i = 0; i < geom.count; i++) {
+      const midi = geom.start + i;
+      const g = geom.byMidi.get(midi);
+      if (!g || g.isBlack) continue;
+      const xLeft = (g.leftPct / 100) * width;
+      const isOctC = midi % 12 === 0;
+      ctx.beginPath();
+      ctx.moveTo(xLeft + 0.5, 0);
+      ctx.lineTo(xLeft + 0.5, hitlineY);
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = isOctC ? "rgba(255,255,255,0.13)" : "rgba(255,255,255,0.038)";
+      ctx.stroke();
+    }
+
+    // Subtle horizontal beat/step guide lines that glide with visualStepPos
+    const frac = visualStepPos - Math.floor(visualStepPos);
+    ctx.strokeStyle = "rgba(255,255,255,0.035)";
+    ctx.lineWidth = 1;
+    for (let k = 1; k <= visibleSteps + 1; k++) {
+      const gy = hitlineY - (k - frac) * stepSpacing;
+      if (gy <= 8 || gy >= hitlineY - 4) continue;
+      ctx.beginPath();
+      ctx.moveTo(0, Math.round(gy) + 0.5);
+      ctx.lineTo(width, Math.round(gy) + 0.5);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // 2. Live Rising Keylight Plumes & Free-Play Rising Trails
+    ctx.save();
+    ctx.globalCompositeOperation = blendMode;
+
+    // 2a. Free-play rising glowing trails from played keys
+    for (const tr of trails) {
+      const keyGeom = mapMidiToCascadeGeometry(tr.midi, geom);
+      if (!keyGeom) continue;
+      const endTs = tr.endTs === null ? now : tr.endTs;
+      const topY = hitlineY - ((now - tr.t0) / 1000) * TRAIL_SPEED_PX_S;
+      const bottomY = tr.endTs === null ? hitlineY : hitlineY - ((now - endTs) / 1000) * TRAIL_SPEED_PX_S;
+      if (bottomY < 0 || topY > hitlineY) continue;
+      const cx = (keyGeom.centerPct / 100) * width;
+      const keyPxW = (keyGeom.widthPct / 100) * width;
+      const tw = Math.max(6, keyPxW * (keyGeom.isBlack ? 0.54 : 0.42));
+      const fade = tr.endTs === null ? 1 : Math.max(0, 1 - (now - endTs) / TRAIL_FADE_MS);
+      const barH = Math.max(6, bottomY - Math.max(0, topY));
+
+      ctx.globalAlpha = fade * (light ? 0.36 : 0.42);
+      const grad = ctx.createLinearGradient(0, Math.max(0, topY), 0, bottomY);
+      grad.addColorStop(0, `rgba(${tr.rgb},0.08)`);
+      grad.addColorStop(1, `rgba(${tr.rgb},0.82)`);
+      ctx.fillStyle = grad;
+      roundedRectPath(ctx, cx - tw / 2, Math.max(0, topY), tw, barH, 6);
+      ctx.fill();
+    }
+
+    // 2b. Rising atmospheric Keylight plumes (pre-rendered gradient sprites — zero blur cost!)
+    for (const p of plumes) {
+      const age = now - p.t0;
+      if (age < 0) continue;
+      const keyGeom = mapMidiToCascadeGeometry(p.midi, geom);
+      if (!keyGeom) continue;
+      const spr = getPlumeSprite(p.rgb);
+      if (!spr) continue;
+      const decay = Math.exp(-age / PLUME_DECAY_MS);
+      const alpha = Math.min(1, p.gain * decay) * (light ? 0.48 : 0.78);
+      if (alpha < 0.01) continue;
+      const cx = (keyGeom.centerPct / 100) * width;
+      const keyPxW = (keyGeom.widthPct / 100) * width;
+      const wide = keyPxW * (keyGeom.isBlack ? 1.55 : 1.15);
+      const plumeH = Math.min(height * 0.78, 86 + (age / 1000) * PLUME_RISE_PX_S);
+      ctx.globalAlpha = alpha;
+      ctx.drawImage(spr, cx - wide / 2, hitlineY - plumeH, wide, plumeH);
+    }
+
+    // 2c. Sustained held-key radial contact bloom right on the hitline
+    for (const [midi, hk] of heldKeys.entries()) {
+      const keyGeom = mapMidiToCascadeGeometry(midi, geom);
+      if (!keyGeom) continue;
+      const cx = (keyGeom.centerPct / 100) * width;
+      const keyPxW = (keyGeom.widthPct / 100) * width;
+      const rad = Math.max(20, keyPxW * 1.45);
+      const spr = getPlumeSprite(hk.rgb);
+      if (spr) {
+        ctx.globalAlpha = light ? 0.34 : 0.56;
+        const wide = keyPxW * (keyGeom.isBlack ? 1.45 : 1.08);
+        const h = Math.min(height * 0.62, 130);
+        ctx.drawImage(spr, cx - wide / 2, hitlineY - h, wide, h);
+      }
+      ctx.globalAlpha = light ? 0.65 : 0.92;
+      const bloom = ctx.createRadialGradient(cx, hitlineY, 0, cx, hitlineY, rad);
+      bloom.addColorStop(0, "rgba(255,248,236,0.95)");
+      bloom.addColorStop(0.24, `rgba(${hk.rgb},0.65)`);
+      bloom.addColorStop(1, `rgba(${hk.rgb},0)`);
+      ctx.fillStyle = bloom;
+      ctx.fillRect(cx - rad, hitlineY - rad, rad * 2, rad * 1.2);
+    }
+    ctx.restore();
+
+    // 3. Falling Note Waterfall (Farthest -> Nearest so active target renders crisply in front)
+    const steps = snap.steps || [];
+    const baseIdx = Math.floor(visualStepPos);
+    const maxStepIdx = Math.min(steps.length - 1, baseIdx + visibleSteps + 1);
+    const minStepIdx = Math.max(0, baseIdx);
+
+    // Gentle breathing pulse for waiting target note (calms after BREATH_WINDOW_MS)
+    const targetAge = Math.max(0, now - lastTargetChangeTs);
+    const breathPhase = targetAge < BREATH_WINDOW_MS
+      ? 0.5 - 0.5 * Math.cos((targetAge / 1550) * Math.PI * 2)
+      : 0.45;
+    const isWrongNow = wrongFlashUntil > now;
+    const wrongShakeX = isWrongNow ? Math.sin(((wrongFlashUntil - now) / 240) * Math.PI * 4) * 5.5 : 0;
+
+    // Collect contact rail highlights to draw in Pass 4
+    const railHighlights = [];
+
+    for (let idx = maxStepIdx; idx >= minStepIdx; idx--) {
+      const st = steps[idx];
+      if (!st) continue;
+      const offsetSteps = idx - visualStepPos;
+      if (offsetSteps < -0.55 || offsetSteps > visibleSteps + 1.2) continue;
+
+      const isCurrent = idx === snap.tutorIdx;
+      const uniqueFingers = st.fingers && st.fingers.length > 0
+        ? st.fingers
+        : st.notes.map(m => ({ midi: m, f: "", hand: m < 60 ? "lh" : "rh", dur: st.dur || 1 }));
+      const renderItems = uniqueFingers.slice(0, 8);
+
+      for (const fg of renderItems) {
+        const keyGeom = mapMidiToCascadeGeometry(fg.midi, geom);
+        if (!keyGeom) continue;
+
+        const color = resolveCascadeNoteColor({
+          midi: fg.midi,
+          hand: fg.hand,
+          keyTheme: snap.keyTheme
+        });
+        const rgb = hexToRgbTuple(color);
+        const dur = fg.dur || st.dur || 0.8;
+        const rect = computeCascadeBarRect({
+          keyGeom,
+          stageW: width,
+          stageH: height,
+          offsetSteps: Math.max(0, offsetSteps),
+          stepSpacingPx: stepSpacing,
+          durBeats: dur,
+          isSong
+        });
+        if (rect.alpha <= 0.01) continue;
+
+        const drawX = rect.x + (isCurrent ? wrongShakeX : 0);
+        const drawCenterX = rect.centerX + (isCurrent ? wrongShakeX : 0);
+
+        // 3a. Luminous vertical lane wash & key-impact radial bloom for active / approaching notes
+        if (offsetSteps <= 2.4) {
+          const proximity = Math.max(0, 1 - Math.max(0, offsetSteps) / 2.4);
+          ctx.save();
+          ctx.globalCompositeOperation = blendMode;
+
+          // Rising soft lane wash from key top up to the falling bar
+          const spr = getPlumeSprite(rgb);
+          if (spr) {
+            const keyPxW = (keyGeom.widthPct / 100) * width;
+            const beamW = keyPxW * (keyGeom.isBlack ? 1.25 : 0.96);
+            const beamH = Math.min(height * 0.86, Math.max(58, (hitlineY - rect.y) + 28));
+            const beamAlpha = isCurrent
+              ? (light ? 0.34 : 0.62) + breathPhase * 0.14
+              : proximity * (light ? 0.14 : 0.28);
+            ctx.globalAlpha = beamAlpha;
+            ctx.drawImage(spr, drawCenterX - beamW / 2, hitlineY - beamH, beamW, beamH);
+          }
+
+          // Warm-white radial Keylight contact bloom on the key seam for the active waiting target
+          if (isCurrent) {
+            const keyPxW = (keyGeom.widthPct / 100) * width;
+            const rad = Math.max(22, keyPxW * (1.35 + breathPhase * 0.25));
+            const bloom = ctx.createRadialGradient(drawCenterX, hitlineY, 0, drawCenterX, hitlineY, rad);
+            bloom.addColorStop(0, `rgba(255,248,234,${light ? 0.72 : 0.94})`);
+            bloom.addColorStop(0.26, `rgba(${rgb},${light ? 0.42 : 0.68})`);
+            bloom.addColorStop(1, `rgba(${rgb},0)`);
+            ctx.globalAlpha = 0.82 + breathPhase * 0.18;
+            ctx.fillStyle = bloom;
+            ctx.fillRect(drawCenterX - rad, hitlineY - rad, rad * 2, rad * 1.15);
+            railHighlights.push({ cx: drawCenterX, w: Math.max(18, keyPxW * 1.3), rgb });
+          }
+          ctx.restore();
+        }
+
+        // 3b. Keylight Falling Note Bar (Outer soft halo + glossy gradient body + crisp specular rim)
+        ctx.save();
+        const barAlpha = isCurrent ? 1 : rect.alpha;
+        const bodyColorRgb = isCurrent && isWrongNow ? "255,59,92" : rgb;
+
+        // Soft outer halo stroke (zero shadowBlur!)
+        roundedRectPath(ctx, drawX, rect.y, rect.w, rect.h, rect.radius);
+        ctx.globalAlpha = barAlpha * (isCurrent ? (0.34 + breathPhase * 0.14) : 0.18);
+        ctx.strokeStyle = `rgb(${bodyColorRgb})`;
+        ctx.lineWidth = isCurrent ? 8 : 5.5;
+        ctx.lineJoin = "round";
+        ctx.stroke();
+
+        // Main vertical luminance gradient body
+        const bodyGrad = ctx.createLinearGradient(0, rect.y, 0, rect.y + rect.h);
+        bodyGrad.addColorStop(0, `rgba(${bodyColorRgb},${isCurrent ? 0.78 : 0.62})`);
+        bodyGrad.addColorStop(0.68, `rgba(${bodyColorRgb},0.94)`);
+        bodyGrad.addColorStop(1, isCurrent ? `rgba(255,250,240,0.96)` : `rgba(${bodyColorRgb},1)`);
+        ctx.globalAlpha = barAlpha;
+        ctx.fillStyle = bodyGrad;
+        ctx.fill();
+
+        // Subtle left-side glass specular highlight inside the bar
+        ctx.save();
+        roundedRectPath(ctx, drawX, rect.y, rect.w, rect.h, rect.radius);
+        ctx.clip();
+        const glassGrad = ctx.createLinearGradient(drawX, 0, drawX + rect.w, 0);
+        glassGrad.addColorStop(0, "rgba(255,255,255,0.42)");
+        glassGrad.addColorStop(0.28, "rgba(255,255,255,0.08)");
+        glassGrad.addColorStop(0.75, "rgba(0,0,0,0.06)");
+        glassGrad.addColorStop(1, "rgba(0,0,0,0.22)");
+        ctx.fillStyle = glassGrad;
+        ctx.fillRect(drawX, rect.y, rect.w, rect.h);
+
+        // Real-time Hold-Note progress sweep
+        if (holdState.stepIdx === idx && holdState.pct > 0) {
+          const fillH = (Math.min(100, holdState.pct) / 100) * rect.h;
+          const holdGrad = ctx.createLinearGradient(0, rect.y + rect.h - fillH, 0, rect.y + rect.h);
+          holdGrad.addColorStop(0, "rgba(255,255,255,0.88)");
+          holdGrad.addColorStop(1, "rgba(46,213,115,0.84)");
+          ctx.fillStyle = holdGrad;
+          ctx.fillRect(drawX, rect.y + rect.h - fillH, rect.w, fillH);
+        }
+        ctx.restore();
+
+        // Crisp rim border (bright white breathing rim on active target)
+        roundedRectPath(ctx, drawX + 0.5, rect.y + 0.5, rect.w - 1, rect.h - 1, Math.max(2, rect.radius - 0.5));
+        ctx.lineWidth = isCurrent ? 1.6 : 1;
+        ctx.strokeStyle = isCurrent
+          ? `rgba(255,255,255,${0.82 + breathPhase * 0.18})`
+          : `rgba(255,255,255,${light ? 0.52 : 0.45})`;
+        ctx.stroke();
+
+        // Finger number or Arpeggio sequence tag at bottom tip of bar
+        const fTag = snap.showFingers && fg.f ? String(fg.f) : "";
+        const seqTag = isArp && isCurrent ? `#${idx + 1}` : "";
+        const tag = seqTag || fTag;
+        if (tag && rect.h >= 20 && rect.w >= 10) {
+          ctx.font = `900 ${Math.min(11, Math.max(9, Math.round(rect.w * 0.56)))}px "JetBrains Mono", ui-monospace, monospace`;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "bottom";
+          ctx.fillStyle = "rgba(9,9,11,0.92)";
+          ctx.fillText(tag, drawCenterX, rect.y + rect.h - 4);
+        }
+        ctx.restore();
+
+        hitboxes.push({ x: drawX, y: rect.y, w: rect.w, h: rect.h, step: st });
+      }
+    }
+
+    // 4. Key Contact Luminous Hitline Rail
+    ctx.save();
+    const railGrad = ctx.createLinearGradient(0, 0, width, 0);
+    railGrad.addColorStop(0, "transparent");
+    railGrad.addColorStop(0.08, "rgba(255,255,255,0.28)");
+    railGrad.addColorStop(0.5, "rgba(255,255,255,0.48)");
+    railGrad.addColorStop(0.92, "rgba(255,255,255,0.28)");
+    railGrad.addColorStop(1, "transparent");
+    ctx.fillStyle = railGrad;
+    ctx.fillRect(0, hitlineY - 1, width, 2);
+
+    ctx.globalCompositeOperation = blendMode;
+    for (const hl of railHighlights) {
+      const hg = ctx.createLinearGradient(hl.cx - hl.w, 0, hl.cx + hl.w, 0);
+      hg.addColorStop(0, `rgba(${hl.rgb},0)`);
+      hg.addColorStop(0.5, "rgba(255,250,240,0.95)");
+      hg.addColorStop(1, `rgba(${hl.rgb},0)`);
+      ctx.fillStyle = hg;
+      ctx.fillRect(hl.cx - hl.w, hitlineY - 2, hl.w * 2, 3.5);
+    }
+    ctx.restore();
+
+    // 5. Subtle Top-Edge Atmospheric Fog Vignette matching the dark stage backdrop
+    ctx.save();
+    const fogH = Math.min(48, height * 0.22);
+    const fogGrad = ctx.createLinearGradient(0, 0, 0, fogH);
+    if (light) {
+      fogGrad.addColorStop(0, "rgba(22,24,36,0.92)");
+      fogGrad.addColorStop(1, "rgba(22,24,36,0)");
+    } else {
+      fogGrad.addColorStop(0, "rgba(7,8,13,0.90)");
+      fogGrad.addColorStop(1, "rgba(7,8,13,0)");
+    }
+    ctx.fillStyle = fogGrad;
+    ctx.fillRect(0, 0, width, fogH);
+    ctx.restore();
+  }
+
+  function frameActiveKeyInScrollWrap() {
+    if (!stageEl || !snap.steps.length) return;
+    const scrollWrap = stageEl.closest(".unified-highway-scroll");
+    if (!scrollWrap || scrollWrap.scrollWidth <= scrollWrap.clientWidth + 4) return;
+    const curStep = snap.steps[Math.min(snap.tutorIdx, snap.steps.length - 1)];
+    if (!curStep || !curStep.notes?.length) return;
+    const geom = getKeyboardKeyGeometry(snap.keyCount);
+    const g = mapMidiToCascadeGeometry(curStep.notes[0], geom);
+    if (!g) return;
+    const targetX = (g.centerPct / 100) * scrollWrap.scrollWidth - scrollWrap.clientWidth * 0.5;
+    scrollWrap.scrollLeft = Math.max(0, Math.min(scrollWrap.scrollWidth - scrollWrap.clientWidth, targetX));
+  }
+
+  return {
+    render(el, nextSnap, { instant = false } = {}) {
+      const prevIdx = snap.tutorIdx;
+      const prevLen = snap.steps.length;
+      const prevMode = snap.practiceMode;
+      snap = { ...snap, ...nextSnap };
+
+      if (!ensureMounted(el)) return;
+      resize();
+
+      const jumpedFar = instant || prevMode !== snap.practiceMode || prevLen !== snap.steps.length || Math.abs(snap.tutorIdx - prevIdx) > 2;
+      if (jumpedFar) {
+        visualStepPos = Math.min(snap.tutorIdx, Math.max(0, snap.steps.length - 1));
+      }
+      if (snap.tutorIdx !== prevIdx || jumpedFar) {
+        lastTargetChangeTs = nowMs();
+      }
+
+      frameActiveKeyInScrollWrap();
+      paint(nowMs());
+      wake();
+    },
+
+    noteOn(midi, velocity = 0.78, hand = null) {
+      if (!ctx) return;
+      const now = nowMs();
+      const color = resolveCascadeNoteColor({ midi, hand, keyTheme: snap.keyTheme });
+      const rgb = hexToRgbTuple(color);
+      const gain = Math.max(0.45, Math.min(1.05, 0.5 + velocity * 0.55));
+      if (plumes.length > 36) plumes.shift();
+      plumes.push({ midi, color, rgb, gain, t0: now });
+      heldKeys.set(midi, { color, rgb, t0: now });
+
+      // Start rising free-play light trail
+      const prevTrail = activeTrails.get(midi);
+      if (prevTrail && prevTrail.endTs === null) prevTrail.endTs = now;
+      const trail = { midi, color, rgb, t0: now, endTs: null };
+      if (trails.length > 48) trails.shift();
+      trails.push(trail);
+      activeTrails.set(midi, trail);
+      wake();
+    },
+
+    noteOff(midi) {
+      const now = nowMs();
+      heldKeys.delete(midi);
+      const tr = activeTrails.get(midi);
+      if (tr && tr.endTs === null) {
+        tr.endTs = now;
+        activeTrails.delete(midi);
+      }
+      if (ctx) wake();
+    },
+
+    setHoldProgress(stepIdx, pct) {
+      holdState = { stepIdx, pct: Math.max(0, Math.min(100, pct)) };
+      if (ctx) {
+        paint(nowMs());
+        if (pct > 0 && pct < 100) wake();
+      }
+    },
+
+    clearHold() {
+      if (holdState.stepIdx !== -1 || holdState.pct !== 0) {
+        holdState = { stepIdx: -1, pct: 0 };
+        if (ctx) paint(nowMs());
+      }
+    },
+
+    triggerWrongFlash() {
+      wrongFlashUntil = nowMs() + 240;
+      wake();
+    },
+
+    refreshTheme() {
+      if (ctx && resize()) paint(nowMs());
+    }
+  };
+}

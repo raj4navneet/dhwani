@@ -13,8 +13,22 @@ import { humanizeNote } from "./humanize.js";
 import { createAutoHandDetector } from "./hand-detector.js";
 import { renderGrandStaff, describeNoteTheory } from "./notation.js";
 import { getProgressStatsForItem } from "./badges.js";
+import { createCascadeEngine } from "./cascade.js";
 
 export const handDetector = createAutoHandDetector();
+const cascadeEngine = createCascadeEngine();
+
+export function notifyCascadeNoteOn(midi, velNorm = 0.78, hand = null) {
+  cascadeEngine.noteOn(midi, velNorm, hand);
+}
+
+export function notifyCascadeNoteOff(midi) {
+  cascadeEngine.noteOff(midi);
+}
+
+export function refreshCascadeTheme() {
+  cascadeEngine.refreshTheme();
+}
 
 let activeHoldState = null; // { stepIdx, reqNotes, startTs, targetMs, timerId, rafId }
 let demoPlaying = false;
@@ -33,6 +47,7 @@ export function initTutorCallbacks(cbs) {
 }
 
 export function clearActiveHold() {
+  cascadeEngine.clearHold();
   if (!activeHoldState) return;
   if (activeHoldState.timerId) clearTimeout(activeHoldState.timerId);
   if (activeHoldState.rafId && typeof cancelAnimationFrame !== "undefined") {
@@ -502,127 +517,31 @@ export function renderStaffStage() {
   });
 }
 
-function mapMidiToVisibleGeometry(midi, geom) {
-  if (geom.byMidi.has(midi)) return geom.byMidi.get(midi);
-  // Gracefully octave-fold out-of-range notes on 24-key LUMI keyboards
-  let folded = midi;
-  while (folded < geom.start) folded += 12;
-  while (folded >= geom.start + geom.count) folded -= 12;
-  return geom.byMidi.get(folded) || null;
-}
-
 function renderCascadeStage(el) {
-  const showF = document.getElementById("chkShowFingers")?.checked ?? true;
-  const isArp = state.practiceMode === "arpeggio";
-  const isSong = state.practiceMode === "song";
-  const geom = getKeyboardKeyGeometry(state.keyCount);
-
-  // Subtle ROLI-style vertical key-lane guide lines aligned 1:1 with the Illuminated Keyboard below
-  let lanesHtml = '<div class="cascade-lanes" aria-hidden="true">';
-  for (let i = 0; i < geom.count; i++) {
-    const midi = geom.start + i;
-    const g = geom.byMidi.get(midi);
-    if (!g || g.isBlack) continue;
-    const isOctC = midi % 12 === 0;
-    lanesHtml += `<span class="cascade-lane-line${isOctC ? " is-octave" : ""}" style="left:${g.leftPct.toFixed(4)}%;width:${g.widthPct.toFixed(4)}%"></span>`;
-  }
-  lanesHtml += '</div><div class="cascade-hitline"></div>';
-  el.innerHTML = lanesHtml;
-
-  const visibleCount = isSong ? 8 : 7;
-  const startIdx = Math.min(state.tutorIdx, Math.max(0, state.tutorSteps.length - 1));
-  const stepSpacing = isSong ? 46 : 40;
-  let currentFocusPct = null;
-
-  // Render upcoming steps from farthest -> nearest so current active bars & beams layer cleanly in front
-  for (let offset = visibleCount - 1; offset >= 0; offset--) {
-    const idx = startIdx + offset;
-    if (idx >= state.tutorSteps.length) continue;
-    const st = state.tutorSteps[idx];
-    const bottomPx = 12 + offset * stepSpacing;
-    const opacity = Math.max(0.36, 1 - offset * 0.095);
-    const isCurrent = offset === 0;
-
-    const uniqueFingers = st.fingers.length > 0
-      ? st.fingers
-      : st.notes.map(m => ({ midi: m, f: "", hand: m < 60 ? "lh" : "rh", dur: st.dur || 1 }));
-    const renderItems = uniqueFingers.slice(0, 8);
-
-    renderItems.forEach(fg => {
-      const keyGeom = mapMidiToVisibleGeometry(fg.midi, geom);
-      if (!keyGeom) return;
-      if (isCurrent && currentFocusPct === null) currentFocusPct = keyGeom.centerPct;
-
-      const pc = ((fg.midi % 12) + 12) % 12;
-      const color = state.keyTheme === "ebony"
-        ? "#faf8f4"
-        : (state.keyTheme === "scale" ? getPitchColor(pc) : ROLI_RAINBOW[pc]);
-      const dur = fg.dur || st.dur || 0.8;
-      const isHold = isSong && dur >= 1.5;
-      // Sleek thin vertical ROLI neon capsules (elongated vertical light-rods!)
-      const barH = isHold ? Math.min(116, Math.max(58, Math.round(dur * 28))) : 38;
-      const barWidthPct = keyGeom.isBlack ? keyGeom.widthPct * 0.50 : keyGeom.widthPct * 0.36;
-
-      // 1. Luminous vertical Bar-to-Key Glow Beam connecting the bar down onto its exact piano key top!
-      if (offset <= 4) {
-        const beam = document.createElement("div");
-        beam.className = "cascade-beam" + (isCurrent ? " is-current" : "");
-        beam.style.left = `${keyGeom.centerPct.toFixed(4)}%`;
-        beam.style.width = `${(keyGeom.isBlack ? keyGeom.widthPct * 0.92 : keyGeom.widthPct * 0.88).toFixed(4)}%`;
-        beam.style.height = `${bottomPx + Math.round(barH * 0.45)}px`;
-        beam.style.setProperty("--beam-color", color);
-        beam.style.opacity = isCurrent ? "1" : String(Math.max(0.24, 0.62 - offset * 0.11));
-        el.appendChild(beam);
-      }
-
-      // 2. Thin ROLI 3D Glowing Note Capsule Bar
-      const block = document.createElement("div");
-      block.className = "cascade-block cascade-bar"
-        + (isCurrent ? " is-current" : "")
-        + (isHold ? " is-hold" : "")
-        + (keyGeom.isBlack ? " is-black-key" : " is-white-key")
-        + (fg.hand === "lh" ? " hand-lh" : " hand-rh");
-      block.dataset.idx = String(idx);
-      block.dataset.midi = String(fg.midi);
-      block.style.left = `${keyGeom.centerPct.toFixed(4)}%`;
-      block.style.width = `${barWidthPct.toFixed(4)}%`;
-      block.style.bottom = `${bottomPx}px`;
-      block.style.height = `${barH}px`;
-      block.style.opacity = String(opacity);
-      block.style.setProperty("--block-color", color);
-      block.title = `${noteNameMidi(fg.midi)}${fg.f ? ` (${fg.hand.toUpperCase()}${fg.f})` : ""}${isHold ? ` • Hold ${Math.round(dur * 10) / 10}b` : ""}`;
-
-      const holdFillHtml = isHold ? `<span class="cb-hold-fill"></span>` : "";
-      const fTag = showF && fg.f ? `${fg.f}` : "";
-      const seqTag = isArp && isCurrent ? `#${idx + 1}` : "";
-      const labelHtml = (fTag || seqTag)
-        ? `<span class="cb-bar-tag">${seqTag || fTag}</span>`
-        : "";
-
-      block.innerHTML = `${holdFillHtml}${labelHtml}`;
-      block.addEventListener("click", () => {
-        const msPerBeat = 60000 / Math.max(20, state.bpm);
-        st.notes.forEach((m, i) => {
-          const h = humanizeNote({
-            midi: m,
-            chordIndex: i,
-            chordSize: st.notes.length,
-            presetId: state.humanizePreset
-          });
-          const noteDur = Math.max(220, Math.round((dur * msPerBeat * 0.9) * h.durationScale));
-          setTimeout(() => tutorCbs.onTriggerTimedNote(m, noteDur, h.velocity), h.delayMs);
+  const showFingers = document.getElementById("chkShowFingers")?.checked ?? true;
+  cascadeEngine.render(el, {
+    steps: state.tutorSteps,
+    tutorIdx: state.tutorIdx,
+    practiceMode: state.practiceMode,
+    keyCount: state.keyCount,
+    keyTheme: state.keyTheme,
+    showFingers,
+    onAuditionStep: st => {
+      if (!st || !Array.isArray(st.notes)) return;
+      const msPerBeat = 60000 / Math.max(20, state.bpm);
+      const dur = st.dur || 0.8;
+      st.notes.forEach((m, i) => {
+        const h = humanizeNote({
+          midi: m,
+          chordIndex: i,
+          chordSize: st.notes.length,
+          presetId: state.humanizePreset
         });
+        const noteDur = Math.max(220, Math.round((dur * msPerBeat * 0.9) * h.durationScale));
+        setTimeout(() => tutorCbs.onTriggerTimedNote(m, noteDur, h.velocity), h.delayMs);
       });
-      el.appendChild(block);
-    });
-  }
-
-  // On narrow touch viewports where the unified highway scrolls horizontally, keep the active target key framed in view
-  const scrollWrap = el.closest(".unified-highway-scroll");
-  if (scrollWrap && currentFocusPct !== null && scrollWrap.scrollWidth > scrollWrap.clientWidth + 4) {
-    const targetX = (currentFocusPct / 100) * scrollWrap.scrollWidth - scrollWrap.clientWidth * 0.5;
-    scrollWrap.scrollLeft = Math.max(0, Math.min(scrollWrap.scrollWidth - scrollWrap.clientWidth, targetX));
-  }
+    }
+  });
 }
 
 /**
@@ -1240,11 +1159,7 @@ function startHoldCountdown(step) {
     if (!activeHoldState || activeHoldState.stepIdx !== stepIdx) return;
     const now = performance.now ? performance.now() : Date.now();
     const pct = Math.max(0, Math.min(100, ((now - startTs) / targetMs) * 100));
-    document.querySelectorAll(`.cascade-block[data-idx="${stepIdx}"]`).forEach(b => {
-      b.classList.add("is-holding");
-      const fill = b.querySelector(".cb-hold-fill");
-      if (fill) fill.style.height = `${pct.toFixed(1)}%`;
-    });
+    cascadeEngine.setHoldProgress(stepIdx, pct);
     if (pct < 100 && typeof requestAnimationFrame !== "undefined") {
       activeHoldState.rafId = requestAnimationFrame(paintProgress);
     }
@@ -1271,13 +1186,7 @@ function startHoldCountdown(step) {
 
 function cancelActiveHoldVisual() {
   if (!activeHoldState) return;
-  const idx = activeHoldState.stepIdx;
   clearActiveHold();
-  document.querySelectorAll(`.cascade-block[data-idx="${idx}"]`).forEach(b => {
-    b.classList.remove("is-holding");
-    const fill = b.querySelector(".cb-hold-fill");
-    if (fill) fill.style.height = "0%";
-  });
   updateTutorPrompt();
 }
 
@@ -1382,9 +1291,7 @@ export function evaluateTutorInput(playedMidi) {
 function flashWrongStep() {
   const tile = document.querySelector(`.step-tile[data-idx="${state.tutorIdx}"]`);
   if (tile) { tile.classList.remove("wrong"); void tile.offsetWidth; tile.classList.add("wrong"); }
-  document.querySelectorAll(`.cascade-block[data-idx="${state.tutorIdx}"]`).forEach(b => {
-    b.classList.remove("is-wrong"); void b.offsetWidth; b.classList.add("is-wrong");
-  });
+  cascadeEngine.triggerWrongFlash();
 }
 
 function advanceTutorStep() {

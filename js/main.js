@@ -33,8 +33,10 @@ import {
   buildTutorSteps, resetTutorRun, renderTutorStage, renderStaffStage, updateTheoryHud,
   renderTutorHeaderStats, applyKeyFingersAndTarget,
   evaluateTutorInput, notifyTutorNoteOff, notifyTutorSustainRelease, completeTutorRun, toggleMetronome, playDemo,
-  stopDemoPlayback, toggleMelodyLoop, stopMelodyLoop, initProgressScrubber, handDetector
+  stopDemoPlayback, toggleMelodyLoop, stopMelodyLoop, initProgressScrubber, handDetector,
+  notifyCascadeNoteOn, notifyCascadeNoteOff, refreshCascadeTheme
 } from "./tutor.js";
+import { KEYLIGHT_COLORS } from "./cascade.js";
 import {
   renderBadgeSvg, buildBadgeCaseCatalog, getProgressStatsForItem, BADGE_TIERS
 } from "./badges.js";
@@ -323,6 +325,7 @@ function onUserNoteOn(midi, velNorm, voiceId) {
   startVoice(voiceId, midi, velNorm);
   state.playingMidiNotes.add(midi);
   pulseFluidBg(Math.max(0.45, velNorm * 0.95), midiToNormX(midi));
+  notifyCascadeNoteOn(midi, velNorm);
   renderPlayingState();
   evaluateTutorInput(midi);
   scheduleAutoLessonSwitch();
@@ -338,6 +341,7 @@ function onUserNoteOff(midi, voiceId, forceStop = false, keepVisual = false) {
   }
   if (!keepVisual) {
     state.playingMidiNotes.delete(midi);
+    notifyCascadeNoteOff(midi);
   }
   if (state.playingMidiNotes.size < 3) {
     cancelPendingAutoLessonSwitch();
@@ -377,6 +381,7 @@ function triggerTimedNote(midi, durationMs = 340, velocity = null, sendOut = tru
   sendDawNote(midi, true, vel);
   state.playingMidiNotes.add(midi);
   pulseFluidBg(Math.max(0.42, vel * 0.9), midiToNormX(midi));
+  notifyCascadeNoteOn(midi, vel);
   renderPlayingState();
   if (sendOut && document.getElementById("chkFlashLive")?.checked) sendLiveNoteFlash(midi, true);
   setTimeout(() => {
@@ -386,6 +391,7 @@ function triggerTimedNote(midi, durationMs = 340, velocity = null, sendOut = tru
     sendDawNote(midi, false, 0);
     if (!midiArbiter.isNoteHeld(midi)) {
       state.playingMidiNotes.delete(midi);
+      notifyCascadeNoteOff(midi);
       renderPlayingState();
       if (sendOut && document.getElementById("chkFlashLive")?.checked) sendLiveNoteFlash(midi, false);
     }
@@ -754,8 +760,10 @@ function buildPianoDOM() {
   const scaleSetA = new Set(relPcs.map(p => (p + state.root) % 12));
   const scaleSetB = new Set(state.scaleBPcs.map(p => (p + state.root) % 12));
 
-  const applyKeyStyle = (el, pc) => {
-    const glow = getPitchColor(pc);
+  const applyKeyStyle = (el, pc, midi) => {
+    const glow = state.keyTheme === "keylight"
+      ? (midi < 60 ? KEYLIGHT_COLORS.lh : KEYLIGHT_COLORS.rh)
+      : getPitchColor(pc);
     el.style.setProperty("--key-glow", glow);
     if (pc === state.root) {
       el.classList.add("in-scale", "is-root");
@@ -771,7 +779,7 @@ function buildPianoDOM() {
     const el = document.createElement("div");
     el.className = "key-white";
     el.dataset.midi = midi;
-    applyKeyStyle(el, pc);
+    applyKeyStyle(el, pc, midi);
 
     el.innerHTML = `<span class="k-seq"></span><span class="k-finger"></span><span class="k-dot"></span><span class="k-label">${NOTE_SHARP[pc]}${pc === 0 ? oct : ""}</span>`;
     bindVirtualKeyEvents(el, midi);
@@ -789,7 +797,7 @@ function buildPianoDOM() {
     el.dataset.midi = midi;
     el.style.width = `${keyGeom.widthPct.toFixed(4)}%`;
     el.style.left = `${keyGeom.leftPct.toFixed(4)}%`;
-    applyKeyStyle(el, pc);
+    applyKeyStyle(el, pc, midi);
 
     el.innerHTML = `<span class="k-seq"></span><span class="k-finger"></span><span class="k-dot"></span><span class="k-label">${NOTE_FLAT[pc]}</span>`;
     bindVirtualKeyEvents(el, midi);
@@ -1811,6 +1819,7 @@ function renderThemeEditorTokens() {
       themeDraft.colors[tok.key] = e.target.value;
       applyThemeToDocument(themeDraft, { persist: false });
       refreshFluidBgTheme();
+    refreshCascadeTheme();
       renderCircle();
       const txt = document.getElementById("txtThemeJson");
       if (txt) txt.value = exportThemeJson(themeDraft);
@@ -1851,6 +1860,7 @@ function selectUiTheme(themeId, { persist = true, toast = false } = {}) {
   populateThemeSelectorsAndSwatches();
   loadThemeIntoEditor(applied);
   refreshFluidBgTheme();
+    refreshCascadeTheme();
   renderCircle();
   if (toast) showToast(`Theme: ${applied.name}`);
 }
@@ -2206,6 +2216,7 @@ function wireEvents() {
     applyThemeToDocument(themeDraft, { persist: false });
     updateQuickThemeButton(themeDraft);
     refreshFluidBgTheme();
+    refreshCascadeTheme();
     renderCircle();
     const txt = document.getElementById("txtThemeJson");
     if (txt) txt.value = exportThemeJson(themeDraft);
@@ -2223,6 +2234,7 @@ function wireEvents() {
     loadThemeIntoEditor(themeDraft);
     updateQuickThemeButton(themeDraft);
     refreshFluidBgTheme();
+    refreshCascadeTheme();
     renderCircle();
     showToast(`Previewing "${themeDraft.name}" — click Save Custom Theme to keep it.`);
   });
