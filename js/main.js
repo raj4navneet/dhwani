@@ -28,6 +28,7 @@ import {
   getBridgePort, testBridgeNote, refreshBridgeBpmSync
 } from "./bridge.js";
 import { initCircleCallbacks, renderCircle } from "./circle.js";
+import { initTonnetzCallbacks, renderTonnetz } from "./tonnetz.js";
 import {
   initTutorCallbacks, detectLiveChord, detectChordMatch, getCurrentItemDisplayName,
   buildTutorSteps, resetTutorRun, renderTutorStage, renderStaffStage, updateTheoryHud,
@@ -847,6 +848,7 @@ function renderPlayingState() {
   document.getElementById("liveChordPill").textContent = `Chord: ${detectLiveChord(state.playingMidiNotes)}`;
   setFluidBgActiveNotes(state.playingMidiNotes.size);
   renderCircle();
+  renderTonnetz();
   updateTheoryHud();
   if (state.notationView === "staff") {
     renderStaffStage();
@@ -1718,6 +1720,7 @@ function applyPaletteById(id, { syncHw = true, switchToScaleTheme = false, toast
   savePalettePreference();
   buildPianoDOM();
   renderCircle();
+  renderTonnetz();
   renderTutorStage();
 
   if (syncHw && document.getElementById("chkAutoSync")?.checked) {
@@ -1818,6 +1821,7 @@ function renderThemeEditorTokens() {
       refreshFluidBgTheme();
     refreshCascadeTheme();
       renderCircle();
+  renderTonnetz();
       const txt = document.getElementById("txtThemeJson");
       if (txt) txt.value = exportThemeJson(themeDraft);
     });
@@ -1859,6 +1863,7 @@ function selectUiTheme(themeId, { persist = true, toast = false } = {}) {
   refreshFluidBgTheme();
     refreshCascadeTheme();
   renderCircle();
+  renderTonnetz();
   if (toast) showToast(`Theme: ${applied.name}`);
 }
 
@@ -1999,6 +2004,7 @@ function renderAll(triggerHw = false, debounceMs = 40) {
   renderInspector();
   buildPianoDOM();
   renderCircle();
+  renderTonnetz();
   renderLearnBadgePill();
   scheduleSaveSessionState();
   if (triggerHw && document.getElementById("chkAutoSync")?.checked) {
@@ -2077,6 +2083,7 @@ function wireEvents() {
     document.querySelectorAll("#keyThemeSeg .seg-btn").forEach(x => x.classList.toggle("active", x.dataset.ktheme === state.keyTheme));
     buildPianoDOM();
     renderCircle();
+  renderTonnetz();
     renderTutorStage();
     scheduleSaveSessionState();
     if (document.getElementById("chkAutoSync")?.checked) scheduleHardwareSync(false, 40);
@@ -2143,6 +2150,7 @@ function wireEvents() {
   document.getElementById("selLabelMode").addEventListener("change", e => {
     state.labelMode = e.target.value;
     renderCircle();
+  renderTonnetz();
     scheduleSaveSessionState();
   });
   document.getElementById("inpBpm").addEventListener("change", e => {
@@ -2186,6 +2194,7 @@ function wireEvents() {
     state.spiderMode = !state.spiderMode;
     e.currentTarget.classList.toggle("btn-active", state.spiderMode);
     renderCircle();
+  renderTonnetz();
     scheduleSaveSessionState();
   });
 
@@ -2219,6 +2228,7 @@ function wireEvents() {
     refreshFluidBgTheme();
     refreshCascadeTheme();
     renderCircle();
+  renderTonnetz();
     const txt = document.getElementById("txtThemeJson");
     if (txt) txt.value = exportThemeJson(themeDraft);
   });
@@ -2237,6 +2247,7 @@ function wireEvents() {
     refreshFluidBgTheme();
     refreshCascadeTheme();
     renderCircle();
+  renderTonnetz();
     showToast(`Previewing "${themeDraft.name}" — click Save Custom Theme to keep it.`);
   });
   document.getElementById("btnSaveCustomTheme")?.addEventListener("click", () => {
@@ -2582,9 +2593,18 @@ async function boot() {
       renderAll(true);
     }
   });
+  initTonnetzCallbacks({
+    onPlayNote: midi => triggerTimedNote(midi, 360),
+    onPlayTriad: midis => {
+      midis.forEach((m, i) => {
+        const h = humanizeNote({ midi: m, chordIndex: i, chordSize: midis.length, presetId: state.humanizePreset });
+        setTimeout(() => triggerTimedNote(m, Math.round(540 * h.durationScale), h.velocity), h.delayMs);
+      });
+    }
+  });
   initTutorCallbacks({
     onTriggerTimedNote: triggerTimedNote,
-    onVisualRefresh: renderCircle,
+    onVisualRefresh: () => { renderCircle(); renderTonnetz(); },
     onProgressUpdated: () => { renderProgressView(); renderLibrary(); renderLearnBadgePill(); },
     onBadgeUnlocked: payload => {
       showBadgeUnlockBanner(payload);

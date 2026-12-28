@@ -908,7 +908,29 @@ async function testV3Modules() {
   assert.ok(songSounding.bottomY > songAhead.bottomY, "Sounding bar must descend to the hitline");
   assert.ok(songSounding.h < songAhead.h, "Sounding bar must melt smoothly into the key as beatDelta becomes negative");
 
-  console.log(`✓ Dhwani v3 module tests passed (${theoryDrills.length} theory drills, Grand Staff notation, 5 geometric badge types & pedagogy tiers, 1:1 Cascade-Key geometry, Both-Hands L1/L2 x R1/R2 octave switching, Live Chord Auto-Switch detection, Session State Persistence, Keylight Optical Cascade)`);
+  // 9. Interactive Tonnetz (Tone Web) Euler / Neo-Riemannian lattice tests
+  const { buildTonnetzLattice, findMatchingTonnetzTriangles } = await import("../js/tonnetz.js");
+  const tonnetzC = buildTonnetzLattice(0);
+  assert.equal(tonnetzC.nodes.length, 13, "Hexagonal Tonnetz should contain 13 nodes");
+  assert.equal(tonnetzC.triangles.length, 14, "Hexagonal Tonnetz should contain 14 equilateral triad triangles");
+  assert.equal(tonnetzC.triangles.filter(t => t.quality === "major").length, 7);
+  assert.equal(tonnetzC.triangles.filter(t => t.quality === "minor").length, 7);
+  assert.equal(tonnetzC.nodes.find(n => n.isCenter).pc, 0, "Center node must match active root");
+
+  const cMajMatch = findMatchingTonnetzTriangles(tonnetzC, new Set([0, 4, 7]));
+  assert.ok(cMajMatch.some(t => t.quality === "major" && t.rootPc === 0), "C Major (0,4,7) upward triangle must exist");
+  const cMinMatch = findMatchingTonnetzTriangles(tonnetzC, new Set([0, 3, 7]));
+  assert.ok(cMinMatch.some(t => t.quality === "minor" && t.rootPc === 0), "C Minor (0,3,7) Parallel downward triangle must exist");
+  const aMinMatch = findMatchingTonnetzTriangles(tonnetzC, new Set([9, 0, 4]));
+  assert.ok(aMinMatch.some(t => t.quality === "minor" && t.rootPc === 9), "A Minor (9,0,4) Relative triangle must exist");
+  const cmaj7Matches = findMatchingTonnetzTriangles(tonnetzC, new Set([0, 4, 7, 11]));
+  assert.ok(
+    cmaj7Matches.some(t => t.quality === "major" && t.rootPc === 0) &&
+    cmaj7Matches.some(t => t.quality === "minor" && t.rootPc === 4),
+    "Cmaj7 (C-E-G-B) must illuminate both C Major △ and E Minor ▽ sharing the E-G edge"
+  );
+
+  console.log(`✓ Dhwani v3 module tests passed (${theoryDrills.length} theory drills, Grand Staff notation, 5 geometric badge types & pedagogy tiers, 1:1 Cascade-Key geometry, Both-Hands L1/L2 x R1/R2 octave switching, Live Chord Auto-Switch detection, Session State Persistence, Keylight Optical Cascade, Interactive Tonnetz)`);
 }
 
 testSyntaxAndStaticIntegrity();

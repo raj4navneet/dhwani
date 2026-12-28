@@ -354,21 +354,21 @@ export function createCascadeEngine() {
     ctx.clearRect(0, 0, width, height);
     hitboxes = [];
 
-    // 1. Subtle 1:1 Vertical Key-Lane Guides + Octave C Dividers
+    // 1. Clean Dimmed Center-Key Vertical Strings (Originating from exact middle of EVERY key — zero graph/grid lines!)
     ctx.save();
     for (let i = 0; i < geom.count; i++) {
       const midi = geom.start + i;
       const g = geom.byMidi.get(midi);
-      if (!g || g.isBlack) continue;
-      const xLeft = (g.leftPct / 100) * width;
-      const isOctC = midi % 12 === 0;
+      if (!g) continue;
+      const cx = Math.round((g.centerPct / 100) * width) + 0.5;
       ctx.beginPath();
-      ctx.moveTo(xLeft + 0.5, 0);
-      ctx.lineTo(xLeft + 0.5, hitlineY);
+      ctx.moveTo(cx, 0);
+      ctx.lineTo(cx, hitlineY);
       ctx.lineWidth = 1;
-      ctx.strokeStyle = isOctC ? "rgba(255,255,255,0.13)" : "rgba(255,255,255,0.038)";
+      ctx.strokeStyle = g.isBlack ? "rgba(255,255,255,0.032)" : "rgba(255,255,255,0.062)";
       ctx.stroke();
     }
+    ctx.restore();
 
     const isSongPlayback = Boolean(playback && playback.mode === "song" && isSong);
     const aheadBeats = 4.6;
@@ -377,24 +377,7 @@ export function createCascadeEngine() {
       ? playback.startBeat + Math.max(0, (now - playback.startTs) / Math.max(120, playback.msPerBeat))
       : 0;
 
-    // Subtle horizontal beat/step guide lines that glide with playBeat or visualStepPos
-    const gridSpacing = isSongPlayback ? pxPerBeat : stepSpacing;
-    const gridPos = isSongPlayback ? playBeat : visualStepPos;
-    const frac = gridPos - Math.floor(gridPos);
-    const gridCount = Math.ceil(height / Math.max(24, gridSpacing)) + 1;
-    ctx.strokeStyle = "rgba(255,255,255,0.038)";
-    ctx.lineWidth = 1;
-    for (let k = 1; k <= gridCount; k++) {
-      const gy = hitlineY - (k - frac) * gridSpacing;
-      if (gy <= 8 || gy >= hitlineY - 4) continue;
-      ctx.beginPath();
-      ctx.moveTo(0, Math.round(gy) + 0.5);
-      ctx.lineTo(width, Math.round(gy) + 0.5);
-      ctx.stroke();
-    }
-    ctx.restore();
-
-    // 2. Live Rising Keylight Plumes & Free-Play Rising Trails
+    // 2. Live Struck Key Glow Lines, Subtle Plumes & Contact Domes
     ctx.save();
     ctx.globalCompositeOperation = blendMode;
 
@@ -407,71 +390,78 @@ export function createCascadeEngine() {
       const bottomY = tr.endTs === null ? hitlineY : hitlineY - ((now - endTs) / 1000) * TRAIL_SPEED_PX_S;
       if (bottomY < 0 || topY > hitlineY) continue;
       const cx = (keyGeom.centerPct / 100) * width;
-      const keyPxW = (keyGeom.widthPct / 100) * width;
-      const tw = Math.max(6, keyPxW * (keyGeom.isBlack ? 0.54 : 0.42));
       const fade = tr.endTs === null ? 1 : Math.max(0, 1 - (now - endTs) / TRAIL_FADE_MS);
-      const barH = Math.max(6, bottomY - Math.max(0, topY));
 
-      ctx.globalAlpha = fade * (light ? 0.36 : 0.42);
-      const grad = ctx.createLinearGradient(0, Math.max(0, topY), 0, bottomY);
-      grad.addColorStop(0, `rgba(${tr.rgb},0.08)`);
-      grad.addColorStop(1, `rgba(${tr.rgb},0.82)`);
-      ctx.fillStyle = grad;
-      roundedRectPath(ctx, cx - tw / 2, Math.max(0, topY), tw, barH, 6);
-      ctx.fill();
+      ctx.globalAlpha = fade * 0.55;
+      const lineGrad = ctx.createLinearGradient(0, Math.max(0, topY), 0, bottomY);
+      lineGrad.addColorStop(0, `rgba(${tr.rgb},0.06)`);
+      lineGrad.addColorStop(1, `rgba(${tr.rgb},0.92)`);
+      ctx.strokeStyle = lineGrad;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(cx, Math.max(0, topY));
+      ctx.lineTo(cx, bottomY);
+      ctx.stroke();
     }
 
-    // 2b. Rising atmospheric Keylight plumes (pre-rendered gradient sprites — zero blur cost!)
+    // 2b. Subtle rising Keylight contact glow when a key is struck
     for (const p of plumes) {
       const age = now - p.t0;
       if (age < 0) continue;
       const keyGeom = mapMidiToCascadeGeometry(p.midi, geom);
       if (!keyGeom) continue;
-      const spr = getPlumeSprite(p.rgb);
-      if (!spr) continue;
       const decay = Math.exp(-age / PLUME_DECAY_MS);
-      const alpha = Math.min(1, p.gain * decay) * (light ? 0.48 : 0.78);
+      const alpha = Math.min(1, p.gain * decay) * 0.62;
       if (alpha < 0.01) continue;
       const cx = (keyGeom.centerPct / 100) * width;
       const keyPxW = (keyGeom.widthPct / 100) * width;
-      const wide = keyPxW * (keyGeom.isBlack ? 1.55 : 1.15);
-      const plumeH = Math.min(height * 0.78, 86 + (age / 1000) * PLUME_RISE_PX_S);
-      ctx.globalAlpha = alpha;
-      ctx.drawImage(spr, cx - wide / 2, hitlineY - plumeH, wide, plumeH);
+      const rad = Math.max(20, keyPxW * 1.45);
+      const lineTop = Math.max(0, hitlineY - (74 + (age / 1000) * PLUME_RISE_PX_S));
+
+      ctx.globalAlpha = alpha * 0.55;
+      const beamG = ctx.createLinearGradient(0, hitlineY, 0, lineTop);
+      beamG.addColorStop(0, `rgba(${p.rgb},0.85)`);
+      beamG.addColorStop(1, `rgba(${p.rgb},0)`);
+      ctx.strokeStyle = beamG;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(cx, hitlineY);
+      ctx.lineTo(cx, lineTop);
+      ctx.stroke();
+
+      ctx.globalAlpha = alpha * 0.85;
+      const bloom = ctx.createRadialGradient(cx, hitlineY, 0, cx, hitlineY, rad);
+      bloom.addColorStop(0, "rgba(255,250,238,0.92)");
+      bloom.addColorStop(0.28, `rgba(${p.rgb},0.56)`);
+      bloom.addColorStop(1, `rgba(${p.rgb},0)`);
+      ctx.fillStyle = bloom;
+      ctx.fillRect(cx - rad, hitlineY - rad, rad * 2, rad * 1.15);
     }
 
-    // 2c. Sustained held-key radial contact bloom right on the hitline
+    // 2c. Sustained held-key radial contact dome right on the key center
     for (const [midi, hk] of heldKeys.entries()) {
       const keyGeom = mapMidiToCascadeGeometry(midi, geom);
       if (!keyGeom) continue;
       const cx = (keyGeom.centerPct / 100) * width;
       const keyPxW = (keyGeom.widthPct / 100) * width;
-      const rad = Math.max(20, keyPxW * 1.45);
-      const spr = getPlumeSprite(hk.rgb);
-      if (spr) {
-        ctx.globalAlpha = light ? 0.34 : 0.56;
-        const wide = keyPxW * (keyGeom.isBlack ? 1.45 : 1.08);
-        const h = Math.min(height * 0.62, 130);
-        ctx.drawImage(spr, cx - wide / 2, hitlineY - h, wide, h);
-      }
-      ctx.globalAlpha = light ? 0.65 : 0.92;
+      const rad = Math.max(22, keyPxW * 1.55);
+      ctx.globalAlpha = 0.92;
       const bloom = ctx.createRadialGradient(cx, hitlineY, 0, cx, hitlineY, rad);
-      bloom.addColorStop(0, "rgba(255,248,236,0.95)");
-      bloom.addColorStop(0.24, `rgba(${hk.rgb},0.65)`);
+      bloom.addColorStop(0, "rgba(255,250,238,0.96)");
+      bloom.addColorStop(0.26, `rgba(${hk.rgb},0.64)`);
       bloom.addColorStop(1, `rgba(${hk.rgb},0)`);
       ctx.fillStyle = bloom;
-      ctx.fillRect(cx - rad, hitlineY - rad, rad * 2, rad * 1.2);
+      ctx.fillRect(cx - rad, hitlineY - rad, rad * 2, rad * 1.15);
     }
     ctx.restore();
 
-    // 3. Falling Note Waterfall (Farthest -> Nearest so active target renders crisply in front)
+    // 3. Collect Visible Falling Note Bars & Active Center-Key Glow Laser Spans
     const steps = snap.steps || [];
     const activeTargetIdx = (playback && playback.mode === "steps") ? playback.stepIdx : snap.tutorIdx;
     const baseIdx = Math.floor(visualStepPos);
     const maxStepIdx = isSongPlayback ? (steps.length - 1) : Math.min(steps.length - 1, baseIdx + visibleSteps + 1);
     const minStepIdx = isSongPlayback ? 0 : Math.max(0, baseIdx);
 
-    // Gentle breathing pulse for waiting target note (calms after BREATH_WINDOW_MS)
     const targetAge = Math.max(0, now - lastTargetChangeTs);
     const breathPhase = isSongPlayback
       ? 0.65
@@ -481,8 +471,9 @@ export function createCascadeEngine() {
     const isWrongNow = !isSongPlayback && wrongFlashUntil > now;
     const wrongShakeX = isWrongNow ? Math.sin(((wrongFlashUntil - now) / 240) * Math.PI * 4) * 5.5 : 0;
 
-    // Collect contact rail highlights to draw in Pass 4
     const railHighlights = [];
+    const pendingBars = [];
+    const activeKeyMidis = new Set();
 
     for (let idx = maxStepIdx; idx >= minStepIdx; idx--) {
       const st = steps[idx];
@@ -519,7 +510,6 @@ export function createCascadeEngine() {
 
         let rect;
         let isCurrent;
-        let approachDist;
         if (isSongPlayback) {
           if (beatDelta + Math.max(0.28, dur) <= 0) continue;
           rect = computeSongPlaybackBarRect({
@@ -531,7 +521,6 @@ export function createCascadeEngine() {
             pxPerBeat
           });
           isCurrent = rect.isSounding;
-          approachDist = Math.max(0, beatDelta);
         } else {
           rect = computeCascadeBarRect({
             keyGeom,
@@ -543,50 +532,99 @@ export function createCascadeEngine() {
             isSong
           });
           isCurrent = idx === activeTargetIdx;
-          approachDist = Math.max(0, offsetSteps);
         }
         if (rect.alpha <= 0.01) continue;
 
-        const drawX = rect.x + (isCurrent ? wrongShakeX : 0);
-        const drawCenterX = rect.centerX + (isCurrent ? wrongShakeX : 0);
+        if (isCurrent) activeKeyMidis.add(keyGeom.midi);
+        pendingBars.push({ idx, st, fg, keyGeom, color, rgb, rect, isCurrent });
+      }
+    }
 
-        // 3a. Luminous vertical lane wash & key-impact radial bloom for active / approaching notes
-        if (approachDist <= 2.4) {
-          const proximity = Math.max(0, 1 - approachDist / 2.4);
-          ctx.save();
-          ctx.globalCompositeOperation = blendMode;
+    // 3a. Luminous Straight Vertical Glow Lines from Middle of Active Keys up to Playable Notes
+    const laserSpans = new Map(); // keyGeom.midi -> { cx, topY, rgb, keyPxW }
+    for (const item of pendingBars) {
+      if (!activeKeyMidis.has(item.keyGeom.midi)) continue;
+      const k = item.keyGeom.midi;
+      const noteCenterY = item.rect.y + item.rect.h * 0.5;
+      const prev = laserSpans.get(k);
+      if (!prev) {
+        laserSpans.set(k, {
+          cx: item.rect.centerX,
+          topY: noteCenterY,
+          rgb: item.rgb,
+          keyPxW: (item.keyGeom.widthPct / 100) * width
+        });
+      } else {
+        prev.topY = Math.min(prev.topY, noteCenterY);
+        if (item.isCurrent) prev.rgb = item.rgb;
+      }
+    }
 
-          // Rising soft lane wash from key top up to the falling bar
-          const spr = getPlumeSprite(rgb);
-          if (spr) {
-            const keyPxW = (keyGeom.widthPct / 100) * width;
-            const beamW = keyPxW * (keyGeom.isBlack ? 1.25 : 0.96);
-            const beamH = Math.min(height * 0.86, Math.max(58, (hitlineY - rect.y) + 28));
-            const beamAlpha = isCurrent
-              ? (light ? 0.34 : 0.62) + breathPhase * 0.14
-              : proximity * (light ? 0.14 : 0.28);
-            ctx.globalAlpha = beamAlpha;
-            ctx.drawImage(spr, drawCenterX - beamW / 2, hitlineY - beamH, beamW, beamH);
-          }
+    if (laserSpans.size > 0) {
+      ctx.save();
+      ctx.globalCompositeOperation = blendMode;
+      ctx.lineCap = "round";
 
-          // Warm-white radial Keylight contact bloom on the key seam for the active waiting target
-          if (isCurrent) {
-            const keyPxW = (keyGeom.widthPct / 100) * width;
-            const rad = Math.max(22, keyPxW * (1.35 + breathPhase * 0.25));
-            const bloom = ctx.createRadialGradient(drawCenterX, hitlineY, 0, drawCenterX, hitlineY, rad);
-            bloom.addColorStop(0, `rgba(255,248,234,${light ? 0.72 : 0.94})`);
-            bloom.addColorStop(0.26, `rgba(${rgb},${light ? 0.42 : 0.68})`);
-            bloom.addColorStop(1, `rgba(${rgb},0)`);
-            ctx.globalAlpha = 0.82 + breathPhase * 0.18;
-            ctx.fillStyle = bloom;
-            ctx.fillRect(drawCenterX - rad, hitlineY - rad, rad * 2, rad * 1.15);
-            railHighlights.push({ cx: drawCenterX, w: Math.max(18, keyPxW * 1.3), rgb });
-          }
-          ctx.restore();
-        }
+      for (const ls of laserSpans.values()) {
+        const lx = ls.cx;
+        const topY = Math.max(6, ls.topY);
 
-        // 3b. Keylight Falling Note Bar (Outer soft halo + glossy gradient body + crisp specular rim)
-        ctx.save();
+        // Warm-white radial key-impact contact dome at middle of key
+        const rad = Math.max(24, ls.keyPxW * (1.42 + breathPhase * 0.22));
+        const dome = ctx.createRadialGradient(lx, hitlineY, 0, lx, hitlineY, rad);
+        dome.addColorStop(0, "rgba(255,250,236,0.94)");
+        dome.addColorStop(0.28, `rgba(${ls.rgb},0.62)`);
+        dome.addColorStop(1, `rgba(${ls.rgb},0)`);
+        ctx.globalAlpha = 0.85 + breathPhase * 0.15;
+        ctx.fillStyle = dome;
+        ctx.fillRect(lx - rad, hitlineY - rad, rad * 2, rad * 1.15);
+
+        // Outer soft luminous vertical aura from middle of key up to playable note(s)
+        const auraGrad = ctx.createLinearGradient(0, hitlineY, 0, topY);
+        auraGrad.addColorStop(0, `rgba(${ls.rgb},0.68)`);
+        auraGrad.addColorStop(0.65, `rgba(${ls.rgb},0.42)`);
+        auraGrad.addColorStop(1, `rgba(${ls.rgb},0.18)`);
+        ctx.globalAlpha = 0.85 + breathPhase * 0.15;
+        ctx.strokeStyle = auraGrad;
+        ctx.lineWidth = 7.5;
+        ctx.beginPath();
+        ctx.moveTo(lx, hitlineY);
+        ctx.lineTo(lx, topY);
+        ctx.stroke();
+
+        // Crisp mid glow filament
+        ctx.lineWidth = 3.2;
+        ctx.strokeStyle = `rgba(${ls.rgb},0.88)`;
+        ctx.beginPath();
+        ctx.moveTo(lx, hitlineY);
+        ctx.lineTo(lx, topY);
+        ctx.stroke();
+
+        // Razor-sharp white-hot laser core from key center straight into the playable note
+        const coreGrad = ctx.createLinearGradient(0, hitlineY, 0, topY);
+        coreGrad.addColorStop(0, "rgba(255,252,244,0.98)");
+        coreGrad.addColorStop(0.45, "rgba(255,250,236,0.88)");
+        coreGrad.addColorStop(1, `rgba(${ls.rgb},0.95)`);
+        ctx.lineWidth = 1.45;
+        ctx.strokeStyle = coreGrad;
+        ctx.beginPath();
+        ctx.moveTo(lx, hitlineY);
+        ctx.lineTo(lx, topY);
+        ctx.stroke();
+
+        railHighlights.push({ cx: lx, w: Math.max(18, ls.keyPxW * 1.35), rgb: ls.rgb });
+      }
+      ctx.restore();
+    }
+
+    // 3b. Render Falling Note Bars cleanly on top of the Center-Key Strings
+    for (const item of pendingBars) {
+      const { idx, st, fg, rgb, rect, isCurrent } = item;
+      const drawX = rect.x + (isCurrent ? wrongShakeX : 0);
+      const drawCenterX = rect.centerX + (isCurrent ? wrongShakeX : 0);
+
+      // Keylight Falling Note Bar (Outer soft halo + glossy gradient body + crisp specular rim)
+      ctx.save();
         const barAlpha = isCurrent ? 1 : rect.alpha;
         const bodyColorRgb = isCurrent && isWrongNow ? "255,59,92" : rgb;
 
@@ -652,7 +690,6 @@ export function createCascadeEngine() {
         ctx.restore();
 
         hitboxes.push({ x: drawX, y: rect.y, w: rect.w, h: rect.h, step: st });
-      }
     }
 
     // 4. Key Contact Luminous Hitline Rail

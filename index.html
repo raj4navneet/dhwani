@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Dhwani — Interactive Piano &amp; Music Studio</title>
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
-  <link rel="stylesheet" href="./css/styles.css?v=134" />
+  <link rel="stylesheet" href="./css/styles.css?v=136" />
 </head>
 <body>
   <!-- Gemini Nano Banana 3–inspired Moving Fluid Chromatic-Aberration Background -->
@@ -192,6 +192,16 @@
               <select id="selScaleB" style="max-width:210px;"></select>
             </div>
             <div id="compareSummary" class="small-hint"></div>
+          </div>
+
+          <!-- INTERACTIVE TONNETZ (TONE WEB) DIRECTLY BELOW SEMITONE CIRCLE -->
+          <div class="tonnetz-section">
+            <div class="tonnetz-head">
+              <span class="tonnetz-title">Tonnetz <span class="tonnetz-sub">(Tone Web)</span></span>
+              <span class="tonnetz-axes" title="Horizontal = Perfect 5th (P5) · Up-Right = Major 3rd (M3) · Down-Right = Minor 3rd (m3) · △ Major · ▽ Minor">P5 → · M3 ↗ · m3 ↘</span>
+            </div>
+            <svg id="tonnetzSvg" class="tonnetz-svg" viewBox="-146 -80 292 160" role="img" aria-label="Interactive Euler Tonnetz harmonic tone web"></svg>
+            <div id="tonnetzCaption" class="tonnetz-caption">Centered on <strong>C</strong> • Click any △ Major or ▽ Minor</div>
           </div>
         </section>
 
@@ -814,6 +824,6 @@
 
   <div id="badgeUnlockBanner" class="badge-unlock-banner" role="status" aria-live="polite"></div>
   <div id="toast" class="toast"></div>
-  <script type="module" src="./js/main.js?v=135"></script>
+  <script type="module" src="./js/main.js?v=136"></script>
 </body>
 </html>
