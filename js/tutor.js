@@ -60,6 +60,7 @@ export function stopDemoPlayback() {
   state.demoTimers.forEach(clearTimeout);
   state.demoTimers = [];
   demoPlaying = false;
+  cascadeEngine.stopPlayback();
   const btn = typeof document !== "undefined" ? document.getElementById("btnDemo") : null;
   if (btn) {
     btn.classList.remove("btn-active");
@@ -1209,7 +1210,9 @@ export function notifyTutorSustainRelease() {
 
 export function evaluateTutorInput(playedMidi) {
   // 1. Spotless Auto-Hand Detection (Left 2 octaves = LH, Right 2 octaves = RH, bi-manual = Both)
-  if (state.handMode === "auto") {
+  // Never wipe an active mid-song run via auto-hand switch (e.g. during 8-note RH pickup before LH enters!)
+  const protectMidSong = state.practiceMode === "song" && state.tutorIdx > 0;
+  if (state.handMode === "auto" && !protectMidSong) {
     const curStepBefore = state.tutorSteps[state.tutorIdx];
     const det = handDetector.noteOn(playedMidi, {
       isRunInProgress: state.tutorIdx > 0,
@@ -1461,58 +1464,97 @@ export function playDemo() {
 
   const msPerBeat = 60000 / Math.max(20, state.bpm);
 
-  // Authentic score-timed humanized playback for Real Songs / Practice Pieces
+  // Authentic score-timed humanized playback + 60fps continuous Keylight Cascade scroll for Songs
   if (state.practiceMode === "song") {
     const piece = getPieceMeta(state.pieceId);
-    if (!piece || !Array.isArray(piece.events) || piece.events.length === 0) {
+    const steps = state.tutorSteps;
+    if (!piece || !Array.isArray(steps) || steps.length === 0) {
       stopDemoPlayback();
       return;
     }
     const beatsPerBar = parseInt(String(piece.timeSig || "4/4").split("/")[0], 10) || 4;
-    const playEvents = (state.handMode === "auto" || state.hand === "both")
-      ? piece.events
-      : piece.events.filter(ev => ev.hand === state.hand);
-    const activeEvents = playEvents.length > 0 ? playEvents : piece.events;
-    const sorted = [...activeEvents].sort((a, b) => (a.beat - b.beat) || (a.midi - b.midi));
+    const startStepIdx = (state.tutorIdx >= 0 && state.tutorIdx < steps.length - 1) ? state.tutorIdx : 0;
+    const baseBeat = steps[startStepIdx]?.beat ?? 0;
+    const lastStep = steps[steps.length - 1];
+    const endBeat = (lastStep?.beat ?? 0) + (lastStep?.dur || 1);
+
+    // Kick off smooth 60fps beat-synchronized Cascade waterfall scrolling!
+    cascadeEngine.startPlayback({ mode: "song", startBeat: baseBeat, msPerBeat, endBeat });
+
     let maxEndMs = 0;
+    for (let sIdx = startStepIdx; sIdx < steps.length; sIdx++) {
+      const st = steps[sIdx];
+      const relBeats = Math.max(0, (st.beat ?? 0) - baseBeat);
+      const startMs = Math.round(relBeats * msPerBeat);
 
-    sorted.forEach((ev, idx) => {
-      const startMs = Math.round(ev.beat * msPerBeat);
-      const rawDurMs = Math.max(160, Math.round((ev.dur || 1) * msPerBeat * 0.94));
-      const sameBeatEvents = sorted.filter(x => Math.abs(x.beat - ev.beat) <= 0.04);
-      const chordIdx = sameBeatEvents.indexOf(ev);
-      const h = humanizeNote({
-        midi: ev.midi,
-        stepIndex: idx,
-        totalSteps: sorted.length,
-        beatInBar: ev.beat % beatsPerBar,
-        beatsPerBar,
-        hand: ev.hand,
-        chordIndex: Math.max(0, chordIdx),
-        chordSize: sameBeatEvents.length,
-        isCadence: idx >= sorted.length - 2,
-        presetId: state.humanizePreset
+      // Sync active step, progress bar, and target keys as each beat arrives
+      const syncTimer = setTimeout(() => {
+        if (!demoPlaying) return;
+        state.tutorIdx = sIdx;
+        renderTutorHeaderStats();
+        applyKeyFingersAndTarget();
+        updateTutorPrompt();
+      }, startMs);
+      state.demoTimers.push(syncTimer);
+
+      st.notes.forEach((midi, j) => {
+        const fg = st.fingers?.[j];
+        const voiceDurBeats = fg?.dur || st.dur || 1;
+        const rawDurMs = Math.max(160, Math.round(voiceDurBeats * msPerBeat * 0.94));
+        const h = humanizeNote({
+          midi,
+          stepIndex: sIdx,
+          totalSteps: steps.length,
+          beatInBar: (st.beat || 0) % beatsPerBar,
+          beatsPerBar,
+          hand: fg ? fg.hand : (midi < 60 ? "lh" : "rh"),
+          chordIndex: j,
+          chordSize: st.notes.length,
+          isCadence: sIdx >= steps.length - 2,
+          presetId: state.humanizePreset
+        });
+        const durMs = Math.max(150, Math.round(rawDurMs * h.durationScale));
+        const fireAt = startMs + h.delayMs;
+        maxEndMs = Math.max(maxEndMs, fireAt + durMs);
+        const t = setTimeout(() => {
+          if (demoPlaying) tutorCbs.onTriggerTimedNote(midi, durMs, h.velocity);
+        }, fireAt);
+        state.demoTimers.push(t);
       });
-      const durMs = Math.max(150, Math.round(rawDurMs * h.durationScale));
-      const fireAt = startMs + h.delayMs;
-      maxEndMs = Math.max(maxEndMs, fireAt + durMs);
-      const t = setTimeout(() => {
-        tutorCbs.onTriggerTimedNote(ev.midi, durMs, h.velocity);
-      }, fireAt);
-      state.demoTimers.push(t);
-    });
+    }
 
-    state.demoTimers.push(setTimeout(() => stopDemoPlayback(), maxEndMs + 140));
+    state.demoTimers.push(setTimeout(() => {
+      stopDemoPlayback();
+      state.tutorIdx = 0;
+      renderTutorStage();
+      renderTutorHeaderStats();
+      applyKeyFingersAndTarget();
+      updateTutorPrompt();
+    }, maxEndMs + 180));
     return;
   }
 
-  // Humanized Demo for Scales, Chords & Arpeggios
+  // Humanized Demo + synchronized Cascade gliding for Scales, Chords & Arpeggios
   const stepMs = Math.round(msPerBeat * (state.practiceMode === "chord" ? 1.15 : 0.55));
   const total = state.tutorSteps.length;
   let maxEndMs = 0;
 
+  if (total > 0) {
+    cascadeEngine.startPlayback({ mode: "steps", stepIdx: 0 });
+  }
+
   state.tutorSteps.forEach((st, idx) => {
     const isCadence = idx === total - 1;
+    const stepFireAt = idx * stepMs;
+    state.demoTimers.push(setTimeout(() => {
+      if (!demoPlaying) return;
+      state.tutorIdx = idx;
+      cascadeEngine.setPlaybackStep(idx);
+      renderTutorHeaderStats();
+      applyKeyFingersAndTarget();
+      updateTutorPrompt();
+    }, stepFireAt));
+
     st.notes.forEach((m, j) => {
       const h = humanizeNote({
         midi: m,
@@ -1527,16 +1569,23 @@ export function playDemo() {
       });
       const baseDur = stepMs * (isCadence ? 1.35 : 0.92);
       const durMs = Math.max(140, Math.round(baseDur * h.durationScale));
-      const fireAt = idx * stepMs + h.delayMs;
+      const fireAt = stepFireAt + h.delayMs;
       maxEndMs = Math.max(maxEndMs, fireAt + durMs);
       const t = setTimeout(() => {
-        tutorCbs.onTriggerTimedNote(m, durMs, h.velocity);
+        if (demoPlaying) tutorCbs.onTriggerTimedNote(m, durMs, h.velocity);
       }, fireAt);
       state.demoTimers.push(t);
     });
   });
 
-  state.demoTimers.push(setTimeout(() => stopDemoPlayback(), maxEndMs + 120));
+  state.demoTimers.push(setTimeout(() => {
+    stopDemoPlayback();
+    state.tutorIdx = 0;
+    renderTutorStage();
+    renderTutorHeaderStats();
+    applyKeyFingersAndTarget();
+    updateTutorPrompt();
+  }, maxEndMs + 160));
 }
 
 const MELODY_PATTERN = [
@@ -1553,6 +1602,7 @@ export function stopMelodyLoop() {
   clearTimeout(state.loopTimer);
   loopVoiceTimers.forEach(clearTimeout);
   loopVoiceTimers = [];
+  cascadeEngine.stopPlayback();
   const btn = typeof document !== "undefined" ? document.getElementById("btnMelodyLoop") : null;
   if (btn) {
     btn.classList.remove("btn-active");
@@ -1568,18 +1618,21 @@ export function toggleMelodyLoop() {
   }
   stopDemoPlayback();
   state.loopRunning = true;
-  state.loopStep = 0;
+  state.loopStep = (state.practiceMode === "song" && state.tutorIdx > 0 && state.tutorIdx < state.tutorSteps.length)
+    ? state.tutorIdx
+    : 0;
   if (btn) {
     btn.classList.add("btn-active");
     btn.textContent = "■ Stop";
   }
 
   let beatCursor = 0;
+  let startedSongLoopScroll = false;
   const next = () => {
     if (!state.loopRunning) return;
     const msPerBeat = 60000 / Math.max(20, state.bpm);
 
-    // In Song mode, loop the active practice piece's grouped steps with per-voice duration & humanized dynamics!
+    // In Song mode, loop the active practice piece with continuous 60fps Keylight Cascade scrolling!
     if (state.practiceMode === "song" && state.tutorSteps.length > 0) {
       const piece = getPieceMeta(state.pieceId);
       const beatsPerBar = parseInt(String(piece?.timeSig || "4/4").split("/")[0], 10) || 4;
@@ -1590,6 +1643,23 @@ export function toggleMelodyLoop() {
         ? Math.max(0.25, (nxt.beat ?? 0) - (cur.beat ?? 0))
         : Math.max(1.5, cur.dur || 2);
       const stepWaitMs = Math.round(gapBeats * msPerBeat);
+
+      // Anchor / re-sync continuous beat scroll at loop start or on wrap-around to step 0
+      if (!startedSongLoopScroll || idx === 0) {
+        startedSongLoopScroll = true;
+        const lastSt = state.tutorSteps[state.tutorSteps.length - 1];
+        cascadeEngine.startPlayback({
+          mode: "song",
+          startBeat: cur.beat ?? 0,
+          msPerBeat,
+          endBeat: (lastSt?.beat ?? 0) + (lastSt?.dur || 1)
+        });
+      }
+
+      state.tutorIdx = idx;
+      renderTutorHeaderStats();
+      applyKeyFingersAndTarget();
+      updateTutorPrompt();
 
       cur.notes.forEach((m, j) => {
         const fg = cur.fingers[j];

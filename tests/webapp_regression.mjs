@@ -883,7 +883,7 @@ async function testV3Modules() {
   // 8. Keylight-Style Cascade Engine pure geometry & color tests
   const {
     hexToRgbTuple, resolveCascadeNoteColor,
-    mapMidiToCascadeGeometry, computeCascadeBarRect
+    mapMidiToCascadeGeometry, computeCascadeBarRect, computeSongPlaybackBarRect
   } = await import("../js/cascade.js");
   assert.equal(hexToRgbTuple("#68a8ff"), "104,168,255");
   assert.equal(hexToRgbTuple("#fff"), "255,255,255");
@@ -899,6 +899,14 @@ async function testV3Modules() {
   assert.ok(bar0.w >= 8 && bar0.h >= 26, "Cascade bar must have legible dimensions");
   assert.ok(barHold.isHold && barHold.h > bar0.h, "Hold bars in Song mode must be taller than regular notes");
   assert.ok(Math.abs(bar0.centerX - (c4Geom.centerPct / 100) * 900) < 0.01, "Cascade bar must align 1:1 with exact piano key center");
+
+  // Continuous real-beat Song playback scrolling: note approaches hitline then melts smoothly while sounding
+  const songAhead = computeSongPlaybackBarRect({ keyGeom: c4Geom, stageW: 900, stageH: 300, beatDelta: 2.0, durBeats: 2.0, pxPerBeat: 56 });
+  const songSounding = computeSongPlaybackBarRect({ keyGeom: c4Geom, stageW: 900, stageH: 300, beatDelta: -0.5, durBeats: 2.0, pxPerBeat: 56 });
+  assert.equal(songAhead.isSounding, false);
+  assert.equal(songSounding.isSounding, true);
+  assert.ok(songSounding.bottomY > songAhead.bottomY, "Sounding bar must descend to the hitline");
+  assert.ok(songSounding.h < songAhead.h, "Sounding bar must melt smoothly into the key as beatDelta becomes negative");
 
   console.log(`✓ Dhwani v3 module tests passed (${theoryDrills.length} theory drills, Grand Staff notation, 5 geometric badge types & pedagogy tiers, 1:1 Cascade-Key geometry, Both-Hands L1/L2 x R1/R2 octave switching, Live Chord Auto-Switch detection, Session State Persistence, Keylight Optical Cascade)`);
 }

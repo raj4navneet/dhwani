@@ -74,6 +74,36 @@ export function computeCascadeBarRect({
   return { x, y, w, h, centerX, bottomY, radius, alpha, isHold };
 }
 
+export function computeSongPlaybackBarRect({
+  keyGeom,
+  stageW,
+  stageH,
+  beatDelta,
+  durBeats = 0.8,
+  pxPerBeat = 58
+}) {
+  const hitlineY = Math.max(24, stageH - 4);
+  const centerX = (keyGeom.centerPct / 100) * stageW;
+  const keyPxW = (keyGeom.widthPct / 100) * stageW;
+  const w = Math.max(8, keyPxW * (keyGeom.isBlack ? 0.64 : 0.52));
+  const effDur = Math.max(0.28, durBeats);
+  const rawBottomY = hitlineY - beatDelta * pxPerBeat;
+  const rawTopY = hitlineY - (beatDelta + effDur) * pxPerBeat;
+  const bottomY = Math.min(hitlineY, rawBottomY);
+  const topY = Math.min(bottomY - 6, rawTopY);
+  const h = Math.max(6, bottomY - topY);
+  const x = centerX - w / 2;
+  const isHold = durBeats >= 1.5;
+  const radius = Math.min(w * 0.48, isHold ? 8 : 9);
+
+  const topFadeZone = Math.max(28, stageH * 0.22);
+  const visibility = bottomY <= 0 ? 0 : Math.max(0, Math.min(1, bottomY / topFadeZone));
+  const isSounding = beatDelta <= 0.06 && (beatDelta + effDur) > 0;
+  const alpha = isSounding ? 1 : visibility * Math.max(0.45, 1 - Math.max(0, beatDelta) * 0.08);
+
+  return { x, y: topY, w, h, centerX, bottomY, radius, alpha, isHold, isSounding };
+}
+
 export function createCascadeEngine() {
   let stageEl = null;
   let canvas = null;
@@ -96,6 +126,7 @@ export function createCascadeEngine() {
 
   // Smooth motion & interactive effects state
   let visualStepPos = 0;
+  let playback = null; // null | { mode: "song", startBeat, startTs, msPerBeat, endBeat } | { mode: "steps", stepIdx }
   let lastTargetChangeTs = 0;
   let wrongFlashUntil = 0;
   let holdState = { stepIdx: -1, pct: 0 };
@@ -243,7 +274,10 @@ export function createCascadeEngine() {
     }
     if (typeof ResizeObserver !== "undefined") {
       resizeObserver = new ResizeObserver(() => {
-        if (resize()) paint(nowMs());
+        if (resize()) {
+          paint(nowMs());
+          if (hasActiveMotion(nowMs())) wake();
+        }
       });
       resizeObserver.observe(stageEl);
     }
@@ -259,6 +293,7 @@ export function createCascadeEngine() {
   }
 
   function hasActiveMotion(now) {
+    if (playback !== null) return true;
     const targetIdx = Math.min(snap.tutorIdx, Math.max(0, snap.steps.length - 1));
     if (Math.abs(visualStepPos - targetIdx) > 0.0025) return true;
     if (plumes.length > 0) return true;
@@ -277,11 +312,13 @@ export function createCascadeEngine() {
     const dt = Math.min(0.05, Math.max(0.001, (ts - lastFrameTs) / 1000));
     lastFrameTs = ts;
 
-    // Smooth critically-damped glide toward target step index
-    const targetIdx = Math.min(snap.tutorIdx, Math.max(0, snap.steps.length - 1));
-    const diff = targetIdx - visualStepPos;
+    // Smooth critically-damped glide toward target step index (Wait Mode or step playback)
+    const desiredIdx = (playback && playback.mode === "steps")
+      ? Math.min(playback.stepIdx, Math.max(0, snap.steps.length - 1))
+      : Math.min(snap.tutorIdx, Math.max(0, snap.steps.length - 1));
+    const diff = desiredIdx - visualStepPos;
     if (Math.abs(diff) > 2.6 || Math.abs(diff) < 0.002) {
-      visualStepPos = targetIdx;
+      visualStepPos = desiredIdx;
     } else {
       const alpha = 1 - Math.exp(-dt / 0.058);
       visualStepPos += diff * alpha;
@@ -333,12 +370,22 @@ export function createCascadeEngine() {
       ctx.stroke();
     }
 
-    // Subtle horizontal beat/step guide lines that glide with visualStepPos
-    const frac = visualStepPos - Math.floor(visualStepPos);
-    ctx.strokeStyle = "rgba(255,255,255,0.035)";
+    const isSongPlayback = Boolean(playback && playback.mode === "song" && isSong);
+    const aheadBeats = 4.6;
+    const pxPerBeat = Math.max(40, Math.min(82, (height - 20) / aheadBeats));
+    const playBeat = isSongPlayback
+      ? playback.startBeat + Math.max(0, (now - playback.startTs) / Math.max(120, playback.msPerBeat))
+      : 0;
+
+    // Subtle horizontal beat/step guide lines that glide with playBeat or visualStepPos
+    const gridSpacing = isSongPlayback ? pxPerBeat : stepSpacing;
+    const gridPos = isSongPlayback ? playBeat : visualStepPos;
+    const frac = gridPos - Math.floor(gridPos);
+    const gridCount = Math.ceil(height / Math.max(24, gridSpacing)) + 1;
+    ctx.strokeStyle = "rgba(255,255,255,0.038)";
     ctx.lineWidth = 1;
-    for (let k = 1; k <= visibleSteps + 1; k++) {
-      const gy = hitlineY - (k - frac) * stepSpacing;
+    for (let k = 1; k <= gridCount; k++) {
+      const gy = hitlineY - (k - frac) * gridSpacing;
       if (gy <= 8 || gy >= hitlineY - 4) continue;
       ctx.beginPath();
       ctx.moveTo(0, Math.round(gy) + 0.5);
@@ -419,16 +466,19 @@ export function createCascadeEngine() {
 
     // 3. Falling Note Waterfall (Farthest -> Nearest so active target renders crisply in front)
     const steps = snap.steps || [];
+    const activeTargetIdx = (playback && playback.mode === "steps") ? playback.stepIdx : snap.tutorIdx;
     const baseIdx = Math.floor(visualStepPos);
-    const maxStepIdx = Math.min(steps.length - 1, baseIdx + visibleSteps + 1);
-    const minStepIdx = Math.max(0, baseIdx);
+    const maxStepIdx = isSongPlayback ? (steps.length - 1) : Math.min(steps.length - 1, baseIdx + visibleSteps + 1);
+    const minStepIdx = isSongPlayback ? 0 : Math.max(0, baseIdx);
 
     // Gentle breathing pulse for waiting target note (calms after BREATH_WINDOW_MS)
     const targetAge = Math.max(0, now - lastTargetChangeTs);
-    const breathPhase = targetAge < BREATH_WINDOW_MS
-      ? 0.5 - 0.5 * Math.cos((targetAge / 1550) * Math.PI * 2)
-      : 0.45;
-    const isWrongNow = wrongFlashUntil > now;
+    const breathPhase = isSongPlayback
+      ? 0.65
+      : (targetAge < BREATH_WINDOW_MS
+        ? 0.5 - 0.5 * Math.cos((targetAge / 1550) * Math.PI * 2)
+        : 0.45);
+    const isWrongNow = !isSongPlayback && wrongFlashUntil > now;
     const wrongShakeX = isWrongNow ? Math.sin(((wrongFlashUntil - now) / 240) * Math.PI * 4) * 5.5 : 0;
 
     // Collect contact rail highlights to draw in Pass 4
@@ -437,10 +487,19 @@ export function createCascadeEngine() {
     for (let idx = maxStepIdx; idx >= minStepIdx; idx--) {
       const st = steps[idx];
       if (!st) continue;
-      const offsetSteps = idx - visualStepPos;
-      if (offsetSteps < -0.55 || offsetSteps > visibleSteps + 1.2) continue;
 
-      const isCurrent = idx === snap.tutorIdx;
+      let offsetSteps = 0;
+      let beatDelta = 0;
+      if (isSongPlayback) {
+        const stBeat = typeof st.beat === "number" ? st.beat : idx;
+        beatDelta = stBeat - playBeat;
+        const maxVoiceDur = Math.max(0.35, st.dur || 1);
+        if (beatDelta > aheadBeats + 0.6 || (beatDelta + maxVoiceDur) <= 0) continue;
+      } else {
+        offsetSteps = idx - visualStepPos;
+        if (offsetSteps < -0.55 || offsetSteps > visibleSteps + 1.2) continue;
+      }
+
       const uniqueFingers = st.fingers && st.fingers.length > 0
         ? st.fingers
         : st.notes.map(m => ({ midi: m, f: "", hand: m < 60 ? "lh" : "rh", dur: st.dur || 1 }));
@@ -457,23 +516,43 @@ export function createCascadeEngine() {
         });
         const rgb = hexToRgbTuple(color);
         const dur = fg.dur || st.dur || 0.8;
-        const rect = computeCascadeBarRect({
-          keyGeom,
-          stageW: width,
-          stageH: height,
-          offsetSteps: Math.max(0, offsetSteps),
-          stepSpacingPx: stepSpacing,
-          durBeats: dur,
-          isSong
-        });
+
+        let rect;
+        let isCurrent;
+        let approachDist;
+        if (isSongPlayback) {
+          if (beatDelta + Math.max(0.28, dur) <= 0) continue;
+          rect = computeSongPlaybackBarRect({
+            keyGeom,
+            stageW: width,
+            stageH: height,
+            beatDelta,
+            durBeats: dur,
+            pxPerBeat
+          });
+          isCurrent = rect.isSounding;
+          approachDist = Math.max(0, beatDelta);
+        } else {
+          rect = computeCascadeBarRect({
+            keyGeom,
+            stageW: width,
+            stageH: height,
+            offsetSteps: Math.max(0, offsetSteps),
+            stepSpacingPx: stepSpacing,
+            durBeats: dur,
+            isSong
+          });
+          isCurrent = idx === activeTargetIdx;
+          approachDist = Math.max(0, offsetSteps);
+        }
         if (rect.alpha <= 0.01) continue;
 
         const drawX = rect.x + (isCurrent ? wrongShakeX : 0);
         const drawCenterX = rect.centerX + (isCurrent ? wrongShakeX : 0);
 
         // 3a. Luminous vertical lane wash & key-impact radial bloom for active / approaching notes
-        if (offsetSteps <= 2.4) {
-          const proximity = Math.max(0, 1 - Math.max(0, offsetSteps) / 2.4);
+        if (approachDist <= 2.4) {
+          const proximity = Math.max(0, 1 - approachDist / 2.4);
           ctx.save();
           ctx.globalCompositeOperation = blendMode;
 
@@ -701,8 +780,56 @@ export function createCascadeEngine() {
       wake();
     },
 
+    startPlayback(opts = {}) {
+      const now = nowMs();
+      if (opts.mode === "song") {
+        playback = {
+          mode: "song",
+          startBeat: Number.isFinite(opts.startBeat) ? opts.startBeat : 0,
+          startTs: now,
+          msPerBeat: Math.max(120, Number(opts.msPerBeat) || 700),
+          endBeat: Number.isFinite(opts.endBeat) ? opts.endBeat : 0
+        };
+      } else {
+        const idx = Math.max(0, Number(opts.stepIdx) || 0);
+        playback = { mode: "steps", stepIdx: idx };
+        visualStepPos = idx;
+      }
+      if (ctx) {
+        resize();
+        paint(now);
+        wake();
+      }
+    },
+
+    setPlaybackStep(stepIdx) {
+      const idx = Math.max(0, Math.min(Math.max(0, snap.steps.length - 1), Number(stepIdx) || 0));
+      if (!playback || playback.mode !== "steps") {
+        playback = { mode: "steps", stepIdx: idx };
+      } else {
+        playback.stepIdx = idx;
+      }
+      lastTargetChangeTs = nowMs();
+      if (ctx) wake();
+    },
+
+    stopPlayback() {
+      if (playback === null) return;
+      playback = null;
+      visualStepPos = Math.min(snap.tutorIdx, Math.max(0, snap.steps.length - 1));
+      lastTargetChangeTs = nowMs();
+      if (ctx) {
+        resize();
+        paint(nowMs());
+        wake();
+      }
+    },
+
     refreshTheme() {
-      if (ctx && resize()) paint(nowMs());
+      if (ctx && resize()) {
+        paint(nowMs());
+        if (hasActiveMotion(nowMs())) wake();
+      }
     }
   };
 }

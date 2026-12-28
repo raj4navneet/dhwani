@@ -1874,6 +1874,10 @@ function switchView(view) {
   state.activeView = view;
   document.querySelectorAll(".nav-tab").forEach(b => b.classList.toggle("active", b.dataset.view === view));
   document.querySelectorAll(".view-panel").forEach(p => p.classList.toggle("active", p.id === `view-${view}`));
+  if (view === "practice") {
+    renderTutorStage();
+    refreshCascadeTheme();
+  }
   if (view === "library") renderLibrary();
   if (view === "progress") renderProgressView();
   if (view === "settings") switchSettingsSection(state.settingsSection || "hardware");
