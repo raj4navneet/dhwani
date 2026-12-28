@@ -11,11 +11,50 @@ let tonnetzCbs = {
 };
 
 // Persistent cylindrical rotation & latched musical trail (stays highlighted until manually cleared!)
+export const TONNETZ_STEP_ANGLE_DEG = 30;                  // 12 exact 30° columns around 360° cylinder
+export const TONNETZ_STEP_ANGLE_RAD = Math.PI / 6;         // 30° in radians
+export const TONNETZ_VISIBLE_HALF_DEG = 80;                // ±80° from camera center => 160° total visible FOV
+
 let cylinderSpinAngle = 0; // radians
 const latchedPcs = new Set();        // 0..11 pitch classes played since last Clear
 const latchedTriadKeys = new Set();  // "major:<rootPc>" | "minor:<rootPc>"
 const latchedEdgeKeys = new Set();   // "pcA:pcB" sorted pitch-class pairs played together
 let dragBound = false;
+let compassBound = false;
+
+export function normalizeDeg360(deg) {
+  return ((deg % 360) + 360) % 360;
+}
+
+/**
+ * Compute exact camera orientation and visible angular span on the 360° cylinder.
+ * - `centerDeg`: azimuth angle (0°..360°) facing straight toward the viewer (`theta = 0`)
+ * - `spanDeg`: total angular width visualized across the front face (default 160°)
+ * - `startDeg`..`endDeg`: exact degree window visualized around the cylinder
+ */
+export function getTonnetzViewMetrics(spinAngle = 0, visibleHalfDeg = TONNETZ_VISIBLE_HALF_DEG) {
+  const centerDeg = normalizeDeg360((-spinAngle * 180) / Math.PI);
+  const spanDeg = Math.round(visibleHalfDeg * 2);
+  const startDeg = normalizeDeg360(centerDeg - visibleHalfDeg);
+  const endDeg = normalizeDeg360(centerDeg + visibleHalfDeg);
+  const centerRounded = Math.round(centerDeg) % 360;
+  const startRounded = Math.round(startDeg) % 360;
+  const endRounded = Math.round(endDeg) % 360;
+  const dirs = ["Front", "NE", "Right", "SE", "Back", "SW", "Left", "NW"];
+  const dirLabel = dirs[Math.round(centerDeg / 45) % 8];
+
+  return {
+    centerDeg,
+    centerRounded,
+    spanDeg,
+    halfDeg: visibleHalfDeg,
+    startDeg,
+    endDeg,
+    startRounded,
+    endRounded,
+    dirLabel
+  };
+}
 
 export function initTonnetzCallbacks(cbs) {
   tonnetzCbs = { ...tonnetzCbs, ...cbs };
@@ -38,6 +77,11 @@ export function clearTonnetzLatched() {
 
 export function spinTonnetzCylinder(deltaRad) {
   cylinderSpinAngle += deltaRad;
+  renderTonnetz();
+}
+
+export function setTonnetzSpinAngle(rad) {
+  cylinderSpinAngle = Number.isFinite(rad) ? rad : 0;
   renderTonnetz();
 }
 
@@ -101,44 +145,47 @@ export function latchTonnetzTriad(quality, rootPc) {
 /**
  * Build a 90°-rotated Vertical 3D Cylindrical Tonnetz lattice centered on `centerRoot`.
  * - Vertical axis (p, going UP): Perfect 5ths (+7 semitones: Bb -> F -> C -> G -> D)
- * - Circumferential axis (m, wrapping around cylinder): Major 3rds (+4 semitones)
- * - Right-pointing triangles (▷): Major triads {root, root+4, root+7}
- * - Left-pointing triangles  (◁): Minor triads {root, root+3, root+7}
- * Projects nodes onto a vertical 3D cylinder of radius `radius` using x = R*sin(theta), depth z = cos(theta).
+ * - Circumferential axis (m, wrapping around cylinder in exact 30° columns): Major 3rds (+4 semitones)
+ * - Right-pointing isosceles triangles (▷): Major triads {root, root+4, root+7}
+ * - Left-pointing isosceles triangles  (◁): Minor triads {root, root+3, root+7}
+ * Continuous y = -(p + 0.5*m)*dy guarantees strictly equal M3/m3 legs (true isosceles) & jump-free spinning.
  */
 export function buildTonnetzLattice(centerRoot = 0, {
   radius = 128,
-  dy = 62,
-  stepAngle = 0.68,
+  dy = 70,
+  stepAngle = TONNETZ_STEP_ANGLE_RAD,
+  visibleHalfDeg = TONNETZ_VISIBLE_HALF_DEG,
   spinAngle = 0
 } = {}) {
   const root = ((Math.round(centerRoot) % 12) + 12) % 12;
   const centerM = Math.round(-spinAngle / stepAngle);
-  // Keep vertical P5 tier centered around the front column so spinning smoothly stays framed
-  const centerP = Math.round(-0.5 * centerM);
+  const maxVisibleRad = (visibleHalfDeg * Math.PI) / 180;
+  const viewMetrics = getTonnetzViewMetrics(spinAngle, visibleHalfDeg);
 
   const nodeMap = new Map();
   const nodes = [];
 
-  for (let dm = -2; dm <= 2; dm++) {
+  for (let dm = -3; dm <= 3; dm++) {
     const m = centerM + dm;
     const theta = m * stepAngle + spinAngle;
-    // Skip nodes wrapped past the cylinder horizon
-    if (Math.abs(theta) > Math.PI * 0.495) continue;
+    // Skip columns outside the exact visualized angular span (±visibleHalfDeg)
+    if (Math.abs(theta) > maxVisibleRad + 0.001) continue;
     const z = Math.cos(theta);
     const x = radius * Math.sin(theta);
 
-    // 5 vertical Perfect-5th tiers per column, staggered by 0.5*m for equilateral triangular geometry
-    for (let dp = -2; dp <= 2; dp++) {
-      const p = centerP + dp;
-      const y = -((p - centerP) + 0.5 * (m - centerM)) * dy;
-      if (y < -152 || y > 152) continue;
+    // Jump-free vertical placement: y = -(p + 0.5*m)*dy guarantees apex sits at exact vertical midpoint of P5 base
+    const pCenterForCol = Math.round(-0.5 * m);
+    for (let dp = -3; dp <= 3; dp++) {
+      const p = pCenterForCol + dp;
+      const y = -(p + 0.5 * m) * dy;
+      if (y < -146 || y > 146) continue;
 
       const key = `${p},${m}`;
       const pc = ((root + p * 7 + m * 4) % 12 + 12) % 12;
       const scale = 0.72 + 0.28 * Math.max(0, z);
       const node = {
         key, p, m, pc, x, y, z, theta, scale,
+        worldDeg: normalizeDeg360((m * stepAngle * 180) / Math.PI),
         isCenter: p === 0 && m === 0
       };
       nodeMap.set(key, node);
@@ -163,7 +210,7 @@ export function buildTonnetzLattice(centerRoot = 0, {
     addEdge(n, nodeMap.get(`${n.p + 1},${n.m - 1}`), "m3");
   }
 
-  // Build all Major (▷ pointing right) and Minor (◁ pointing left) triad triangles
+  // Build all Major (▷ pointing right) and Minor (◁ pointing left) isosceles triad triangles
   const triangles = [];
   for (const n of nodes) {
     const upP5 = nodeMap.get(`${n.p + 1},${n.m}`);
@@ -208,7 +255,7 @@ export function buildTonnetzLattice(centerRoot = 0, {
   edges.sort((a, b) => a.zAvg - b.zAvg);
   nodes.sort((a, b) => a.z - b.z);
 
-  return { root, nodes, edges, triangles, spinAngle };
+  return { root, nodes, edges, triangles, spinAngle, stepAngle, visibleHalfDeg, viewMetrics };
 }
 
 export function findMatchingTonnetzTriangles(lattice, pitchClassSet) {
@@ -278,6 +325,178 @@ function updateClearButtonUI() {
   btn.disabled = count === 0;
 }
 
+function compassPolar(deg, r) {
+  const rad = ((deg - 90) * Math.PI) / 180;
+  return { x: r * Math.cos(rad), y: r * Math.sin(rad) };
+}
+
+function bindCompassInteraction(compassSvg, resetBtn) {
+  if (compassBound) return;
+  if (!compassSvg || typeof compassSvg.addEventListener !== "function") return;
+  compassBound = true;
+
+  let aiming = false;
+  const aimFromEvent = ev => {
+    const rect = compassSvg.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const dx = ev.clientX - (rect.left + rect.width * 0.5);
+    const dy = ev.clientY - (rect.top + rect.height * 0.5);
+    if (Math.hypot(dx, dy) < 4) {
+      resetTonnetzSpin();
+      return;
+    }
+    const deg = normalizeDeg360((Math.atan2(dy, dx) * 180) / Math.PI + 90);
+    setTonnetzSpinAngle((-deg * Math.PI) / 180);
+  };
+
+  compassSvg.addEventListener("pointerdown", ev => {
+    if (ev.button !== 0) return;
+    ev.stopPropagation();
+    aiming = true;
+    aimFromEvent(ev);
+  });
+  window.addEventListener("pointermove", ev => {
+    if (!aiming) return;
+    aimFromEvent(ev);
+  });
+  window.addEventListener("pointerup", () => {
+    aiming = false;
+  });
+
+  if (resetBtn && typeof resetBtn.addEventListener === "function") {
+    resetBtn.addEventListener("click", ev => {
+      ev.stopPropagation();
+      resetTonnetzSpin();
+    });
+  }
+}
+
+function renderTonnetzCompass(lattice, isLight, rootColor) {
+  if (typeof document === "undefined" || typeof document.createElementNS !== "function") return;
+  const compassSvg = document.getElementById("tonnetzCompassSvg");
+  const resetBtn = document.getElementById("btnTonnetzCompassReset");
+  const headingEl = document.getElementById("tonnetzCompassHeading");
+  const spanEl = document.getElementById("tonnetzCompassSpan");
+  const wrapEl = document.getElementById("tonnetzCompassWrap");
+  if (!compassSvg) return;
+
+  bindCompassInteraction(compassSvg, resetBtn);
+
+  const vm = lattice.viewMetrics || getTonnetzViewMetrics(cylinderSpinAngle);
+  if (headingEl) headingEl.textContent = `${vm.centerRounded}° ${vm.dirLabel}`;
+  if (spanEl) spanEl.textContent = `${vm.spanDeg}° · ${vm.startRounded}°–${vm.endRounded}°`;
+  if (wrapEl) {
+    wrapEl.title = `Viewing ${vm.centerRounded}° (${vm.dirLabel}) · ${vm.spanDeg}° cylinder arc visualized (${vm.startRounded}° to ${vm.endRounded}°) — Click or drag dial to aim; click readout to reset to 0°`;
+  }
+
+  const R = 21;
+  const accent = isLight ? "#0284c7" : "#38bdf8";
+  const ringStroke = isLight ? "rgba(15,23,42,0.22)" : "rgba(255,255,255,0.22)";
+  const tickStroke = isLight ? "rgba(15,23,42,0.24)" : "rgba(255,255,255,0.22)";
+  const lblFill = isLight ? "rgba(15,23,42,0.68)" : "rgba(228,228,231,0.68)";
+  const needleColor = isLight ? "#0f172a" : "#ffffff";
+
+  compassSvg.innerHTML = "";
+
+  // Outer 360° cylinder cross-section ring
+  compassSvg.appendChild(svgEl("circle", {
+    cx: 0, cy: 0, r: R,
+    fill: isLight ? "rgba(15,23,42,0.035)" : "rgba(255,255,255,0.035)",
+    stroke: ringStroke,
+    "stroke-width": 1.1
+  }));
+
+  // 12×30° column tick marks around 360°
+  for (let d = 0; d < 360; d += TONNETZ_STEP_ANGLE_DEG) {
+    const isCardinal = d % 90 === 0;
+    const p1 = compassPolar(d, isCardinal ? R - 3.6 : R - 2.1);
+    const p2 = compassPolar(d, R);
+    compassSvg.appendChild(svgEl("line", {
+      x1: p1.x.toFixed(1), y1: p1.y.toFixed(1),
+      x2: p2.x.toFixed(1), y2: p2.y.toFixed(1),
+      stroke: isCardinal ? ringStroke : tickStroke,
+      "stroke-width": isCardinal ? 1.15 : 0.75
+    }));
+  }
+
+  // Highlighted Visible FOV Sector Wedge (exact spanDeg from startDeg -> endDeg)
+  const pStart = compassPolar(vm.startDeg, R);
+  const pEnd = compassPolar(vm.endDeg, R);
+  const largeArc = vm.spanDeg > 180 ? 1 : 0;
+  const wedgePath = `M 0 0 L ${pStart.x.toFixed(2)} ${pStart.y.toFixed(2)} A ${R} ${R} 0 ${largeArc} 1 ${pEnd.x.toFixed(2)} ${pEnd.y.toFixed(2)} Z`;
+  compassSvg.appendChild(svgEl("path", {
+    d: wedgePath,
+    fill: accent,
+    "fill-opacity": isLight ? 0.24 : 0.26,
+    stroke: accent,
+    "stroke-opacity": 0.62,
+    "stroke-width": 0.85
+  }));
+
+  // Bright outer arc trace along the visualized cylinder surface
+  const arcPath = `M ${pStart.x.toFixed(2)} ${pStart.y.toFixed(2)} A ${R} ${R} 0 ${largeArc} 1 ${pEnd.x.toFixed(2)} ${pEnd.y.toFixed(2)}`;
+  compassSvg.appendChild(svgEl("path", {
+    d: arcPath,
+    fill: "none",
+    stroke: accent,
+    "stroke-width": 2.1,
+    "stroke-linecap": "round"
+  }));
+
+  // Home 0° (Front Tonic) reference dot at 12 o'clock so you never lose your tonic anchor
+  compassSvg.appendChild(svgEl("circle", {
+    cx: 0, cy: -R, r: 2.3,
+    fill: rootColor || "#ff3b5c",
+    stroke: isLight ? "#ffffff" : "#0b0e18",
+    "stroke-width": 0.9
+  }));
+
+  // Viewing Direction Arrow pointing to exact centerDeg
+  const tip = compassPolar(vm.centerDeg, R - 2.2);
+  const wingL = compassPolar(vm.centerDeg - 13, R - 7.8);
+  const wingR = compassPolar(vm.centerDeg + 13, R - 7.8);
+  compassSvg.appendChild(svgEl("line", {
+    x1: 0, y1: 0,
+    x2: tip.x.toFixed(2), y2: tip.y.toFixed(2),
+    stroke: needleColor,
+    "stroke-width": 1.6,
+    "stroke-linecap": "round"
+  }));
+  compassSvg.appendChild(svgEl("polygon", {
+    points: `${tip.x.toFixed(1)},${tip.y.toFixed(1)} ${wingL.x.toFixed(1)},${wingL.y.toFixed(1)} ${wingR.x.toFixed(1)},${wingR.y.toFixed(1)}`,
+    fill: needleColor
+  }));
+  compassSvg.appendChild(svgEl("circle", {
+    cx: 0, cy: 0, r: 2.0,
+    fill: accent,
+    stroke: needleColor,
+    "stroke-width": 0.8
+  }));
+
+  // Compact cardinal degree labels (0°, 90°, 180°, 270°)
+  const cardinals = [
+    { deg: 0, txt: "0°", dy: -1.5 },
+    { deg: 90, txt: "90", dy: 0 },
+    { deg: 180, txt: "180", dy: 1.5 },
+    { deg: 270, txt: "270", dy: 0 }
+  ];
+  for (const c of cardinals) {
+    const pt = compassPolar(c.deg, R + 7.2);
+    const t = svgEl("text", {
+      x: pt.x.toFixed(1),
+      y: (pt.y + c.dy).toFixed(1),
+      "text-anchor": "middle",
+      "dominant-baseline": "central",
+      fill: c.deg === 0 ? (rootColor || accent) : lblFill,
+      "font-size": "6.3",
+      "font-weight": c.deg === 0 ? "800" : "700",
+      "font-family": "var(--mono)"
+    });
+    t.textContent = c.txt;
+    compassSvg.appendChild(t);
+  }
+}
+
 export function renderTonnetz() {
   const svg = typeof document !== "undefined" && typeof document.createElementNS === "function"
     ? document.getElementById("tonnetzSvg")
@@ -294,6 +513,7 @@ export function renderTonnetz() {
   const names = useFlats ? NOTE_FLAT : NOTE_SHARP;
 
   const lattice = buildTonnetzLattice(state.root, { spinAngle: cylinderSpinAngle });
+  renderTonnetzCompass(lattice, isLight, getPitchColor(state.root));
   const relPcs = getActiveRelPcs();
   const activeScalePcs = new Set(relPcs.map(p => (p + state.root) % 12));
   const playingPcs = new Set([...state.playingMidiNotes].map(m => ((m % 12) + 12) % 12));

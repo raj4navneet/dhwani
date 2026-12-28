@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Dhwani — Interactive Piano &amp; Music Studio</title>
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
-  <link rel="stylesheet" href="./css/styles.css?v=138" />
+  <link rel="stylesheet" href="./css/styles.css?v=139" />
 </head>
 <body>
   <!-- Gemini Nano Banana 3–inspired Moving Fluid Chromatic-Aberration Background -->
@@ -201,13 +201,24 @@
                 <span class="tonnetz-title">Tonnetz Cylinder</span>
                 <span class="tonnetz-axes" title="Vertical = Perfect 5th (P5 ↑) · Around Cylinder = Major 3rd (M3 ↗) &amp; Minor 3rd (m3 ↘) · ▷ Major · ◁ Minor">P5 ↑ · M3 ↻</span>
               </div>
+            </div>
+            <div class="tonnetz-toolbar">
               <div class="tonnetz-controls">
-                <button id="btnTonnetzSpinL" class="btn-sm tonnetz-mini-btn" title="Spin Tonnetz cylinder left">◀</button>
-                <button id="btnTonnetzSpinR" class="btn-sm tonnetz-mini-btn" title="Spin Tonnetz cylinder right">▶</button>
+                <button id="btnTonnetzSpinL" class="btn-sm tonnetz-mini-btn" title="Spin Tonnetz cylinder left (30°)">◀</button>
+                <button id="btnTonnetzSpinR" class="btn-sm tonnetz-mini-btn" title="Spin Tonnetz cylinder right (30°)">▶</button>
                 <button id="btnTonnetzClear" class="btn-sm tonnetz-clear-btn" disabled title="Clear latched played notes and chords on the Tonnetz">✕ Clear</button>
               </div>
+              <div id="tonnetzCompassWrap" class="tonnetz-compass-hud" title="Tonnetz Viewing Compass — Drag or click dial to aim; click readout to snap back to 0°">
+                <svg id="tonnetzCompassSvg" class="tonnetz-compass-svg" viewBox="-34 -34 68 68" role="img" aria-label="Tonnetz cylinder viewing direction and visible degree span compass"></svg>
+                <button id="btnTonnetzCompassReset" type="button" class="tonnetz-compass-readout" title="Click to reset view to 0° (Front Tonic)">
+                  <span id="tonnetzCompassHeading" class="tc-heading">0° Front</span>
+                  <span id="tonnetzCompassSpan" class="tc-span">160° · 280°–80°</span>
+                </button>
+              </div>
             </div>
-            <svg id="tonnetzSvg" class="tonnetz-svg" viewBox="-142 -174 284 348" role="img" aria-label="Interactive 3D vertical cylindrical Tonnetz tone web"></svg>
+            <div class="tonnetz-stage">
+              <svg id="tonnetzSvg" class="tonnetz-svg" viewBox="-142 -174 284 348" role="img" aria-label="Interactive 3D vertical cylindrical Tonnetz tone web"></svg>
+            </div>
             <div id="tonnetzCaption" class="tonnetz-caption">▷ Major · ◁ Minor • Drag cylinder to spin</div>
           </div>
         </section>
@@ -827,6 +838,6 @@
 
   <div id="badgeUnlockBanner" class="badge-unlock-banner" role="status" aria-live="polite"></div>
   <div id="toast" class="toast"></div>
-  <script type="module" src="./js/main.js?v=138"></script>
+  <script type="module" src="./js/main.js?v=139"></script>
 </body>
 </html>

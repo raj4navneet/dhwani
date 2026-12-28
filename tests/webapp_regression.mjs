@@ -918,10 +918,11 @@ async function testV3Modules() {
   assert.ok(songSounding.bottomY > songAhead.bottomY, "Sounding bar must descend to the hitline");
   assert.ok(songSounding.h < songAhead.h, "Sounding bar must melt smoothly into the key as beatDelta becomes negative");
 
-  // 9. Interactive 90°-Rotated Vertical 3D Cylindrical Tonnetz + Persistent Latched Trail tests
+  // 9. Interactive 90°-Rotated Vertical 3D Cylindrical Tonnetz + Persistent Latched Trail + Isosceles & Compass tests
   const {
     buildTonnetzLattice, findMatchingTonnetzTriangles,
-    recordTonnetzPlayedNotes, getTonnetzLatchedState, clearTonnetzLatched
+    recordTonnetzPlayedNotes, getTonnetzLatchedState, clearTonnetzLatched,
+    getTonnetzViewMetrics, TONNETZ_VISIBLE_HALF_DEG
   } = await import("../js/tonnetz.js");
   const tonnetzC = buildTonnetzLattice(0, { spinAngle: 0 });
   assert.ok(tonnetzC.nodes.length >= 13, `Expected >=13 visible front-cylinder nodes, got ${tonnetzC.nodes.length}`);
@@ -931,6 +932,34 @@ async function testV3Modules() {
   // Verify 90-degree vertical rotation: Perfect 5th (G=7, p=+1, m=0) sits directly ABOVE C (y < center.y, x === center.x)
   const gAboveC = tonnetzC.nodes.find(n => n.p === 1 && n.m === 0);
   assert.ok(gAboveC && gAboveC.pc === 7 && gAboveC.y < centerNode.y && Math.abs(gAboveC.x - centerNode.x) < 0.01, "P5 axis must run vertically up the cylinder");
+
+  // Verify EVERY triangle on the cylinder is strictly isosceles (equal M3 & m3 legs) with balanced front proportions
+  for (const tri of tonnetzC.triangles) {
+    const [v0, v1, v2] = tri.verts;
+    const legA = Math.hypot(v2.x - v0.x, v2.y - v0.y);
+    const legB = Math.hypot(v2.x - v1.x, v2.y - v1.y);
+    assert.ok(Math.abs(legA - legB) < 0.01, `Triangle ${tri.id} must have equal isosceles legs (${legA.toFixed(2)} vs ${legB.toFixed(2)})`);
+  }
+  const frontMajTri = tonnetzC.triangles.find(t => t.id === "maj_0,0");
+  assert.ok(frontMajTri, "Front center Major triad triangle must exist");
+  const frontBase = Math.hypot(frontMajTri.verts[1].x - frontMajTri.verts[0].x, frontMajTri.verts[1].y - frontMajTri.verts[0].y);
+  const frontLeg = Math.hypot(frontMajTri.verts[2].x - frontMajTri.verts[0].x, frontMajTri.verts[2].y - frontMajTri.verts[0].y);
+  assert.ok(frontLeg / frontBase > 0.92 && frontLeg / frontBase < 1.15, `Front isosceles triangle must have balanced proportions (ratio=${(frontLeg / frontBase).toFixed(2)})`);
+
+  // Verify viewing compass metrics: exact heading, visible angular span, and visualized degree range
+  const vm0 = getTonnetzViewMetrics(0);
+  assert.equal(vm0.centerRounded, 0);
+  assert.equal(vm0.spanDeg, TONNETZ_VISIBLE_HALF_DEG * 2);
+  assert.equal(vm0.startRounded, (360 - TONNETZ_VISIBLE_HALF_DEG) % 360);
+  assert.equal(vm0.endRounded, TONNETZ_VISIBLE_HALF_DEG);
+  const vm90 = getTonnetzViewMetrics(-Math.PI / 2);
+  assert.equal(vm90.centerRounded, 90);
+  assert.equal(vm90.startRounded, 90 - TONNETZ_VISIBLE_HALF_DEG);
+  assert.equal(vm90.endRounded, 90 + TONNETZ_VISIBLE_HALF_DEG);
+  const vm180 = getTonnetzViewMetrics(Math.PI);
+  assert.equal(vm180.centerRounded, 180);
+  assert.equal(vm180.startRounded, 180 - TONNETZ_VISIBLE_HALF_DEG);
+  assert.equal(vm180.endRounded, 180 + TONNETZ_VISIBLE_HALF_DEG);
 
   // Verify cylinder spin rotates x coordinates smoothly
   const spun = buildTonnetzLattice(0, { spinAngle: 0.68 });

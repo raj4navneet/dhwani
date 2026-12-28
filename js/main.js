@@ -30,7 +30,8 @@ import {
 import { initCircleCallbacks, renderCircle } from "./circle.js";
 import {
   initTonnetzCallbacks, renderTonnetz,
-  recordTonnetzPlayedNotes, clearTonnetzLatched, spinTonnetzCylinder
+  recordTonnetzPlayedNotes, clearTonnetzLatched, spinTonnetzCylinder,
+  TONNETZ_STEP_ANGLE_RAD
 } from "./tonnetz.js";
 import {
   initTutorCallbacks, detectLiveChord, detectChordMatch, getCurrentItemDisplayName,
@@ -2195,8 +2196,8 @@ function wireEvents() {
   renderTonnetz();
     scheduleSaveSessionState();
   });
-  document.getElementById("btnTonnetzSpinL")?.addEventListener("click", () => spinTonnetzCylinder(0.68));
-  document.getElementById("btnTonnetzSpinR")?.addEventListener("click", () => spinTonnetzCylinder(-0.68));
+  document.getElementById("btnTonnetzSpinL")?.addEventListener("click", () => spinTonnetzCylinder(TONNETZ_STEP_ANGLE_RAD));
+  document.getElementById("btnTonnetzSpinR")?.addEventListener("click", () => spinTonnetzCylinder(-TONNETZ_STEP_ANGLE_RAD));
   document.getElementById("btnTonnetzClear")?.addEventListener("click", () => {
     clearTonnetzLatched();
     showToast("Cleared latched Tonnetz notes & chords");
