@@ -11,7 +11,8 @@ import { INSTRUMENTS, normalizeTimbreId, startVoice, stopVoice, setChannelBend, 
 import {
   createEmptyProgress, loadBrowserProgress, saveBrowserProgress, restoreFileHandle,
   writeProgressToLinkedFile, startAutoSaveLoop, exportProgressDownload, pickSaveFileLocation,
-  openProgressFile, applyLoadedProgressJson, updateFileSyncUI
+  openProgressFile, applyLoadedProgressJson, updateFileSyncUI,
+  saveSessionState, loadSessionState
 } from "./storage.js";
 import {
   initMidiCallbacks, initHardwareLeaderArbiter, claimHardwareLeader, isHardwareLeader,
@@ -88,6 +89,7 @@ function setLessonLocked(locked, { persist = true, toast = false } = {}) {
   updateLessonLockUI();
   if (persist) {
     try { localStorage.setItem(LESSON_LOCK_STORAGE_KEY, state.lessonLocked ? "1" : "0"); } catch {}
+    scheduleSaveSessionState();
   }
   if (toast) {
     showToast(
@@ -102,6 +104,150 @@ function loadLessonLockPreference() {
   let locked = false;
   try { locked = localStorage.getItem(LESSON_LOCK_STORAGE_KEY) === "1"; } catch {}
   setLessonLocked(locked, { persist: false, toast: false });
+}
+
+/* ================= SESSION STATE REMEMBER & RESTORE ================= */
+let sessionHydrated = false;
+let sessionSaveTimer = null;
+
+function readSessionDomExtras() {
+  return {
+    showFingers: document.getElementById("chkShowFingers")?.checked ?? true,
+    autoBpm: document.getElementById("chkAutoBpm")?.checked ?? false,
+    bpmStep: parseInt(document.getElementById("inpBpmStep")?.value, 10) || 5,
+    bpmMax: parseInt(document.getElementById("inpBpmMax")?.value, 10) || 130
+  };
+}
+
+function flushSessionState() {
+  if (!sessionHydrated) return;
+  if (sessionSaveTimer) {
+    clearTimeout(sessionSaveTimer);
+    sessionSaveTimer = null;
+  }
+  saveSessionState(state, readSessionDomExtras());
+}
+
+function scheduleSaveSessionState() {
+  if (!sessionHydrated) return;
+  if (sessionSaveTimer) clearTimeout(sessionSaveTimer);
+  sessionSaveTimer = setTimeout(() => {
+    sessionSaveTimer = null;
+    saveSessionState(state, readSessionDomExtras());
+  }, 120);
+}
+
+function applyModeControlsVisibility(mode) {
+  document.querySelectorAll("#modeSeg .seg-btn").forEach(b => b.classList.toggle("active", b.dataset.mode === mode));
+  const selScaleA = document.getElementById("selScaleA");
+  if (selScaleA) selScaleA.style.display = (mode === "scale" || mode === "arpeggio") ? "" : "none";
+  const selChordA = document.getElementById("selChordA");
+  if (selChordA) selChordA.style.display = mode === "chord" ? "" : "none";
+  const selInv = document.getElementById("selInversion");
+  if (selInv) selInv.style.display = mode === "chord" ? "" : "none";
+  const selArp = document.getElementById("selArpPattern");
+  if (selArp) selArp.style.display = mode === "arpeggio" ? "" : "none";
+  const selPiece = document.getElementById("selPiece");
+  if (selPiece) selPiece.style.display = mode === "song" ? "" : "none";
+  const selTheory = document.getElementById("selTheoryDrill");
+  if (selTheory) selTheory.style.display = mode === "theory" ? "" : "none";
+  const lblHints = document.getElementById("lblTheoryHints");
+  if (lblHints) lblHints.style.display = mode === "theory" ? "inline-flex" : "none";
+  const selRoot = document.getElementById("selRoot");
+  if (selRoot) selRoot.style.display = (mode === "song" || mode === "theory") ? "none" : "";
+}
+
+function restoreSessionState() {
+  const saved = loadSessionState(library);
+  if (saved) {
+    if (saved.scaleAId) {
+      state.scaleAId = saved.scaleAId;
+      state.scaleAPcs = saved.scaleAPcs ? [...saved.scaleAPcs] : [...getScaleMeta(state.scaleAId).pcs];
+    } else if (saved.scaleAPcs) {
+      state.scaleAPcs = [...saved.scaleAPcs];
+    }
+    if (saved.scaleBId) {
+      state.scaleBId = saved.scaleBId;
+      state.scaleBPcs = [...getScaleMeta(state.scaleBId).pcs];
+    }
+    if (saved.chordAId) state.chordAId = saved.chordAId;
+    if (typeof saved.inversion === "number") state.inversion = saved.inversion;
+    if (saved.arpId) state.arpId = saved.arpId;
+    if (saved.pieceId) state.pieceId = saved.pieceId;
+    if (saved.theoryDrillId) state.theoryDrillId = saved.theoryDrillId;
+    if (typeof saved.theoryHints === "boolean") state.theoryHints = saved.theoryHints;
+    if (typeof saved.root === "number") state.root = saved.root;
+    if (saved.practiceMode) state.practiceMode = saved.practiceMode;
+    if (saved.notationView) state.notationView = saved.notationView;
+    if (saved.handMode) state.handMode = saved.handMode;
+    if (saved.hand) state.hand = saved.hand;
+    if (saved.lhBaseOct) state.lhBaseOct = saved.lhBaseOct;
+    if (saved.rhBaseOct) state.rhBaseOct = saved.rhBaseOct;
+    if (typeof saved.bpm === "number") state.bpm = saved.bpm;
+    if (saved.keyTheme) state.keyTheme = saved.keyTheme;
+    if (saved.keyCount) state.keyCount = saved.keyCount;
+    if (typeof saved.circleCollapsed === "boolean") state.circleCollapsed = saved.circleCollapsed;
+    if (typeof saved.spiderMode === "boolean") state.spiderMode = saved.spiderMode;
+    if (typeof saved.compareOpen === "boolean") state.compareOpen = saved.compareOpen;
+    if (saved.labelMode) state.labelMode = saved.labelMode;
+
+    // Ensure song/theory metadata stays aligned without clobbering saved BPM or notationView
+    if (state.practiceMode === "song") {
+      applyPieceContext(state.pieceId, { syncBpm: false });
+      if (saved.hand) state.hand = saved.hand;
+    } else if (state.practiceMode === "theory") {
+      applyTheoryContext(state.theoryDrillId);
+    }
+
+    // Sync DOM selectors, checkboxes, segmented controls, and panel states
+    const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = String(v); };
+    setVal("selScaleA", state.scaleAId);
+    setVal("selChordA", state.chordAId);
+    setVal("selInversion", state.inversion);
+    setVal("selArpPattern", state.arpId);
+    setVal("selPiece", state.pieceId);
+    setVal("selTheoryDrill", state.theoryDrillId);
+    setVal("selRoot", state.root);
+    setVal("selScaleB", state.scaleBId);
+    setVal("selLabelMode", state.labelMode);
+    setVal("selKeyRange", state.keyCount);
+    setVal("inpBpm", state.bpm);
+
+    const chkHints = document.getElementById("chkTheoryHints");
+    if (chkHints) chkHints.checked = state.theoryHints;
+    const chkFingers = document.getElementById("chkShowFingers");
+    if (chkFingers && typeof saved.showFingers === "boolean") chkFingers.checked = saved.showFingers;
+    const chkAutoBpm = document.getElementById("chkAutoBpm");
+    if (chkAutoBpm && typeof saved.autoBpm === "boolean") chkAutoBpm.checked = saved.autoBpm;
+    if (typeof saved.bpmStep === "number") setVal("inpBpmStep", saved.bpmStep);
+    if (typeof saved.bpmMax === "number") setVal("inpBpmMax", saved.bpmMax);
+
+    applyModeControlsVisibility(state.practiceMode);
+
+    document.querySelectorAll("#viewModeSeg .seg-btn").forEach(x =>
+      x.classList.toggle("active", x.dataset.nview === state.notationView)
+    );
+    document.querySelectorAll("#keyThemeSeg .seg-btn").forEach(x =>
+      x.classList.toggle("active", x.dataset.ktheme === state.keyTheme)
+    );
+    document.getElementById("practiceLayout")?.classList.toggle("circle-collapsed", state.circleCollapsed);
+    document.getElementById("btnToggleCircle")?.classList.toggle("btn-active", !state.circleCollapsed);
+    document.getElementById("compareBox")?.classList.toggle("open", state.compareOpen);
+    document.getElementById("btnCompare")?.classList.toggle("btn-amber", state.compareOpen);
+    document.getElementById("btnSpider")?.classList.toggle("btn-active", state.spiderMode);
+
+    handDetector.reset();
+    handDetector.setDetectedHand(state.hand);
+    updateHandUI();
+
+    // Respect saved lessonLocked if dedicated key was not previously set
+    let hasDedicatedLockKey = false;
+    try { hasDedicatedLockKey = localStorage.getItem(LESSON_LOCK_STORAGE_KEY) !== null; } catch {}
+    if (!hasDedicatedLockKey && typeof saved.lessonLocked === "boolean") {
+      setLessonLocked(saved.lessonLocked, { persist: false, toast: false });
+    }
+  }
+  sessionHydrated = true;
 }
 
 function cancelPendingAutoLessonSwitch() {
@@ -1752,6 +1898,7 @@ function updateHandUI() {
     badge.classList.toggle("is-lh", state.hand === "lh");
     badge.classList.toggle("is-both", state.hand === "both");
   }
+  scheduleSaveSessionState();
 }
 
 function applyPieceContext(pieceId, { syncBpm = true } = {}) {
@@ -1805,6 +1952,7 @@ function setNotationView(nview) {
     x.classList.toggle("active", x.dataset.nview === state.notationView)
   );
   renderTutorStage();
+  scheduleSaveSessionState();
 }
 
 function setPracticeMode(mode) {
@@ -1823,19 +1971,7 @@ function setPracticeMode(mode) {
     );
   }
   resetTutorRun();
-  document.querySelectorAll("#modeSeg .seg-btn").forEach(b => b.classList.toggle("active", b.dataset.mode === mode));
-  document.getElementById("selScaleA").style.display = (mode === "scale" || mode === "arpeggio") ? "" : "none";
-  document.getElementById("selChordA").style.display = mode === "chord" ? "" : "none";
-  document.getElementById("selInversion").style.display = mode === "chord" ? "" : "none";
-  document.getElementById("selArpPattern").style.display = mode === "arpeggio" ? "" : "none";
-  const selPiece = document.getElementById("selPiece");
-  if (selPiece) selPiece.style.display = mode === "song" ? "" : "none";
-  const selTheory = document.getElementById("selTheoryDrill");
-  if (selTheory) selTheory.style.display = mode === "theory" ? "" : "none";
-  const lblHints = document.getElementById("lblTheoryHints");
-  if (lblHints) lblHints.style.display = mode === "theory" ? "inline-flex" : "none";
-  const selRoot = document.getElementById("selRoot");
-  if (selRoot) selRoot.style.display = (mode === "song" || mode === "theory") ? "none" : "";
+  applyModeControlsVisibility(mode);
   renderAll(true, 30);
 }
 
@@ -1853,6 +1989,7 @@ function renderAll(triggerHw = false, debounceMs = 40) {
   buildPianoDOM();
   renderCircle();
   renderLearnBadgePill();
+  scheduleSaveSessionState();
   if (triggerHw && document.getElementById("chkAutoSync")?.checked) {
     scheduleHardwareSync(false, debounceMs);
   }
@@ -1930,6 +2067,7 @@ function wireEvents() {
     buildPianoDOM();
     renderCircle();
     renderTutorStage();
+    scheduleSaveSessionState();
     if (document.getElementById("chkAutoSync")?.checked) scheduleHardwareSync(false, 40);
   }));
 
@@ -1937,6 +2075,7 @@ function wireEvents() {
     state.circleCollapsed = !state.circleCollapsed;
     document.getElementById("practiceLayout")?.classList.toggle("circle-collapsed", state.circleCollapsed);
     e.currentTarget.classList.toggle("btn-active", !state.circleCollapsed);
+    scheduleSaveSessionState();
   });
 
   document.getElementById("learnBadgePill")?.addEventListener("click", () => switchView("progress"));
@@ -1977,6 +2116,7 @@ function wireEvents() {
     state.theoryHints = Boolean(e.target.checked);
     renderTutorStage();
     buildTutorSteps();
+    scheduleSaveSessionState();
   });
   document.getElementById("selScaleB").addEventListener("change", e => {
     state.scaleBId = e.target.value;
@@ -1989,11 +2129,19 @@ function wireEvents() {
     state.rhBaseOct = 60;
     renderAll(true, 30);
   });
-  document.getElementById("selLabelMode").addEventListener("change", e => { state.labelMode = e.target.value; renderCircle(); });
+  document.getElementById("selLabelMode").addEventListener("change", e => {
+    state.labelMode = e.target.value;
+    renderCircle();
+    scheduleSaveSessionState();
+  });
   document.getElementById("inpBpm").addEventListener("change", e => {
     state.bpm = Math.max(20, Math.min(300, parseInt(e.target.value, 10) || 84));
     renderTutorHeaderStats();
+    scheduleSaveSessionState();
   });
+  document.getElementById("chkAutoBpm")?.addEventListener("change", scheduleSaveSessionState);
+  document.getElementById("inpBpmStep")?.addEventListener("change", scheduleSaveSessionState);
+  document.getElementById("inpBpmMax")?.addEventListener("change", scheduleSaveSessionState);
 
   document.getElementById("btnDemo").addEventListener("click", playDemo);
   document.getElementById("btnMelodyLoop").addEventListener("click", toggleMelodyLoop);
@@ -2010,7 +2158,11 @@ function wireEvents() {
   document.getElementById("chkAutoLessonSwitch")?.addEventListener("change", e => {
     setLessonLocked(!e.target.checked, { persist: true, toast: true });
   });
-  document.getElementById("chkShowFingers").addEventListener("change", () => { applyKeyFingersAndTarget(); renderTutorStage(); });
+  document.getElementById("chkShowFingers").addEventListener("change", () => {
+    applyKeyFingersAndTarget();
+    renderTutorStage();
+    scheduleSaveSessionState();
+  });
   document.getElementById("btnRotL").addEventListener("click", () => rotateMode(-1));
   document.getElementById("btnRotR").addEventListener("click", () => rotateMode(1));
   document.getElementById("btnCompare").addEventListener("click", e => {
@@ -2023,6 +2175,7 @@ function wireEvents() {
     state.spiderMode = !state.spiderMode;
     e.currentTarget.classList.toggle("btn-active", state.spiderMode);
     renderCircle();
+    scheduleSaveSessionState();
   });
 
   document.querySelectorAll("#libTypeSeg .seg-btn").forEach(b => b.addEventListener("click", () => {
@@ -2149,6 +2302,7 @@ function wireEvents() {
     buildTutorSteps();
     buildPianoDOM();
     updateFirmwareBanner();
+    scheduleSaveSessionState();
     if (document.getElementById("chkAutoSync")?.checked) scheduleHardwareSync(false, 60);
   });
   document.getElementById("colRoot").addEventListener("input", e => {
@@ -2452,6 +2606,9 @@ async function boot() {
   loadPalettePreference();
   loadDawMidiPreference();
   loadBridgePreferences();
+  restoreSessionState();
+  window.addEventListener("pagehide", flushSessionState);
+  window.addEventListener("beforeunload", flushSessionState);
   renderAll(false);
   renderLibrary();
   renderProgressView();

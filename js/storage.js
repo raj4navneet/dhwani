@@ -1,6 +1,7 @@
-import { state, showToast } from "./state.js";
+import { state, library, showToast } from "./state.js";
 
 const STORAGE_KEY = "dhwani_progress_v1";
+const SESSION_STORAGE_KEY = "dhwani_session_v1";
 const LEGACY_STORAGE_KEY = "roli_semitone_circle_progress_v1";
 const IDB_NAME = "dhwani_fs_db";
 const IDB_STORE = "handles";
@@ -295,3 +296,131 @@ export function updateFileSyncUI(status = "none") {
       : "Auto-saved locally; use Export/Load JSON for file backups.";
   }
 }
+
+/* ================= SESSION STATE PERSISTENCE (REMEMBER LAST LESSON & WORKSPACE) ================= */
+const VALID_PRACTICE_MODES = new Set(["scale", "chord", "arpeggio", "song", "theory"]);
+const VALID_NOTATION_VIEWS = new Set(["cascade", "staff", "steps"]);
+const VALID_HAND_MODES = new Set(["auto", "lh", "rh", "both"]);
+const VALID_HANDS = new Set(["lh", "rh", "both"]);
+const VALID_KEY_THEMES = new Set(["rainbow", "scale", "ebony"]);
+const VALID_LABEL_MODES = new Set(["notes", "solfege", "degrees", "semitones"]);
+const VALID_KEY_COUNTS = new Set([24, 49, 61, 88]);
+
+export function serializeSessionState(currentState = state, domExtras = {}) {
+  return {
+    version: 1,
+    savedAt: new Date().toISOString(),
+    practiceMode: currentState.practiceMode,
+    root: currentState.root,
+    scaleAId: currentState.scaleAId,
+    scaleAPcs: Array.isArray(currentState.scaleAPcs) ? [...currentState.scaleAPcs] : [0, 2, 4, 5, 7, 9, 11],
+    chordAId: currentState.chordAId,
+    inversion: currentState.inversion,
+    arpId: currentState.arpId,
+    pieceId: currentState.pieceId,
+    theoryDrillId: currentState.theoryDrillId,
+    theoryHints: Boolean(currentState.theoryHints),
+    notationView: currentState.notationView,
+    handMode: currentState.handMode,
+    hand: currentState.hand,
+    lhBaseOct: currentState.lhBaseOct,
+    rhBaseOct: currentState.rhBaseOct,
+    bpm: currentState.bpm,
+    keyTheme: currentState.keyTheme,
+    keyCount: currentState.keyCount,
+    circleCollapsed: Boolean(currentState.circleCollapsed),
+    spiderMode: Boolean(currentState.spiderMode),
+    compareOpen: Boolean(currentState.compareOpen),
+    scaleBId: currentState.scaleBId,
+    labelMode: currentState.labelMode,
+    lessonLocked: Boolean(currentState.lessonLocked),
+    showFingers: typeof domExtras.showFingers === "boolean" ? domExtras.showFingers : true,
+    autoBpm: typeof domExtras.autoBpm === "boolean" ? domExtras.autoBpm : false,
+    bpmStep: Number.isFinite(domExtras.bpmStep) ? domExtras.bpmStep : 5,
+    bpmMax: Number.isFinite(domExtras.bpmMax) ? domExtras.bpmMax : 130
+  };
+}
+
+export function sanitizeSessionState(raw, lib = library) {
+  if (!raw || typeof raw !== "object") return null;
+  const out = {};
+
+  if (VALID_PRACTICE_MODES.has(raw.practiceMode)) out.practiceMode = raw.practiceMode;
+  if (Number.isInteger(raw.root) && raw.root >= 0 && raw.root <= 11) out.root = raw.root;
+
+  if (typeof raw.scaleAId === "string" && Array.isArray(lib.scales) && lib.scales.some(s => s.id === raw.scaleAId)) {
+    out.scaleAId = raw.scaleAId;
+  }
+  if (Array.isArray(raw.scaleAPcs)) {
+    const cleanPcs = [...new Set(raw.scaleAPcs.filter(p => Number.isInteger(p) && p >= 0 && p <= 11))].sort((a, b) => a - b);
+    if (cleanPcs.length >= 2 && cleanPcs.includes(0)) out.scaleAPcs = cleanPcs;
+  }
+  if (typeof raw.chordAId === "string" && Array.isArray(lib.chords) && lib.chords.some(c => c.id === raw.chordAId)) {
+    out.chordAId = raw.chordAId;
+  }
+  if (Number.isInteger(raw.inversion) && raw.inversion >= 0 && raw.inversion <= 3) {
+    out.inversion = raw.inversion;
+  }
+  if (typeof raw.arpId === "string" && Array.isArray(lib.arpeggios) && lib.arpeggios.some(a => a.id === raw.arpId)) {
+    out.arpId = raw.arpId;
+  }
+  if (typeof raw.pieceId === "string" && Array.isArray(lib.pieces) && lib.pieces.some(p => p.id === raw.pieceId)) {
+    out.pieceId = raw.pieceId;
+  }
+  if (typeof raw.theoryDrillId === "string" && Array.isArray(lib.theoryDrills) && lib.theoryDrills.some(d => d.id === raw.theoryDrillId)) {
+    out.theoryDrillId = raw.theoryDrillId;
+  }
+  if (typeof raw.theoryHints === "boolean") out.theoryHints = raw.theoryHints;
+
+  if (VALID_NOTATION_VIEWS.has(raw.notationView)) out.notationView = raw.notationView;
+  if (VALID_HAND_MODES.has(raw.handMode)) out.handMode = raw.handMode;
+  if (VALID_HANDS.has(raw.hand)) out.hand = raw.hand;
+  if (raw.lhBaseOct === 36 || raw.lhBaseOct === 48) out.lhBaseOct = raw.lhBaseOct;
+  if (raw.rhBaseOct === 60 || raw.rhBaseOct === 72) out.rhBaseOct = raw.rhBaseOct;
+
+  if (typeof raw.bpm === "number" && Number.isFinite(raw.bpm)) {
+    out.bpm = Math.max(20, Math.min(300, Math.round(raw.bpm)));
+  }
+  if (VALID_KEY_THEMES.has(raw.keyTheme)) out.keyTheme = raw.keyTheme;
+  if (VALID_KEY_COUNTS.has(raw.keyCount)) out.keyCount = raw.keyCount;
+  if (typeof raw.circleCollapsed === "boolean") out.circleCollapsed = raw.circleCollapsed;
+  if (typeof raw.spiderMode === "boolean") out.spiderMode = raw.spiderMode;
+  if (typeof raw.compareOpen === "boolean") out.compareOpen = raw.compareOpen;
+  if (typeof raw.scaleBId === "string" && Array.isArray(lib.scales) && lib.scales.some(s => s.id === raw.scaleBId)) {
+    out.scaleBId = raw.scaleBId;
+  }
+  if (VALID_LABEL_MODES.has(raw.labelMode)) out.labelMode = raw.labelMode;
+  if (typeof raw.lessonLocked === "boolean") out.lessonLocked = raw.lessonLocked;
+
+  if (typeof raw.showFingers === "boolean") out.showFingers = raw.showFingers;
+  if (typeof raw.autoBpm === "boolean") out.autoBpm = raw.autoBpm;
+  if (typeof raw.bpmStep === "number" && Number.isFinite(raw.bpmStep)) {
+    out.bpmStep = Math.max(1, Math.min(20, Math.round(raw.bpmStep)));
+  }
+  if (typeof raw.bpmMax === "number" && Number.isFinite(raw.bpmMax)) {
+    out.bpmMax = Math.max(60, Math.min(200, Math.round(raw.bpmMax)));
+  }
+
+  return Object.keys(out).length ? out : null;
+}
+
+export function saveSessionState(currentState = state, domExtras = {}) {
+  try {
+    const payload = serializeSessionState(currentState, domExtras);
+    localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(payload));
+    return payload;
+  } catch {
+    return null;
+  }
+}
+
+export function loadSessionState(lib = library) {
+  try {
+    const raw = localStorage.getItem(SESSION_STORAGE_KEY);
+    if (!raw) return null;
+    return sanitizeSessionState(JSON.parse(raw), lib);
+  } catch {
+    return null;
+  }
+}
+

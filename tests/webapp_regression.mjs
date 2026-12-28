@@ -808,7 +808,79 @@ async function testV3Modules() {
   assert.equal(detectChordMatch(new Set([60, 67]), chordsJson), null, "2-note interval must not trigger chord match");
   assert.equal(detectChordMatch(new Set([48, 60, 72]), chordsJson), null, "Single pitch-class octaves must not trigger chord match");
 
-  console.log(`✓ Dhwani v3 module tests passed (${theoryDrills.length} theory drills, Grand Staff notation, 5 geometric badge types & pedagogy tiers, 1:1 Cascade-Key geometry, Both-Hands L1/L2 x R1/R2 octave switching, Live Chord Auto-Switch detection)`);
+  // 7. Session State Persistence (Remember last active lesson & workspace across reloads)
+  const { saveSessionState, loadSessionState, sanitizeSessionState } = await import("../js/storage.js");
+  const arpsJson = JSON.parse(fs.readFileSync(path.join(ROOT, "data", "arpeggios.json"), "utf8"));
+  const piecesJson = JSON.parse(fs.readFileSync(path.join(ROOT, "data", "pieces.json"), "utf8"));
+  library.arpeggios = arpsJson;
+  library.pieces = piecesJson;
+  library.theoryDrills = theoryDrills;
+
+  const mockSessionState = {
+    practiceMode: "chord",
+    root: 9,
+    scaleAId: "dorian",
+    scaleAPcs: [0, 2, 3, 5, 7, 9, 10],
+    chordAId: "min7",
+    inversion: 2,
+    arpId: "alberti",
+    pieceId: "fur_elise",
+    theoryDrillId: "bass_landmarks",
+    theoryHints: false,
+    notationView: "staff",
+    handMode: "both",
+    hand: "both",
+    lhBaseOct: 36,
+    rhBaseOct: 72,
+    bpm: 108,
+    keyTheme: "scale",
+    keyCount: 61,
+    circleCollapsed: true,
+    spiderMode: true,
+    compareOpen: true,
+    scaleBId: "mixolydian",
+    labelMode: "degrees",
+    lessonLocked: true
+  };
+  saveSessionState(mockSessionState, { showFingers: false, autoBpm: true, bpmStep: 8, bpmMax: 150 });
+  const restored = loadSessionState(library);
+  assert.ok(restored, "Session state must round-trip from localStorage");
+  assert.equal(restored.practiceMode, "chord");
+  assert.equal(restored.root, 9);
+  assert.equal(restored.chordAId, "min7");
+  assert.equal(restored.inversion, 2);
+  assert.equal(restored.pieceId, "fur_elise");
+  assert.equal(restored.notationView, "staff");
+  assert.equal(restored.handMode, "both");
+  assert.equal(restored.lhBaseOct, 36);
+  assert.equal(restored.rhBaseOct, 72);
+  assert.equal(restored.bpm, 108);
+  assert.equal(restored.keyTheme, "scale");
+  assert.equal(restored.keyCount, 61);
+  assert.equal(restored.circleCollapsed, true);
+  assert.equal(restored.lessonLocked, true);
+  assert.equal(restored.showFingers, false);
+  assert.equal(restored.autoBpm, true);
+  assert.equal(restored.bpmStep, 8);
+  assert.equal(restored.bpmMax, 150);
+
+  // Sanitization rejects bogus modes, out-of-range roots, and unknown IDs cleanly
+  const sanitized = sanitizeSessionState({
+    practiceMode: "invalid_mode",
+    root: 99,
+    scaleAId: "nonexistent_scale",
+    chordAId: "maj7",
+    bpm: 999,
+    keyCount: 12
+  }, library);
+  assert.equal(sanitized.practiceMode, undefined);
+  assert.equal(sanitized.root, undefined);
+  assert.equal(sanitized.scaleAId, undefined);
+  assert.equal(sanitized.chordAId, "maj7");
+  assert.equal(sanitized.bpm, 300);
+  assert.equal(sanitized.keyCount, undefined);
+
+  console.log(`✓ Dhwani v3 module tests passed (${theoryDrills.length} theory drills, Grand Staff notation, 5 geometric badge types & pedagogy tiers, 1:1 Cascade-Key geometry, Both-Hands L1/L2 x R1/R2 octave switching, Live Chord Auto-Switch detection, Session State Persistence)`);
 }
 
 testSyntaxAndStaticIntegrity();
