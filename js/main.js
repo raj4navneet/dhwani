@@ -54,16 +54,29 @@ const AUTO_SWITCH_COOLDOWN_MS = 900;
 let autoSwitchTimer = null;
 let autoSwitchCooldownUntil = 0;
 
+const LOCK_ICON_CLOSED_SVG = `<svg class="lock-svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/><circle cx="12" cy="16" r="1.4" fill="currentColor" stroke="none"/></svg>`;
+const LOCK_ICON_OPEN_SVG = `<svg class="lock-svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 7.6-1.7"/></svg>`;
+
 function updateLessonLockUI() {
   const locked = !!state.lessonLocked;
-  const btn = document.getElementById("btnLessonLock");
-  if (btn) {
-    btn.classList.toggle("is-locked", locked);
-    btn.setAttribute("aria-pressed", locked ? "true" : "false");
-    btn.textContent = locked ? "🔒 Locked" : "🔓 Auto";
-    btn.title = locked
-      ? "Lesson Locked — Playing chords will NOT switch away from your current scale, chord, arpeggio, song, or theory drill. Click to unlock Auto Lesson Switch."
-      : "Auto Lesson Switch: ON — Playing a chord (e.g. Cmaj7) auto-switches to that chord. Click to lock current lesson.";
+  const titleText = locked
+    ? "Lesson Locked — Playing chords will NOT switch away from your current scale, chord, arpeggio, song, or theory drill. Click to unlock Auto Lesson Switch."
+    : "Auto Lesson Switch: ON — Playing a chord (e.g. Cmaj7) auto-switches to that chord. Click to lock current lesson.";
+  const iconSvg = locked ? LOCK_ICON_CLOSED_SVG : LOCK_ICON_OPEN_SVG;
+
+  const cornerBtn = document.getElementById("btnLessonLock");
+  if (cornerBtn) {
+    cornerBtn.classList.toggle("is-locked", locked);
+    cornerBtn.setAttribute("aria-pressed", locked ? "true" : "false");
+    cornerBtn.innerHTML = `${iconSvg}<span class="lock-lbl">${locked ? "Locked" : "Auto"}</span>`;
+    cornerBtn.title = titleText;
+  }
+  const barBtn = document.getElementById("btnBarLessonLock");
+  if (barBtn) {
+    barBtn.classList.toggle("is-locked", locked);
+    barBtn.setAttribute("aria-pressed", locked ? "true" : "false");
+    barBtn.innerHTML = iconSvg;
+    barBtn.title = titleText;
   }
   const chk = document.getElementById("chkAutoLessonSwitch");
   if (chk) chk.checked = !locked;
@@ -1989,6 +2002,9 @@ function wireEvents() {
   initProgressScrubber();
   document.getElementById("btnLogManualRep").addEventListener("click", () => completeTutorRun(true));
   document.getElementById("btnLessonLock")?.addEventListener("click", () => {
+    setLessonLocked(!state.lessonLocked, { persist: true, toast: true });
+  });
+  document.getElementById("btnBarLessonLock")?.addEventListener("click", () => {
     setLessonLocked(!state.lessonLocked, { persist: true, toast: true });
   });
   document.getElementById("chkAutoLessonSwitch")?.addEventListener("change", e => {

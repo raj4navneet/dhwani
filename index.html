@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Dhwani — Interactive Piano &amp; Music Studio</title>
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
-  <link rel="stylesheet" href="./css/styles.css" />
+  <link rel="stylesheet" href="./css/styles.css?v=131" />
 </head>
 <body>
   <!-- Gemini Nano Banana 3–inspired Moving Fluid Chromatic-Aberration Background -->
@@ -100,6 +100,9 @@
             <label id="lblTheoryHints" class="inline-check theory-hints-toggle" style="display:none;" title="Show staff note names &amp; memory hints during Theory drills">
               <input id="chkTheoryHints" type="checkbox" checked /> Hints
             </label>
+            <button id="btnBarLessonLock" class="btn-sm lesson-lock-btn lesson-lock-icon-only" aria-pressed="false" aria-label="Toggle Lesson Lock / Auto Lesson Switch" title="Auto Lesson Switch: ON — Playing a chord (e.g. Cmaj7) auto-switches to that chord. Click to lock current lesson.">
+              <svg class="lock-svg" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 7.6-1.7"/></svg>
+            </button>
           </div>
 
           <div class="bar-cluster">
@@ -207,7 +210,10 @@
               <span id="learnBadgePill" class="pill learn-badge-pill clickable" role="button" tabindex="0" title="View Collectible Badge Case"></span>
               <span id="practiceCountBadge" class="pill ok">Practiced: 0×</span>
               <span id="masteryStarsBadge" class="pill"><span class="stars">☆☆☆</span></span>
-              <button id="btnLessonLock" class="btn-sm lesson-lock-btn" aria-pressed="false" title="Auto Lesson Switch: ON — Playing a chord (e.g. Cmaj7) auto-switches to that chord. Click to lock current lesson.">🔓 Auto</button>
+              <button id="btnLessonLock" class="btn-sm lesson-lock-btn lesson-lock-corner" aria-pressed="false" title="Auto Lesson Switch: ON — Playing a chord (e.g. Cmaj7) auto-switches to that chord. Click to lock current lesson.">
+                <svg class="lock-svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 7.6-1.7"/></svg>
+                <span class="lock-lbl">Auto</span>
+              </button>
             </div>
           </div>
 
@@ -806,6 +812,6 @@
 
   <div id="badgeUnlockBanner" class="badge-unlock-banner" role="status" aria-live="polite"></div>
   <div id="toast" class="toast"></div>
-  <script type="module" src="./js/main.js"></script>
+  <script type="module" src="./js/main.js?v=131"></script>
 </body>
 </html>
