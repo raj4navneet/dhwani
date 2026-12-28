@@ -1413,28 +1413,6 @@ html[data-fluid-bg="off"] .card {
 }
 .piano-keys[data-keytheme="ebony"] .key-white .k-finger.rh { background: #09090b; color: #faf8f4; }
 
-/* Keylight Hands mode on virtual piano (warm ivory keys illuminated from below in LH Cobalt / RH Amber) */
-.piano-keys[data-keytheme="keylight"] .key-white {
-  background: linear-gradient(180deg, #d8d2c6 0%, #eae5dc 24%, #f4f1ea 100%);
-  border-color: #c5bfb3;
-}
-.piano-keys[data-keytheme="keylight"] .key-white .k-label { color: #52525b; }
-.piano-keys[data-keytheme="keylight"] .key-white.in-scale {
-  background: linear-gradient(180deg, #e9e4da 0%, #f5f2eb 52%, color-mix(in srgb, var(--key-glow) 42%, #fff8ee) 100%);
-  border-color: color-mix(in srgb, var(--key-glow) 65%, #e5e0d6);
-  box-shadow: inset 0 -14px 20px color-mix(in srgb, var(--key-glow) 52%, transparent), 0 0 12px color-mix(in srgb, var(--key-glow) 28%, transparent);
-}
-.piano-keys[data-keytheme="keylight"] .key-white.is-root {
-  box-shadow: inset 0 -18px 24px color-mix(in srgb, var(--key-glow) 72%, transparent), 0 0 16px color-mix(in srgb, var(--key-glow) 45%, transparent);
-}
-.piano-keys[data-keytheme="keylight"] .key-white.tutor-target,
-.piano-keys[data-keytheme="keylight"] .key-white.active-play {
-  background: linear-gradient(180deg, #fffdf8 0%, color-mix(in srgb, var(--key-glow) 52%, #fff7eb) 62%, var(--key-glow) 100%) !important;
-  border-color: #ffffff !important;
-  box-shadow: inset 0 -16px 26px color-mix(in srgb, var(--key-glow) 85%, transparent), 0 0 26px var(--key-glow) !important;
-}
-.piano-keys[data-keytheme="keylight"] .key-white .k-finger.rh { background: #18181b; color: #fff8ee; }
-
 .key-white.in-compare .k-dot { opacity: 1; background: var(--amber); box-shadow: 0 0 7px var(--amber); }
 
 .key-white.tutor-target {
@@ -1549,22 +1527,6 @@ html[data-fluid-bg="off"] .card {
   box-shadow: inset 0 -8px 12px rgba(0, 194, 255, 0.3);
 }
 .piano-keys[data-keytheme="ebony"] .key-black.in-scale .k-label { color: var(--ivory); }
-.piano-keys[data-keytheme="keylight"] .key-black {
-  background: linear-gradient(180deg, #22232b 0%, #13141a 45%, #090a0e 100%);
-  border-color: rgba(255, 255, 255, 0.14);
-}
-.piano-keys[data-keytheme="keylight"] .key-black.in-scale {
-  background: linear-gradient(180deg, #1b1c24 0%, color-mix(in srgb, var(--key-glow) 48%, #101118) 72%, color-mix(in srgb, var(--key-glow) 82%, #fff3e0) 100%);
-  border-color: color-mix(in srgb, var(--key-glow) 80%, #fff3e0);
-  box-shadow: inset 0 -8px 14px color-mix(in srgb, var(--key-glow) 72%, transparent), 0 0 12px color-mix(in srgb, var(--key-glow) 40%, transparent);
-}
-.piano-keys[data-keytheme="keylight"] .key-black.in-scale .k-label { color: #fff8ee; }
-.piano-keys[data-keytheme="keylight"] .key-black.tutor-target,
-.piano-keys[data-keytheme="keylight"] .key-black.active-play {
-  background: linear-gradient(180deg, color-mix(in srgb, var(--key-glow) 40%, #18181b) 0%, var(--key-glow) 85%, #fff8ee 100%) !important;
-  border-color: #ffffff !important;
-  box-shadow: inset 0 -10px 18px color-mix(in srgb, var(--key-glow) 88%, transparent), 0 0 24px var(--key-glow) !important;
-}
 
 .key-black.in-compare .k-dot { opacity: 1; background: var(--amber); box-shadow: 0 0 6px var(--amber); }
 .key-black.tutor-target {

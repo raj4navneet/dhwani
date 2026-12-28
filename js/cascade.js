@@ -1,10 +1,5 @@
 import { ROLI_RAINBOW, getKeyboardKeyGeometry, getPitchColor } from "./state.js";
 
-export const KEYLIGHT_COLORS = {
-  lh: "#68a8ff", // Luminous Cobalt Blue (Left Hand)
-  rh: "#ff8a3d"  // Warm Amber Orange (Right Hand)
-};
-
 export function hexToRgbTuple(hex) {
   const clean = String(hex || "#ffffff").trim().replace(/^#/, "");
   if (clean.length === 3) {
@@ -30,9 +25,6 @@ export function resolveCascadeNoteColor({
 }) {
   const pc = ((midi % 12) + 12) % 12;
   const resolvedHand = hand === "lh" || hand === "rh" ? hand : (midi < 60 ? "lh" : "rh");
-  if (keyTheme === "keylight") {
-    return resolvedHand === "lh" ? KEYLIGHT_COLORS.lh : KEYLIGHT_COLORS.rh;
-  }
   if (keyTheme === "ebony") {
     return resolvedHand === "lh" ? "#c8dcff" : "#faf3e3";
   }

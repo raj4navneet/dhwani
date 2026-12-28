@@ -36,7 +36,6 @@ import {
   stopDemoPlayback, toggleMelodyLoop, stopMelodyLoop, initProgressScrubber, handDetector,
   notifyCascadeNoteOn, notifyCascadeNoteOff, refreshCascadeTheme
 } from "./tutor.js";
-import { KEYLIGHT_COLORS } from "./cascade.js";
 import {
   renderBadgeSvg, buildBadgeCaseCatalog, getProgressStatsForItem, BADGE_TIERS
 } from "./badges.js";
@@ -760,10 +759,8 @@ function buildPianoDOM() {
   const scaleSetA = new Set(relPcs.map(p => (p + state.root) % 12));
   const scaleSetB = new Set(state.scaleBPcs.map(p => (p + state.root) % 12));
 
-  const applyKeyStyle = (el, pc, midi) => {
-    const glow = state.keyTheme === "keylight"
-      ? (midi < 60 ? KEYLIGHT_COLORS.lh : KEYLIGHT_COLORS.rh)
-      : getPitchColor(pc);
+  const applyKeyStyle = (el, pc) => {
+    const glow = getPitchColor(pc);
     el.style.setProperty("--key-glow", glow);
     if (pc === state.root) {
       el.classList.add("in-scale", "is-root");

@@ -882,16 +882,16 @@ async function testV3Modules() {
 
   // 8. Keylight-Style Cascade Engine pure geometry & color tests
   const {
-    KEYLIGHT_COLORS, hexToRgbTuple, resolveCascadeNoteColor,
+    hexToRgbTuple, resolveCascadeNoteColor,
     mapMidiToCascadeGeometry, computeCascadeBarRect
   } = await import("../js/cascade.js");
   assert.equal(hexToRgbTuple("#68a8ff"), "104,168,255");
   assert.equal(hexToRgbTuple("#fff"), "255,255,255");
-  assert.equal(resolveCascadeNoteColor({ midi: 48, keyTheme: "keylight" }), KEYLIGHT_COLORS.lh);
-  assert.equal(resolveCascadeNoteColor({ midi: 60, keyTheme: "keylight" }), KEYLIGHT_COLORS.rh);
-  assert.equal(resolveCascadeNoteColor({ midi: 64, hand: "lh", keyTheme: "keylight" }), KEYLIGHT_COLORS.lh);
+  assert.equal(resolveCascadeNoteColor({ midi: 60, keyTheme: "rainbow" }), "#ff3b5c");
+  assert.equal(resolveCascadeNoteColor({ midi: 48, keyTheme: "ebony" }), "#c8dcff");
+  assert.equal(resolveCascadeNoteColor({ midi: 60, keyTheme: "ebony" }), "#faf3e3");
   const klSanitized = sanitizeSessionState({ keyTheme: "keylight" }, library);
-  assert.equal(klSanitized.keyTheme, "keylight", "Session persistence must accept keylight theme");
+  assert.equal(klSanitized, null, "Removed keylight keyTheme must be sanitized out cleanly");
 
   const c4Geom = mapMidiToCascadeGeometry(60, g49);
   const bar0 = computeCascadeBarRect({ keyGeom: c4Geom, stageW: 900, stageH: 300, offsetSteps: 0, stepSpacingPx: 42, durBeats: 1, isSong: false });
