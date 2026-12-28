@@ -883,7 +883,8 @@ async function testV3Modules() {
   // 8. Keylight-Style Cascade Engine pure geometry & color tests
   const {
     hexToRgbTuple, resolveCascadeNoteColor,
-    mapMidiToCascadeGeometry, computeCascadeBarRect, computeSongPlaybackBarRect
+    mapMidiToCascadeGeometry, computeCascadeBarRect, computeSongPlaybackBarRect,
+    computeSequenceLineIntensity
   } = await import("../js/cascade.js");
   assert.equal(hexToRgbTuple("#68a8ff"), "104,168,255");
   assert.equal(hexToRgbTuple("#fff"), "255,255,255");
@@ -892,6 +893,15 @@ async function testV3Modules() {
   assert.equal(resolveCascadeNoteColor({ midi: 60, keyTheme: "ebony" }), "#faf3e3");
   const klSanitized = sanitizeSessionState({ keyTheme: "keylight" }, library);
   assert.equal(klSanitized, null, "Removed keylight keyTheme must be sanitized out cleanly");
+
+  // Sequence-graduated glow line intensity: immediate next notes brightest white, distant notes dimmer
+  const i0 = computeSequenceLineIntensity(0);
+  const i1 = computeSequenceLineIntensity(1);
+  const i2 = computeSequenceLineIntensity(2);
+  const i4 = computeSequenceLineIntensity(4);
+  const iFar = computeSequenceLineIntensity(12);
+  assert.equal(i0, 1, "Immediate note (seqDist=0) must have peak intensity 1.0");
+  assert.ok(i0 > i1 && i1 > i2 && i2 > i4 && i4 >= iFar && iFar >= 0.10, "Sequence line glow intensity must decay monotonically with distance");
 
   const c4Geom = mapMidiToCascadeGeometry(60, g49);
   const bar0 = computeCascadeBarRect({ keyGeom: c4Geom, stageW: 900, stageH: 300, offsetSteps: 0, stepSpacingPx: 42, durBeats: 1, isSong: false });

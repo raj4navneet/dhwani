@@ -70,13 +70,6 @@ function updateLessonLockUI() {
     : "Auto Lesson Switch: ON — Playing a chord (e.g. Cmaj7) auto-switches to that chord. Click to lock current lesson.";
   const iconSvg = locked ? LOCK_ICON_CLOSED_SVG : LOCK_ICON_OPEN_SVG;
 
-  const cornerBtn = document.getElementById("btnLessonLock");
-  if (cornerBtn) {
-    cornerBtn.classList.toggle("is-locked", locked);
-    cornerBtn.setAttribute("aria-pressed", locked ? "true" : "false");
-    cornerBtn.innerHTML = `${iconSvg}<span class="lock-lbl">${locked ? "Locked" : "Auto"}</span>`;
-    cornerBtn.title = titleText;
-  }
   const barBtn = document.getElementById("btnBarLessonLock");
   if (barBtn) {
     barBtn.classList.toggle("is-locked", locked);
@@ -1545,10 +1538,12 @@ function populateSelectors() {
   });
   selRoot.value = state.root;
 
-  const selPal = document.getElementById("selPalette");
-  selPal.innerHTML = "";
-  library.palettes.forEach(p => selPal.add(new Option(p.name, p.id)));
-  selPal.value = state.paletteId;
+  [document.getElementById("selTopPalette"), document.getElementById("selPalette")].forEach(selPal => {
+    if (!selPal) return;
+    selPal.innerHTML = "";
+    library.palettes.forEach(p => selPal.add(new Option(p.name, p.id)));
+    selPal.value = state.paletteId;
+  });
 
   const instGroups = [...new Set(INSTRUMENTS.map(i => i.group))];
   [document.getElementById("selTopTimbre"), document.getElementById("selTimbre")].forEach(sel => {
@@ -1686,9 +1681,8 @@ function updatePaletteUI() {
   if (rngLum) rngLum.value = String(state.luminosity);
   if (lblLum) lblLum.textContent = `${state.luminosity}%`;
 
-  const lbl = document.getElementById("paletteBtnLabel");
-  if (lbl) lbl.textContent = state.useCustomColors ? "Custom" : pal.name;
-
+  const selTopPal = document.getElementById("selTopPalette");
+  if (selTopPal) selTopPal.value = pal.id;
   const selPal = document.getElementById("selPalette");
   if (selPal) selPal.value = pal.id;
   const colRoot = document.getElementById("colRoot");
@@ -2035,6 +2029,9 @@ function wireEvents() {
     }
   });
   document.getElementById("btnDrawerShufflePalette").addEventListener("click", shufflePalette);
+  document.getElementById("selTopPalette").addEventListener("change", e => {
+    applyPaletteById(e.target.value, { syncHw: true, switchToScaleTheme: true, toast: true });
+  });
   document.getElementById("selPalette").addEventListener("change", e => {
     applyPaletteById(e.target.value, { syncHw: true, switchToScaleTheme: true, toast: true });
   });
@@ -2172,9 +2169,6 @@ function wireEvents() {
   document.getElementById("btnRestartRun").addEventListener("click", () => resetTutorRun());
   initProgressScrubber();
   document.getElementById("btnLogManualRep").addEventListener("click", () => completeTutorRun(true));
-  document.getElementById("btnLessonLock")?.addEventListener("click", () => {
-    setLessonLocked(!state.lessonLocked, { persist: true, toast: true });
-  });
   document.getElementById("btnBarLessonLock")?.addEventListener("click", () => {
     setLessonLocked(!state.lessonLocked, { persist: true, toast: true });
   });

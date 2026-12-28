@@ -104,6 +104,16 @@ export function computeSongPlaybackBarRect({
   return { x, y: topY, w, h, centerX, bottomY, radius, alpha, isHold, isSounding };
 }
 
+/**
+ * Compute sequence-graduated glow intensity (0.10..1.0) for a center-key laser line
+ * based on how soon the "to be played" note is in the sequence.
+ * Immediate next notes glow brightest white-hot; farther notes taper smoothly.
+ */
+export function computeSequenceLineIntensity(seqDist) {
+  const d = Math.max(0, Number(seqDist) || 0);
+  return Math.max(0.10, Math.min(1, Math.exp(-d * 0.34)));
+}
+
 export function createCascadeEngine() {
   let stageEl = null;
   let canvas = null;
@@ -510,6 +520,7 @@ export function createCascadeEngine() {
 
         let rect;
         let isCurrent;
+        let seqDist;
         if (isSongPlayback) {
           if (beatDelta + Math.max(0.28, dur) <= 0) continue;
           rect = computeSongPlaybackBarRect({
@@ -521,6 +532,7 @@ export function createCascadeEngine() {
             pxPerBeat
           });
           isCurrent = rect.isSounding;
+          seqDist = Math.max(0, beatDelta);
         } else {
           rect = computeCascadeBarRect({
             keyGeom,
@@ -532,87 +544,83 @@ export function createCascadeEngine() {
             isSong
           });
           isCurrent = idx === activeTargetIdx;
+          seqDist = Math.max(0, offsetSteps);
         }
         if (rect.alpha <= 0.01) continue;
 
         if (isCurrent) activeKeyMidis.add(keyGeom.midi);
-        pendingBars.push({ idx, st, fg, keyGeom, color, rgb, rect, isCurrent });
+        pendingBars.push({ idx, st, fg, keyGeom, color, rgb, rect, isCurrent, seqDist });
       }
     }
 
-    // 3a. Luminous Straight Vertical Glow Lines from Middle of Active Keys up to Playable Notes
-    const laserSpans = new Map(); // keyGeom.midi -> { cx, topY, rgb, keyPxW }
-    for (const item of pendingBars) {
-      if (!activeKeyMidis.has(item.keyGeom.midi)) continue;
-      const k = item.keyGeom.midi;
-      const noteCenterY = item.rect.y + item.rect.h * 0.5;
-      const prev = laserSpans.get(k);
-      if (!prev) {
-        laserSpans.set(k, {
-          cx: item.rect.centerX,
-          topY: noteCenterY,
-          rgb: item.rgb,
-          keyPxW: (item.keyGeom.widthPct / 100) * width
-        });
-      } else {
-        prev.topY = Math.min(prev.topY, noteCenterY);
-        if (item.isCurrent) prev.rgb = item.rgb;
-      }
-    }
-
-    if (laserSpans.size > 0) {
+    // 3a. Sequence-Graduated Center-Key Glow Lines for ALL Upcoming "To Be Played" Notes
+    // Immediate next notes glow brightest white-hot; farther notes taper smoothly; unused keys stay dimmed.
+    if (pendingBars.length > 0) {
       ctx.save();
       ctx.globalCompositeOperation = blendMode;
       ctx.lineCap = "round";
 
-      for (const ls of laserSpans.values()) {
-        const lx = ls.cx;
-        const topY = Math.max(6, ls.topY);
+      for (const item of pendingBars) {
+        const lx = item.rect.centerX;
+        const topY = Math.max(6, item.rect.y + item.rect.h * 0.5);
+        const keyPxW = (item.keyGeom.widthPct / 100) * width;
+        const intensity = computeSequenceLineIntensity(item.seqDist);
+        const whiteCore = Math.pow(intensity, 1.45); // brightest white-hot for immediate next notes!
+        const pulseBoost = item.isCurrent ? (0.88 + breathPhase * 0.16) : 1;
 
-        // Warm-white radial key-impact contact dome at middle of key
-        const rad = Math.max(24, ls.keyPxW * (1.42 + breathPhase * 0.22));
-        const dome = ctx.createRadialGradient(lx, hitlineY, 0, lx, hitlineY, rad);
-        dome.addColorStop(0, "rgba(255,250,236,0.94)");
-        dome.addColorStop(0.28, `rgba(${ls.rgb},0.62)`);
-        dome.addColorStop(1, `rgba(${ls.rgb},0)`);
-        ctx.globalAlpha = 0.85 + breathPhase * 0.15;
-        ctx.fillStyle = dome;
-        ctx.fillRect(lx - rad, hitlineY - rad, rad * 2, rad * 1.15);
-
-        // Outer soft luminous vertical aura from middle of key up to playable note(s)
+        // Soft colored outer aura originating from middle of key up to the playable note
         const auraGrad = ctx.createLinearGradient(0, hitlineY, 0, topY);
-        auraGrad.addColorStop(0, `rgba(${ls.rgb},0.68)`);
-        auraGrad.addColorStop(0.65, `rgba(${ls.rgb},0.42)`);
-        auraGrad.addColorStop(1, `rgba(${ls.rgb},0.18)`);
-        ctx.globalAlpha = 0.85 + breathPhase * 0.15;
+        auraGrad.addColorStop(0, `rgba(${item.rgb},${(0.62 * intensity).toFixed(3)})`);
+        auraGrad.addColorStop(0.55, `rgba(${item.rgb},${(0.38 * intensity).toFixed(3)})`);
+        auraGrad.addColorStop(1, `rgba(${item.rgb},${(0.16 * intensity).toFixed(3)})`);
+        ctx.globalAlpha = Math.min(1, pulseBoost);
         ctx.strokeStyle = auraGrad;
-        ctx.lineWidth = 7.5;
+        ctx.lineWidth = 2.2 + intensity * 5.6;
         ctx.beginPath();
         ctx.moveTo(lx, hitlineY);
         ctx.lineTo(lx, topY);
         ctx.stroke();
 
-        // Crisp mid glow filament
-        ctx.lineWidth = 3.2;
-        ctx.strokeStyle = `rgba(${ls.rgb},0.88)`;
+        // Crisp colored neon filament
+        const filGrad = ctx.createLinearGradient(0, hitlineY, 0, topY);
+        filGrad.addColorStop(0, `rgba(${item.rgb},${(0.88 * intensity).toFixed(3)})`);
+        filGrad.addColorStop(1, `rgba(${item.rgb},${(0.52 * intensity).toFixed(3)})`);
+        ctx.strokeStyle = filGrad;
+        ctx.lineWidth = 1.0 + intensity * 2.1;
         ctx.beginPath();
         ctx.moveTo(lx, hitlineY);
         ctx.lineTo(lx, topY);
         ctx.stroke();
 
-        // Razor-sharp white-hot laser core from key center straight into the playable note
-        const coreGrad = ctx.createLinearGradient(0, hitlineY, 0, topY);
-        coreGrad.addColorStop(0, "rgba(255,252,244,0.98)");
-        coreGrad.addColorStop(0.45, "rgba(255,250,236,0.88)");
-        coreGrad.addColorStop(1, `rgba(${ls.rgb},0.95)`);
-        ctx.lineWidth = 1.45;
-        ctx.strokeStyle = coreGrad;
-        ctx.beginPath();
-        ctx.moveTo(lx, hitlineY);
-        ctx.lineTo(lx, topY);
-        ctx.stroke();
+        // White-hot laser core (strongest for immediate current & next notes, softly fading for distant notes)
+        if (whiteCore > 0.08) {
+          const coreGrad = ctx.createLinearGradient(0, hitlineY, 0, topY);
+          coreGrad.addColorStop(0, `rgba(255,253,248,${(0.98 * whiteCore).toFixed(3)})`);
+          coreGrad.addColorStop(0.5, `rgba(255,250,240,${(0.82 * whiteCore).toFixed(3)})`);
+          coreGrad.addColorStop(1, `rgba(255,250,240,${(0.45 * whiteCore).toFixed(3)})`);
+          ctx.strokeStyle = coreGrad;
+          ctx.lineWidth = 0.75 + whiteCore * 1.1;
+          ctx.beginPath();
+          ctx.moveTo(lx, hitlineY);
+          ctx.lineTo(lx, topY);
+          ctx.stroke();
+        }
 
-        railHighlights.push({ cx: lx, w: Math.max(18, ls.keyPxW * 1.35), rgb: ls.rgb });
+        // Warm-white key-center contact dome (prominent on immediate next notes, subtle pinpoint on upcoming)
+        if (item.seqDist <= 1.6) {
+          const domeFactor = item.isCurrent ? 1 : Math.max(0.28, 1 - item.seqDist * 0.45);
+          const rad = Math.max(16, keyPxW * (item.isCurrent ? (1.42 + breathPhase * 0.22) : 0.95));
+          const dome = ctx.createRadialGradient(lx, hitlineY, 0, lx, hitlineY, rad);
+          dome.addColorStop(0, `rgba(255,252,244,${(0.94 * domeFactor).toFixed(3)})`);
+          dome.addColorStop(0.28, `rgba(${item.rgb},${(0.60 * domeFactor).toFixed(3)})`);
+          dome.addColorStop(1, `rgba(${item.rgb},0)`);
+          ctx.globalAlpha = domeFactor * pulseBoost;
+          ctx.fillStyle = dome;
+          ctx.fillRect(lx - rad, hitlineY - rad, rad * 2, rad * 1.15);
+          if (item.isCurrent || item.seqDist <= 1.05) {
+            railHighlights.push({ cx: lx, w: Math.max(14, keyPxW * (item.isCurrent ? 1.35 : 0.85)), rgb: item.rgb });
+          }
+        }
       }
       ctx.restore();
     }

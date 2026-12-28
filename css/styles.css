@@ -229,20 +229,70 @@ header.topbar {
   background: var(--surface);
   color: var(--text);
 }
-.palette-shuffle-btn {
-  padding: 5px 11px !important;
-  font-size: 0.74rem !important;
-  gap: 6px !important;
-  border-color: var(--border-strong) !important;
+.palette-picker-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 4px 0 10px;
+  height: 32px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+  color: var(--ivory-soft);
+  transition: border-color 0.15s ease, background 0.15s ease;
 }
-.palette-dots { display: inline-flex; align-items: center; gap: 3px; }
+.palette-picker-wrap:hover,
+.palette-picker-wrap:focus-within {
+  border-color: var(--ivory);
+  background: var(--surface-3);
+}
+.palette-dots { display: inline-flex; align-items: center; gap: 3px; flex-shrink: 0; }
 .palette-dot {
   width: 8px;
   height: 8px;
   border-radius: 50%;
   border: 1px solid rgba(128, 128, 128, 0.45);
 }
-.palette-name { font-weight: 700; color: var(--ivory); max-width: 112px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.palette-select {
+  border: none !important;
+  background: transparent !important;
+  color: var(--ivory) !important;
+  font-size: 0.74rem !important;
+  font-weight: 700 !important;
+  padding: 0 2px 0 0 !important;
+  width: 124px;
+  cursor: pointer;
+  outline: none;
+}
+.palette-select option {
+  background: var(--surface);
+  color: var(--text);
+}
+.palette-shuffle-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0 !important;
+  border-radius: 50% !important;
+  border: 1px solid transparent !important;
+  background: transparent !important;
+  color: var(--ivory-soft);
+  font-size: 0.74rem;
+  line-height: 1;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+}
+.palette-shuffle-icon:hover {
+  background: rgba(255, 255, 255, 0.10) !important;
+  border-color: var(--border-strong) !important;
+  color: var(--ivory);
+}
+.palette-shuffle-icon:active {
+  transform: scale(0.92);
+}
 .override-tag {
   font-size: 0.64rem;
   font-weight: 800;
@@ -3000,10 +3050,13 @@ html[data-color-mode="light"] .pc-bar.root { background: var(--ivory); }
     gap: 6px;
   }
   .lum-control,
-  .palette-name {
+  .palette-dots {
     display: none;
   }
   .inst-select {
+    width: 92px;
+  }
+  .palette-select {
     width: 96px;
   }
   .shell {

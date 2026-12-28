@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Dhwani — Interactive Piano &amp; Music Studio</title>
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
-  <link rel="stylesheet" href="./css/styles.css?v=137" />
+  <link rel="stylesheet" href="./css/styles.css?v=138" />
 </head>
 <body>
   <!-- Gemini Nano Banana 3–inspired Moving Fluid Chromatic-Aberration Background -->
@@ -49,16 +49,16 @@
         <span class="inst-ico" aria-hidden="true">♪</span>
         <select id="selTopTimbre" class="inst-select" aria-label="Instrument"></select>
       </label>
-      <button id="btnShufflePalette" class="btn-subtle palette-shuffle-btn" title="Shuffle curated LED &amp; keyboard color palette">
-        <span class="palette-dots">
+      <div class="palette-picker-wrap" title="Key Lights Color Theme">
+        <span class="palette-dots" aria-hidden="true">
           <span id="palDotRoot" class="palette-dot" style="background:#ff3b5c;"></span>
           <span id="palDotScale" class="palette-dot" style="background:#00c2ff;"></span>
           <span id="palDotScaleAlt" class="palette-dot" style="background:#14a6ff;"></span>
           <span id="palDotPlay" class="palette-dot" style="background:#ffffff;"></span>
         </span>
-        <span id="paletteBtnLabel" class="palette-name">Dhwani Neon</span>
-        <span aria-hidden="true">🔀</span>
-      </button>
+        <select id="selTopPalette" class="palette-select" aria-label="Key Lights Theme"></select>
+        <button id="btnShufflePalette" type="button" class="palette-shuffle-icon" title="Shuffle Key Lights Theme" aria-label="Shuffle Key Lights Theme"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg></button>
+      </div>
       <label class="pill lum-control" title="Keyboard LED Luminosity — dims physical ROLI key LEDs for late-night playing (does not dim on-screen UI)">
         <span aria-hidden="true">◐</span>
         <input id="rngLuminosity" type="range" min="10" max="100" step="5" value="100" aria-label="Keyboard LED Luminosity" />
@@ -227,10 +227,6 @@
               <span id="learnBadgePill" class="pill learn-badge-pill clickable" role="button" tabindex="0" title="View Collectible Badge Case"></span>
               <span id="practiceCountBadge" class="pill ok">Practiced: 0×</span>
               <span id="masteryStarsBadge" class="pill"><span class="stars">☆☆☆</span></span>
-              <button id="btnLessonLock" class="btn-sm lesson-lock-btn lesson-lock-corner" aria-pressed="false" title="Auto Lesson Switch: ON — Playing a chord (e.g. Cmaj7) auto-switches to that chord. Click to lock current lesson.">
-                <svg class="lock-svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 7.6-1.7"/></svg>
-                <span class="lock-lbl">Auto</span>
-              </button>
             </div>
           </div>
 
@@ -831,6 +827,6 @@
 
   <div id="badgeUnlockBanner" class="badge-unlock-banner" role="status" aria-live="polite"></div>
   <div id="toast" class="toast"></div>
-  <script type="module" src="./js/main.js?v=137"></script>
+  <script type="module" src="./js/main.js?v=138"></script>
 </body>
 </html>
