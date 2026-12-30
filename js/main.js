@@ -34,6 +34,7 @@ import {
 import {
   initTonnetzCallbacks, renderTonnetz,
   recordTonnetzPlayedNotes, clearTonnetzLatched, spinTonnetzCylinder,
+  isTonnetzAutoMoveLocked, setTonnetzAutoMoveLocked, loadTonnetzAutoMoveLock,
   TONNETZ_STEP_ANGLE_RAD
 } from "./tonnetz.js";
 import {
@@ -2320,6 +2321,15 @@ function wireEvents() {
     clearTonnetzLatched();
     showToast("Cleared latched Tonnetz notes & chords");
   });
+  document.getElementById("btnTonnetzAutoLock")?.addEventListener("click", () => {
+    const nextLocked = !isTonnetzAutoMoveLocked();
+    setTonnetzAutoMoveLocked(nextLocked, { persist: true });
+    showToast(
+      nextLocked
+        ? "🔒 Tonnetz Auto-Move Locked — Cylinder stays fixed"
+        : "🔓 Tonnetz Auto-Move ON — Cylinder smoothly follows played notes & chords"
+    );
+  });
 
   document.querySelectorAll("#libTypeSeg .seg-btn").forEach(b => b.addEventListener("click", () => {
     state.libType = b.dataset.lib;
@@ -2759,6 +2769,7 @@ async function boot() {
   loadInstrumentPreference();
   loadHumanizePreference();
   loadLessonLockPreference();
+  loadTonnetzAutoMoveLock();
   loadPalettePreference();
   loadDawMidiPreference();
   loadBridgePreferences();

@@ -980,12 +980,36 @@ async function testV3Modules() {
   );
 
   // Persistent latched trail stays lit until manually cleared
+  const {
+    computeTonnetzAutoTargetSpin, setTonnetzAutoMoveLocked,
+    getTonnetzSpinAngle, resetTonnetzSpin
+  } = await import("../js/tonnetz.js");
+  resetTonnetzSpin();
+  setTonnetzAutoMoveLocked(false, { persist: false });
+
+  // Auto-Move target calculation: E4 (pc=4) centers m=+1 (-30° spin); E Major triad centers m=+1.5 (-45° spin)
+  const targetE = computeTonnetzAutoTargetSpin(0, new Set([64]), 64, 0);
+  assert.ok(Math.abs(targetE - (-Math.PI / 6)) < 0.001, `Playing E in C should target -30° spin, got ${targetE}`);
+  const targetEMaj = computeTonnetzAutoTargetSpin(0, new Set([64, 68, 71]), 71, 0);
+  assert.ok(Math.abs(targetEMaj - (-Math.PI / 4)) < 0.001, `Playing E Major in C should target -45° spin, got ${targetEMaj}`);
+
   clearTonnetzLatched();
-  recordTonnetzPlayedNotes(new Set([60, 64, 67]), 67); // Play C Major chord
+  recordTonnetzPlayedNotes(new Set([60, 64, 67]), 67); // Play C Major chord (auto-moves smoothly to center C Major)
+  const spinAfterUnlocked = getTonnetzSpinAngle();
+  assert.ok(Math.abs(spinAfterUnlocked) > 0.01, "Unlocked Tonnetz Auto-Move must rotate toward played C Major triad");
   recordTonnetzPlayedNotes(new Set([57, 60, 64]), 57); // Then play A Minor chord
   const latched = getTonnetzLatchedState();
   assert.ok(latched.pcs.has(0) && latched.pcs.has(4) && latched.pcs.has(7) && latched.pcs.has(9), "All played notes must remain latched");
   assert.ok(latched.triads.has("major:0") && latched.triads.has("minor:9"), "Both C Major and A Minor triads must stay latched");
+
+  // Locking Tonnetz Auto-Move must keep cylinder fixed even when playing distant chords
+  setTonnetzAutoMoveLocked(true, { persist: false });
+  const lockedSpin = getTonnetzSpinAngle();
+  recordTonnetzPlayedNotes(new Set([64, 68, 71]), 71);
+  assert.equal(getTonnetzSpinAngle(), lockedSpin, "Locked Tonnetz Auto-Move must not spin cylinder on played notes");
+  setTonnetzAutoMoveLocked(false, { persist: false });
+  resetTonnetzSpin();
+
   clearTonnetzLatched();
   const cleared = getTonnetzLatchedState();
   assert.equal(cleared.pcs.size, 0, "Manual Clear must reset latched notes");

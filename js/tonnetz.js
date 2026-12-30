@@ -15,7 +15,18 @@ export const TONNETZ_STEP_ANGLE_DEG = 30;                  // 12 exact 30° colu
 export const TONNETZ_STEP_ANGLE_RAD = Math.PI / 6;         // 30° in radians
 export const TONNETZ_VISIBLE_HALF_DEG = 80;                // ±80° from camera center => 160° total visible FOV
 
+const TONNETZ_LOCK_STORAGE_KEY = "dhwani_tonnetz_lock_v1";
+const TONNETZ_AUTO_SPIN_MS = 360;
+const TONNETZ_LOCK_CLOSED_SVG = `<svg class="lock-svg" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/><circle cx="12" cy="16" r="1.4" fill="currentColor" stroke="none"/></svg>`;
+const TONNETZ_LOCK_OPEN_SVG = `<svg class="lock-svg" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 7.6-1.7"/></svg>`;
+
 let cylinderSpinAngle = 0; // radians
+let tonnetzAutoMoveLocked = false;
+let spinAnimRaf = null;
+let spinAnimFrom = 0;
+let spinAnimTo = 0;
+let spinAnimStartTs = 0;
+
 const latchedPcs = new Set();        // 0..11 pitch classes played since last Clear
 const latchedTriadKeys = new Set();  // "major:<rootPc>" | "minor:<rootPc>"
 const latchedEdgeKeys = new Set();   // "pcA:pcB" sorted pitch-class pairs played together
@@ -60,6 +71,41 @@ export function initTonnetzCallbacks(cbs) {
   tonnetzCbs = { ...tonnetzCbs, ...cbs };
 }
 
+export function getTonnetzSpinAngle() {
+  return cylinderSpinAngle;
+}
+
+export function isTonnetzAutoMoveLocked() {
+  return tonnetzAutoMoveLocked;
+}
+
+function updateTonnetzLockButtonUI() {
+  const btn = typeof document !== "undefined" ? document.getElementById("btnTonnetzAutoLock") : null;
+  if (!btn) return;
+  const locked = Boolean(tonnetzAutoMoveLocked);
+  btn.classList.toggle("is-locked", locked);
+  btn.setAttribute("aria-pressed", locked ? "true" : "false");
+  btn.innerHTML = locked ? TONNETZ_LOCK_CLOSED_SVG : TONNETZ_LOCK_OPEN_SVG;
+  btn.title = locked
+    ? "Tonnetz Auto-Move: LOCKED — Cylinder stays fixed at your chosen viewing angle. Click to unlock Auto-Move."
+    : "Tonnetz Auto-Move: ON — Cylinder smoothly rotates to follow played notes & chords. Click to lock cylinder position.";
+}
+
+export function setTonnetzAutoMoveLocked(locked, { persist = true } = {}) {
+  tonnetzAutoMoveLocked = Boolean(locked);
+  if (tonnetzAutoMoveLocked) cancelTonnetzSpinAnim();
+  updateTonnetzLockButtonUI();
+  if (persist) {
+    try { localStorage.setItem(TONNETZ_LOCK_STORAGE_KEY, tonnetzAutoMoveLocked ? "1" : "0"); } catch {}
+  }
+}
+
+export function loadTonnetzAutoMoveLock() {
+  let locked = false;
+  try { locked = localStorage.getItem(TONNETZ_LOCK_STORAGE_KEY) === "1"; } catch {}
+  setTonnetzAutoMoveLocked(locked, { persist: false });
+}
+
 export function getTonnetzLatchedState() {
   return {
     pcs: new Set(latchedPcs),
@@ -75,24 +121,165 @@ export function clearTonnetzLatched() {
   renderTonnetz();
 }
 
+function cancelTonnetzSpinAnim() {
+  if (spinAnimRaf !== null && typeof cancelAnimationFrame === "function") {
+    cancelAnimationFrame(spinAnimRaf);
+  }
+  spinAnimRaf = null;
+}
+
+function nowMs() {
+  return typeof performance !== "undefined" && typeof performance.now === "function"
+    ? performance.now()
+    : Date.now();
+}
+
+function prefersReducedMotion() {
+  return typeof window !== "undefined"
+    && typeof window.matchMedia === "function"
+    && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+function stepTonnetzSpinAnim(ts) {
+  spinAnimRaf = null;
+  const elapsed = Math.max(0, ts - spinAnimStartTs);
+  const t = Math.min(1, elapsed / TONNETZ_AUTO_SPIN_MS);
+  const eased = 1 - Math.pow(1 - t, 3);
+  cylinderSpinAngle = spinAnimFrom + (spinAnimTo - spinAnimFrom) * eased;
+  renderTonnetz();
+  if (t < 1 && typeof requestAnimationFrame === "function") {
+    spinAnimRaf = requestAnimationFrame(stepTonnetzSpinAnim);
+  } else {
+    cylinderSpinAngle = spinAnimTo;
+    renderTonnetz();
+  }
+}
+
+function animateTonnetzSpinTo(targetRad) {
+  if (!Number.isFinite(targetRad)) return;
+  if (Math.abs(targetRad - cylinderSpinAngle) < 0.005) return;
+  cancelTonnetzSpinAnim();
+
+  if (prefersReducedMotion() || typeof requestAnimationFrame !== "function" || typeof document === "undefined") {
+    cylinderSpinAngle = targetRad;
+    renderTonnetz();
+    return;
+  }
+
+  spinAnimFrom = cylinderSpinAngle;
+  spinAnimTo = targetRad;
+  spinAnimStartTs = nowMs();
+  spinAnimRaf = requestAnimationFrame(stepTonnetzSpinAnim);
+}
+
 export function spinTonnetzCylinder(deltaRad) {
+  cancelTonnetzSpinAnim();
   cylinderSpinAngle += deltaRad;
   renderTonnetz();
 }
 
 export function setTonnetzSpinAngle(rad) {
+  cancelTonnetzSpinAnim();
   cylinderSpinAngle = Number.isFinite(rad) ? rad : 0;
   renderTonnetz();
 }
 
 export function resetTonnetzSpin() {
+  cancelTonnetzSpinAnim();
   cylinderSpinAngle = 0;
   renderTonnetz();
 }
 
 /**
+ * Compute the nearest cylinder spin angle (radians) that brings the active played triad
+ * (or single played pitch class) smoothly to the front center of the Tonnetz cylinder.
+ */
+export function computeTonnetzAutoTargetSpin(
+  centerRoot = 0,
+  heldMidis = null,
+  newlyPlayedMidi = null,
+  currentSpinAngle = 0,
+  { stepAngle = TONNETZ_STEP_ANGLE_RAD } = {}
+) {
+  const root = ((Math.round(centerRoot) % 12) + 12) % 12;
+  const pcs = new Set();
+  if (typeof newlyPlayedMidi === "number") {
+    pcs.add(((newlyPlayedMidi % 12) + 12) % 12);
+  }
+  if (heldMidis) {
+    for (const m of heldMidis) {
+      if (Number.isFinite(m)) pcs.add(((m % 12) + 12) % 12);
+    }
+  }
+  if (pcs.size === 0) return null;
+
+  const currentM = -currentSpinAngle / stepAngle;
+  const baseM = Math.round(currentM);
+
+  // 1. If a Major or Minor triad is currently held, center the nearest matching triad triangle
+  const matchedTriads = [];
+  if (pcs.size >= 3) {
+    for (const r of pcs) {
+      if (pcs.has((r + 4) % 12) && pcs.has((r + 7) % 12)) matchedTriads.push({ quality: "major", rootPc: r });
+      if (pcs.has((r + 3) % 12) && pcs.has((r + 7) % 12)) matchedTriads.push({ quality: "minor", rootPc: r });
+    }
+  }
+
+  let bestM = null;
+  let bestCost = Infinity;
+
+  if (matchedTriads.length > 0) {
+    for (let dm = -6; dm <= 6; dm++) {
+      const m = baseM + dm;
+      const pCenter = Math.round(-0.5 * m);
+      for (let dp = -2; dp <= 2; dp++) {
+        const p = pCenter + dp;
+        const yNorm = Math.abs(p + 0.5 * m);
+        if (yNorm > 1.75) continue;
+        const pc = ((root + p * 7 + m * 4) % 12 + 12) % 12;
+        for (const tri of matchedTriads) {
+          if (tri.rootPc !== pc) continue;
+          const triCenterM = tri.quality === "major" ? m + 0.5 : m - 0.5;
+          const cost = Math.abs(triCenterM - currentM) * 1.0 + yNorm * 0.18;
+          if (cost < bestCost) {
+            bestCost = cost;
+            bestM = triCenterM;
+          }
+        }
+      }
+    }
+    if (bestM !== null) return -bestM * stepAngle;
+  }
+
+  // 2. Otherwise focus the nearest visible node matching the newly played (or held) pitch class
+  const focusPc = typeof newlyPlayedMidi === "number"
+    ? ((newlyPlayedMidi % 12) + 12) % 12
+    : [...pcs][0];
+
+  for (let dm = -6; dm <= 6; dm++) {
+    const m = baseM + dm;
+    const pCenter = Math.round(-0.5 * m);
+    for (let dp = -2; dp <= 2; dp++) {
+      const p = pCenter + dp;
+      const yNorm = Math.abs(p + 0.5 * m);
+      if (yNorm > 1.85) continue;
+      const pc = ((root + p * 7 + m * 4) % 12 + 12) % 12;
+      if (pc !== focusPc) continue;
+      const cost = Math.abs(m - currentM) * 1.0 + yNorm * 0.18;
+      if (cost < bestCost) {
+        bestCost = cost;
+        bestM = m;
+      }
+    }
+  }
+
+  return bestM !== null ? -bestM * stepAngle : null;
+}
+
+/**
  * Record live played note(s) into the persistent latched Tonnetz trail.
  * Any held chord (>= 3 pitch classes) automatically latches its matching Major/Minor triad(s) & edges!
+ * When Auto-Move is unlocked, smoothly glides the cylinder to frame the played note/chord.
  */
 export function recordTonnetzPlayedNotes(heldMidis, newlyPlayedMidi = null) {
   const pcs = new Set();
@@ -127,6 +314,13 @@ export function recordTonnetzPlayedNotes(heldMidis, newlyPlayedMidi = null) {
       }
     }
   }
+
+  if (!tonnetzAutoMoveLocked) {
+    const targetSpin = computeTonnetzAutoTargetSpin(state.root, heldMidis, newlyPlayedMidi, cylinderSpinAngle);
+    if (targetSpin !== null) {
+      animateTonnetzSpinTo(targetSpin);
+    }
+  }
 }
 
 export function latchTonnetzTriad(quality, rootPc) {
@@ -140,6 +334,13 @@ export function latchTonnetzTriad(quality, rootPc) {
   latchedEdgeKeys.add(`${sorted[0]}:${sorted[1]}`);
   latchedEdgeKeys.add(`${sorted[1]}:${sorted[2]}`);
   latchedEdgeKeys.add(`${sorted[0]}:${sorted[2]}`);
+
+  if (!tonnetzAutoMoveLocked) {
+    const targetSpin = computeTonnetzAutoTargetSpin(state.root, triPcs, r, cylinderSpinAngle);
+    if (targetSpin !== null) {
+      animateTonnetzSpinTo(targetSpin);
+    }
+  }
 }
 
 /**
@@ -292,6 +493,7 @@ function bindCylinderDrag(svg) {
 
   svg.addEventListener("pointerdown", ev => {
     if (ev.button !== 0) return;
+    cancelTonnetzSpinAnim();
     dragging = true;
     moved = false;
     startX = ev.clientX;
@@ -505,6 +707,7 @@ export function renderTonnetz() {
 
   bindCylinderDrag(svg);
   updateClearButtonUI();
+  updateTonnetzLockButtonUI();
 
   const captionEl = document.getElementById("tonnetzCaption");
   const isLight = document.documentElement?.getAttribute("data-color-mode") === "light";

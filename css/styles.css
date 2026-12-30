@@ -706,7 +706,24 @@ button.tonnetz-clear-btn.has-latched:hover {
   align-items: center;
   justify-content: space-between;
   gap: 6px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+}
+.tonnetz-controls-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+}
+button.tonnetz-lock-btn {
+  padding: 2px 7px;
+  min-width: 26px;
+  height: 22px;
+  justify-content: center;
+  line-height: 1;
+}
+button.tonnetz-lock-btn .lock-svg {
+  width: 12px;
+  height: 12px;
 }
 .tonnetz-stage {
   position: relative;
@@ -728,15 +745,20 @@ button.tonnetz-clear-btn.has-latched:hover {
   touch-action: pan-y;
 }
 .tonnetz-svg.is-dragging { cursor: grabbing; }
+.tonnetz-compass-footer {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin-top: 2px;
+}
 .tonnetz-compass-hud {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 2px 7px 2px 3px;
+  gap: 6px;
+  padding: 2px 9px 2px 4px;
   border-radius: 999px;
   background: var(--surface-2);
   border: 1px solid var(--border-strong);
-  margin-left: auto;
 }
 .tonnetz-compass-svg {
   width: 44px;
