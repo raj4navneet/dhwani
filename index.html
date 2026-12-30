@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Dhwani — Interactive Piano &amp; Music Studio</title>
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
-  <link rel="stylesheet" href="./css/styles.css?v=141" />
+  <link rel="stylesheet" href="./css/styles.css?v=142" />
 </head>
 <body>
   <!-- Gemini Nano Banana 3–inspired Moving Fluid Chromatic-Aberration Background -->
@@ -163,72 +163,84 @@
           </div>
         </div>
 
-        <!-- COLUMN 1 (LEFT, COLLAPSIBLE): 12-TONE OCTAVE CIRCLE -->
+        <!-- COLUMN 1 (LEFT, COLLAPSIBLE): 12-TONE OCTAVE CIRCLE + TONNETZ CYLINDER -->
         <section id="circleCard" class="card circle-card">
-          <div class="viz-head">
-            <h2 class="card-title">12-Tone Octave Circle</h2>
-            <select id="selLabelMode" class="viz-select" title="Node label style" aria-label="Node label style">
-              <option value="notes">Notes</option>
-              <option value="solfege">Solfège</option>
-              <option value="degrees">Degrees</option>
-              <option value="semitones">0–11</option>
-            </select>
-          </div>
-          <div class="viz-toolbar">
-            <div class="viz-controls-left">
-              <button id="btnRotL" class="btn-sm viz-mini-btn" title="Rotate polygon counter-clockwise (next mode)">⟲</button>
-              <button id="btnRotR" class="btn-sm viz-mini-btn" title="Rotate polygon clockwise (previous mode)">⟳</button>
+          <div id="vizPanelCircle" class="viz-panel">
+            <div class="viz-head">
+              <button id="btnCollapseCircleView" type="button" class="viz-collapse-btn" aria-expanded="true" aria-controls="vizBodyCircle" title="Minimize or expand 12-Tone Octave Circle">
+                <svg class="viz-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+                <h2 class="card-title">Octave Circle</h2>
+              </button>
+              <select id="selLabelMode" class="viz-select viz-hide-when-collapsed" title="Node label style" aria-label="Node label style">
+                <option value="notes">Notes</option>
+                <option value="solfege">Solfège</option>
+                <option value="degrees">Degrees</option>
+                <option value="semitones">0–11</option>
+              </select>
             </div>
-            <div class="viz-controls-right">
-              <button id="btnCompare" class="btn-sm viz-pill-btn">⇄ Compare</button>
-              <button id="btnSpider" class="btn-sm viz-pill-btn" title="Toggle Spider Mode (inward-curved web lines)">🕸 Spider</button>
-            </div>
-          </div>
+            <div id="vizBodyCircle" class="viz-body">
+              <div class="viz-toolbar">
+                <div class="viz-controls-left">
+                  <button id="btnRotL" class="btn-sm viz-mini-btn" title="Rotate polygon counter-clockwise (next mode)">⟲</button>
+                  <button id="btnRotR" class="btn-sm viz-mini-btn" title="Rotate polygon clockwise (previous mode)">⟳</button>
+                </div>
+                <div class="viz-controls-right">
+                  <button id="btnCompare" class="btn-sm viz-pill-btn">⇄ Compare</button>
+                  <button id="btnSpider" class="btn-sm viz-pill-btn" title="Toggle Spider Mode (inward-curved web lines)">🕸 Spider</button>
+                </div>
+              </div>
 
-          <div class="circle-stage">
-            <svg id="circleSvg" viewBox="-204 -204 408 408" aria-label="12-tone pitch class circle with octave rings"></svg>
-            <div id="circleTitle" class="circle-title"></div>
-          </div>
+              <div class="circle-stage">
+                <svg id="circleSvg" viewBox="-204 -204 408 408" aria-label="12-tone pitch class circle with octave rings"></svg>
+                <div id="circleTitle" class="circle-title"></div>
+              </div>
 
-          <div id="compareBox" class="compare-row">
-            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-              <span style="font-size:0.74rem;font-weight:700;color:var(--amber);">Scale B:</span>
-              <select id="selScaleB" style="max-width:210px;"></select>
+              <div id="compareBox" class="compare-row">
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                  <span style="font-size:0.74rem;font-weight:700;color:var(--amber);">Scale B:</span>
+                  <select id="selScaleB" style="max-width:210px;"></select>
+                </div>
+                <div id="compareSummary" class="small-hint"></div>
+              </div>
             </div>
-            <div id="compareSummary" class="small-hint"></div>
           </div>
 
           <!-- INTERACTIVE 90°-ROTATED VERTICAL TONNETZ CYLINDER DIRECTLY BELOW SEMITONE CIRCLE -->
-          <div class="tonnetz-section">
+          <div id="vizPanelTonnetz" class="viz-panel tonnetz-section">
             <div class="viz-head">
-              <h2 class="card-title">Tonnetz Cylinder</h2>
+              <button id="btnCollapseTonnetzView" type="button" class="viz-collapse-btn" aria-expanded="true" aria-controls="vizBodyTonnetz" title="Minimize or expand Tonnetz Cylinder">
+                <svg class="viz-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+                <h2 class="card-title">Tonnetz Cylinder</h2>
+              </button>
               <span class="tonnetz-axes" title="Vertical = Perfect 5th (P5 ↑) · Around Cylinder = Major 3rd (M3 ↗) &amp; Minor 3rd (m3 ↘) · ▷ Major · ◁ Minor">P5 ↑ · M3 ↻</span>
             </div>
-            <div class="viz-toolbar">
-              <div class="viz-controls-left">
-                <button id="btnTonnetzSpinL" class="btn-sm viz-mini-btn" title="Spin Tonnetz cylinder left (30°)">◀</button>
-                <button id="btnTonnetzSpinR" class="btn-sm viz-mini-btn" title="Spin Tonnetz cylinder right (30°)">▶</button>
+            <div id="vizBodyTonnetz" class="viz-body">
+              <div class="viz-toolbar">
+                <div class="viz-controls-left">
+                  <button id="btnTonnetzSpinL" class="btn-sm viz-mini-btn" title="Spin Tonnetz cylinder left (30°)">◀</button>
+                  <button id="btnTonnetzSpinR" class="btn-sm viz-mini-btn" title="Spin Tonnetz cylinder right (30°)">▶</button>
+                </div>
+                <div class="viz-controls-right">
+                  <button id="btnTonnetzClear" class="btn-sm viz-pill-btn tonnetz-clear-btn" disabled title="Clear latched played notes and chords on the Tonnetz">✕ Clear</button>
+                  <button id="btnTonnetzAutoLock" type="button" class="btn-sm lesson-lock-btn tonnetz-lock-btn" aria-pressed="false" aria-label="Toggle Tonnetz Auto-Move Lock" title="Tonnetz Auto-Move: ON — Cylinder smoothly rotates to follow played notes &amp; chords. Click to lock cylinder position.">
+                    <svg class="lock-svg" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 7.6-1.7"/></svg>
+                  </button>
+                </div>
               </div>
-              <div class="viz-controls-right">
-                <button id="btnTonnetzClear" class="btn-sm viz-pill-btn tonnetz-clear-btn" disabled title="Clear latched played notes and chords on the Tonnetz">✕ Clear</button>
-                <button id="btnTonnetzAutoLock" type="button" class="btn-sm lesson-lock-btn tonnetz-lock-btn" aria-pressed="false" aria-label="Toggle Tonnetz Auto-Move Lock" title="Tonnetz Auto-Move: ON — Cylinder smoothly rotates to follow played notes &amp; chords. Click to lock cylinder position.">
-                  <svg class="lock-svg" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 7.6-1.7"/></svg>
-                </button>
+              <div class="tonnetz-stage">
+                <svg id="tonnetzSvg" class="tonnetz-svg" viewBox="-142 -174 284 348" role="img" aria-label="Interactive 3D vertical cylindrical Tonnetz tone web"></svg>
               </div>
-            </div>
-            <div class="tonnetz-stage">
-              <svg id="tonnetzSvg" class="tonnetz-svg" viewBox="-142 -174 284 348" role="img" aria-label="Interactive 3D vertical cylindrical Tonnetz tone web"></svg>
-            </div>
-            <div class="tonnetz-compass-footer">
-              <div id="tonnetzCompassWrap" class="tonnetz-compass-hud" title="Tonnetz Viewing Compass — Drag or click dial to aim; click readout to snap back to 0°">
-                <svg id="tonnetzCompassSvg" class="tonnetz-compass-svg" viewBox="-34 -34 68 68" role="img" aria-label="Tonnetz cylinder viewing direction and visible degree span compass"></svg>
-                <button id="btnTonnetzCompassReset" type="button" class="tonnetz-compass-readout" title="Click to reset view to 0° (Front Tonic)">
-                  <span id="tonnetzCompassHeading" class="tc-heading">0° Front</span>
-                  <span id="tonnetzCompassSpan" class="tc-span">160° · 280°–80°</span>
-                </button>
+              <div class="tonnetz-compass-footer">
+                <div id="tonnetzCompassWrap" class="tonnetz-compass-hud" title="Tonnetz Viewing Compass — Drag or click dial to aim; click readout to snap back to 0°">
+                  <svg id="tonnetzCompassSvg" class="tonnetz-compass-svg" viewBox="-34 -34 68 68" role="img" aria-label="Tonnetz cylinder viewing direction and visible degree span compass"></svg>
+                  <button id="btnTonnetzCompassReset" type="button" class="tonnetz-compass-readout" title="Click to reset view to 0° (Front Tonic)">
+                    <span id="tonnetzCompassHeading" class="tc-heading">0° Front</span>
+                    <span id="tonnetzCompassSpan" class="tc-span">160° · 280°–80°</span>
+                  </button>
+                </div>
               </div>
+              <div id="tonnetzCaption" class="tonnetz-caption">▷ Major · ◁ Minor • Drag cylinder to spin</div>
             </div>
-            <div id="tonnetzCaption" class="tonnetz-caption">▷ Major · ◁ Minor • Drag cylinder to spin</div>
           </div>
         </section>
 
@@ -847,6 +859,6 @@
 
   <div id="badgeUnlockBanner" class="badge-unlock-banner" role="status" aria-live="polite"></div>
   <div id="toast" class="toast"></div>
-  <script type="module" src="./js/main.js?v=144"></script>
+  <script type="module" src="./js/main.js?v=145"></script>
 </body>
 </html>

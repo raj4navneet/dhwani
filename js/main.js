@@ -119,6 +119,44 @@ function loadLessonLockPreference() {
   setLessonLocked(locked, { persist: false, toast: false });
 }
 
+/* ================= COLLAPSIBLE VISUALIZATION PANELS (CIRCLE / TONNETZ) ================= */
+const VIZ_COLLAPSE_STORAGE_KEY = "dhwani_viz_collapse_v1";
+let vizCollapseState = { circle: false, tonnetz: false };
+
+function applyVizPanelCollapse(which, collapsed, { persist = true } = {}) {
+  const isCircle = which === "circle";
+  vizCollapseState[isCircle ? "circle" : "tonnetz"] = Boolean(collapsed);
+  const panel = document.getElementById(isCircle ? "vizPanelCircle" : "vizPanelTonnetz");
+  const btn = document.getElementById(isCircle ? "btnCollapseCircleView" : "btnCollapseTonnetzView");
+  if (panel) panel.classList.toggle("is-collapsed", Boolean(collapsed));
+  if (btn) btn.setAttribute("aria-expanded", collapsed ? "false" : "true");
+  if (persist) {
+    try { localStorage.setItem(VIZ_COLLAPSE_STORAGE_KEY, JSON.stringify(vizCollapseState)); } catch {}
+  }
+}
+
+function toggleVizPanelCollapsed(which) {
+  const isCircle = which === "circle";
+  const next = !vizCollapseState[isCircle ? "circle" : "tonnetz"];
+  applyVizPanelCollapse(which, next, { persist: true });
+}
+
+function loadVizPanelCollapse() {
+  try {
+    const raw = localStorage.getItem(VIZ_COLLAPSE_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === "object") {
+        applyVizPanelCollapse("circle", Boolean(parsed.circle), { persist: false });
+        applyVizPanelCollapse("tonnetz", Boolean(parsed.tonnetz), { persist: false });
+        return;
+      }
+    }
+  } catch {}
+  applyVizPanelCollapse("circle", false, { persist: false });
+  applyVizPanelCollapse("tonnetz", false, { persist: false });
+}
+
 /* ================= SESSION STATE REMEMBER & RESTORE ================= */
 let sessionHydrated = false;
 let sessionSaveTimer = null;
@@ -2217,6 +2255,13 @@ function wireEvents() {
     scheduleSaveSessionState();
   });
 
+  document.getElementById("btnCollapseCircleView")?.addEventListener("click", () => {
+    toggleVizPanelCollapsed("circle");
+  });
+  document.getElementById("btnCollapseTonnetzView")?.addEventListener("click", () => {
+    toggleVizPanelCollapsed("tonnetz");
+  });
+
   document.getElementById("learnBadgePill")?.addEventListener("click", () => switchView("progress"));
   document.getElementById("learnBadgePill")?.addEventListener("keydown", e => {
     if (e.key === "Enter" || e.key === " ") {
@@ -2770,6 +2815,7 @@ async function boot() {
   loadHumanizePreference();
   loadLessonLockPreference();
   loadTonnetzAutoMoveLock();
+  loadVizPanelCollapse();
   loadPalettePreference();
   loadHwMidiPreference();
   loadDawMidiPreference();

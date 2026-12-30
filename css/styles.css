@@ -619,42 +619,115 @@ html[data-fluid-bg="off"] .card {
 }
 
 /* ================= CONCENTRIC CIRCLE CARD + VERTICAL TONNETZ CYLINDER ================= */
-.circle-card { display: flex; flex-direction: column; justify-content: flex-start; gap: 6px; }
+.circle-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 12px;
+  padding: 13px;
+}
+.viz-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 11px 12px 13px;
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.024);
+  border: 1px solid var(--border);
+  transition: background 0.16s ease, border-color 0.16s ease, padding 0.16s ease;
+}
+html[data-color-mode="light"] .viz-panel {
+  background: rgba(15, 23, 42, 0.024);
+}
+.viz-panel.is-collapsed {
+  gap: 0;
+  padding: 8px 12px;
+  background: var(--surface-2);
+}
+.viz-panel.is-collapsed:hover {
+  border-color: var(--border-strong);
+  background: var(--surface-3);
+}
+.viz-panel.is-collapsed .viz-body,
+.viz-panel.is-collapsed .viz-hide-when-collapsed {
+  display: none;
+}
+.viz-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
 .viz-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
+  min-height: 26px;
+}
+button.viz-collapse-btn {
+  display: inline-flex;
+  align-items: center;
   gap: 6px;
-  min-height: 24px;
+  padding: 2px 4px 2px 0 !important;
+  border: none !important;
+  background: transparent !important;
+  color: var(--muted);
+  cursor: pointer;
+  min-width: 0;
+  flex: 1 1 auto;
+  justify-content: flex-start;
+  border-radius: 6px;
+}
+button.viz-collapse-btn:hover {
+  color: var(--ivory);
+}
+button.viz-collapse-btn:hover .card-title {
+  color: var(--ivory);
+}
+.viz-chevron {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+  transition: transform 0.18s ease, color 0.15s ease;
+}
+.viz-panel.is-collapsed .viz-chevron {
+  transform: rotate(-90deg);
 }
 .viz-head .card-title {
-  font-size: 0.72rem;
-  letter-spacing: 0.07em;
+  font-size: 0.70rem;
+  letter-spacing: 0.055em;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: color 0.15s ease;
 }
 .viz-select {
-  height: 24px;
-  padding: 0 20px 0 8px;
+  height: 26px;
+  padding: 0 22px 0 9px;
   border-radius: 999px;
-  font-size: 0.68rem;
+  font-size: 0.69rem;
   font-weight: 700;
   background: var(--surface-2);
   border: 1px solid var(--border-strong);
   color: var(--ivory);
-  max-width: 86px;
+  width: auto;
+  min-width: 78px;
+  max-width: 92px;
+  flex-shrink: 0;
 }
 .viz-toolbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
+  gap: 8px;
   flex-wrap: nowrap;
+  padding-top: 2px;
 }
 .viz-controls-left,
 .viz-controls-right {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
 }
 .viz-controls-right {
   margin-left: auto;
@@ -663,10 +736,10 @@ button.viz-mini-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  height: 24px;
-  min-width: 26px;
-  padding: 0 7px;
-  font-size: 0.72rem;
+  height: 26px;
+  min-width: 28px;
+  padding: 0 8px;
+  font-size: 0.74rem;
   line-height: 1;
 }
 button.viz-pill-btn {
@@ -674,14 +747,14 @@ button.viz-pill-btn {
   align-items: center;
   justify-content: center;
   gap: 4px;
-  height: 24px;
-  padding: 0 9px;
-  font-size: 0.69rem;
+  height: 26px;
+  padding: 0 10px;
+  font-size: 0.70rem;
   font-weight: 700;
   line-height: 1;
   white-space: nowrap;
 }
-.circle-stage { flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 2px 0 0; }
+.circle-stage { flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 6px 0 2px; }
 #circleSvg {
   width: 100%;
   max-width: clamp(238px, 19.5vw, 316px);
@@ -694,26 +767,20 @@ button.viz-pill-btn {
 .node-group:hover .node-ring { stroke-opacity: 1; }
 .ring-dot { cursor: pointer; transition: r 0.1s ease, opacity 0.12s ease; }
 .ring-dot:hover { opacity: 1 !important; }
-.circle-title { text-align: center; margin-top: 2px; line-height: 1.3; }
-.circle-title strong { display: block; font-size: 0.88rem; color: var(--ivory); letter-spacing: -0.01em; }
-.circle-title span { font-size: 0.7rem; color: var(--muted); }
+.circle-title { text-align: center; margin-top: 6px; line-height: 1.35; }
+.circle-title strong { display: block; font-size: 0.9rem; color: var(--ivory); letter-spacing: -0.01em; }
+.circle-title span { font-size: 0.71rem; color: var(--muted); }
 
 .tonnetz-section {
-  flex: 1 1 auto;
-  min-height: 280px;
-  border-top: 1px solid var(--border);
-  padding-top: 10px;
-  margin-top: 4px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+  flex: 0 1 auto;
 }
 .tonnetz-axes {
   font-family: var(--mono);
-  font-size: 0.64rem;
+  font-size: 0.60rem;
   font-weight: 700;
   color: var(--muted);
   white-space: nowrap;
+  flex-shrink: 0;
 }
 button.tonnetz-clear-btn {
   opacity: 0.45;
@@ -731,15 +798,15 @@ button.tonnetz-clear-btn.has-latched:hover {
   color: var(--pink);
 }
 button.tonnetz-lock-btn {
-  padding: 0 7px;
-  min-width: 26px;
-  height: 24px;
+  padding: 0 8px;
+  min-width: 28px;
+  height: 26px;
   justify-content: center;
   line-height: 1;
 }
 button.tonnetz-lock-btn .lock-svg {
-  width: 12px;
-  height: 12px;
+  width: 13px;
+  height: 13px;
 }
 .tonnetz-stage {
   position: relative;
@@ -747,6 +814,7 @@ button.tonnetz-lock-btn .lock-svg {
   display: flex;
   flex-direction: column;
   align-items: center;
+  padding: 4px 0 2px;
 }
 .tonnetz-svg {
   width: 100%;
@@ -766,13 +834,13 @@ button.tonnetz-lock-btn .lock-svg {
   display: flex;
   justify-content: center;
   align-items: center;
-  margin-top: 2px;
+  margin-top: 6px;
 }
 .tonnetz-compass-hud {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 2px 9px 2px 4px;
+  gap: 7px;
+  padding: 3px 10px 3px 5px;
   border-radius: 999px;
   background: var(--surface-2);
   border: 1px solid var(--border-strong);
