@@ -212,7 +212,7 @@ export function renderCircle() {
   });
 
   const outermostR = maxOct > 5 ? octRadius(maxOct, R) : R;
-  const halfBox = Math.max(228, outermostR + 18);
+  const halfBox = Math.max(204, outermostR + 18);
   svg.setAttribute("viewBox", `${-halfBox} ${-halfBox} ${halfBox * 2} ${halfBox * 2}`);
 
   const isLight = typeof document !== "undefined" && document.documentElement?.dataset?.colorMode === "light";
