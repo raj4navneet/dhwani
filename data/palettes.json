@@ -15,6 +15,6 @@
   { "id": "midnight_tangerine", "name": "Midnight Tangerine", "root": "#ff7b00", "scale": "#4f6bff", "scaleAlt": "#645cff", "play": "#ffffff" },
   { "id": "velvet_rose", "name": "Velvet Rose", "root": "#ff2e63", "scale": "#c084fc", "scaleAlt": "#a770f5", "play": "#ffffff" },
   { "id": "cobalt_amber", "name": "Cobalt Amber", "root": "#ffb020", "scale": "#3b82f6", "scaleAlt": "#2b99f0", "play": "#ffffff" },
-  { "id": "hydrangea", "name": "Hydrangea", "root": "#4eb849", "scale": "#69b8ff", "scaleAlt": "#9c8cff", "play": "#ffffff" },
-  { "id": "hydrangea_blush", "name": "Hydrangea Blush", "root": "#e878cf", "scale": "#69b8ff", "scaleAlt": "#a68bff", "play": "#ffffff" }
+  { "id": "hydrangea", "name": "Hydrangea", "root": "#55b557", "scale": "#74b4ff", "scaleAlt": "#86a6ff", "play": "#ffffff" },
+  { "id": "hydrangea_blush", "name": "Hydrangea Blush", "root": "#e484cc", "scale": "#7bb2ff", "scaleAlt": "#8da4ff", "play": "#ffffff" }
 ]
