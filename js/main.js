@@ -37,7 +37,7 @@ import {
   TONNETZ_STEP_ANGLE_RAD
 } from "./tonnetz.js";
 import {
-  initTutorCallbacks, detectLiveChord, detectChordMatch, getCurrentItemDisplayName,
+  initTutorCallbacks, detectLiveChord, detectChordMatch, detectScaleMatch, getCurrentItemDisplayName,
   buildTutorSteps, resetTutorRun, renderTutorStage, renderStaffStage, updateTheoryHud,
   renderTutorHeaderStats, applyKeyFingersAndTarget,
   evaluateTutorInput, notifyTutorNoteOff, notifyTutorSustainRelease, completeTutorRun, toggleMetronome, playDemo,
@@ -61,8 +61,15 @@ import {
 const LESSON_LOCK_STORAGE_KEY = "dhwani_lesson_lock_v1";
 const AUTO_SWITCH_DEBOUNCE_MS = 185;
 const AUTO_SWITCH_COOLDOWN_MS = 900;
+const AUTO_SCALE_GAP_MS = 2200;
+const AUTO_SCALE_WINDOW_MS = 9000;
+const AUTO_SCALE_MAX_NOTES = 16;
+const AUTO_SCALE_FAST_DEBOUNCE_MS = 240;
+const AUTO_SCALE_PENT_DEBOUNCE_MS = 420;
 let autoSwitchTimer = null;
+let autoScaleSwitchTimer = null;
 let autoSwitchCooldownUntil = 0;
+let recentScaleNotes = [];
 
 const LOCK_ICON_CLOSED_SVG = `<svg class="lock-svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/><circle cx="12" cy="16" r="1.4" fill="currentColor" stroke="none"/></svg>`;
 const LOCK_ICON_OPEN_SVG = `<svg class="lock-svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 7.6-1.7"/></svg>`;
@@ -70,8 +77,8 @@ const LOCK_ICON_OPEN_SVG = `<svg class="lock-svg" viewBox="0 0 24 24" width="14"
 function updateLessonLockUI() {
   const locked = !!state.lessonLocked;
   const titleText = locked
-    ? "Lesson Locked — Playing chords will NOT switch away from your current scale, chord, arpeggio, song, or theory drill. Click to unlock Auto Lesson Switch."
-    : "Auto Lesson Switch: ON — Playing a chord (e.g. Cmaj7) auto-switches to that chord. Click to lock current lesson.";
+    ? "Lesson Locked — Playing chords or scales will NOT switch away from your current lesson. Click to unlock Auto Lesson Switch."
+    : "Auto Lesson Switch: ON — Playing a chord (e.g. Cmaj7) or a scale (e.g. D Major) auto-switches to it. Click to lock current lesson.";
   const iconSvg = locked ? LOCK_ICON_CLOSED_SVG : LOCK_ICON_OPEN_SVG;
 
   const barBtn = document.getElementById("btnBarLessonLock");
@@ -87,7 +94,10 @@ function updateLessonLockUI() {
 
 function setLessonLocked(locked, { persist = true, toast = false } = {}) {
   state.lessonLocked = !!locked;
-  if (state.lessonLocked) cancelPendingAutoLessonSwitch();
+  if (state.lessonLocked) {
+    cancelPendingAutoLessonSwitch();
+    clearRecentScaleNotes();
+  }
   updateLessonLockUI();
   if (persist) {
     try { localStorage.setItem(LESSON_LOCK_STORAGE_KEY, state.lessonLocked ? "1" : "0"); } catch {}
@@ -96,8 +106,8 @@ function setLessonLocked(locked, { persist = true, toast = false } = {}) {
   if (toast) {
     showToast(
       state.lessonLocked
-        ? "🔒 Lesson Locked — Auto chord switching paused for current lesson"
-        : "🔓 Auto Lesson Switch ON — Play any chord (e.g. Cmaj7) to jump straight to it"
+        ? "🔒 Lesson Locked — Auto chord & scale switching paused"
+        : "🔓 Auto Lesson Switch ON — Play any chord or scale to jump straight to it"
     );
   }
 }
@@ -252,10 +262,50 @@ function restoreSessionState() {
   sessionHydrated = true;
 }
 
-function cancelPendingAutoLessonSwitch() {
+function cancelPendingChordAutoSwitch() {
   if (autoSwitchTimer) {
     clearTimeout(autoSwitchTimer);
     autoSwitchTimer = null;
+  }
+}
+
+function cancelPendingScaleAutoSwitch() {
+  if (autoScaleSwitchTimer) {
+    clearTimeout(autoScaleSwitchTimer);
+    autoScaleSwitchTimer = null;
+  }
+}
+
+function cancelPendingAutoLessonSwitch() {
+  cancelPendingChordAutoSwitch();
+  cancelPendingScaleAutoSwitch();
+}
+
+function clearRecentScaleNotes() {
+  recentScaleNotes = [];
+}
+
+function recordMelodicScaleNote(midi) {
+  if (state.lessonLocked) return;
+  // Simultaneous 3+ note chords belong to Chord Auto-Switch, not melodic scale runs
+  if (state.playingMidiNotes.size >= 3) {
+    cancelPendingScaleAutoSwitch();
+    clearRecentScaleNotes();
+    return;
+  }
+  const now = Date.now();
+  if (recentScaleNotes.length > 0 && now - recentScaleNotes[recentScaleNotes.length - 1].ts > AUTO_SCALE_GAP_MS) {
+    recentScaleNotes = [];
+  }
+  const cutoff = now - AUTO_SCALE_WINDOW_MS;
+  while (recentScaleNotes.length > 0 && recentScaleNotes[0].ts < cutoff) {
+    recentScaleNotes.shift();
+  }
+  if (recentScaleNotes.length === 0 || recentScaleNotes[recentScaleNotes.length - 1].midi !== midi) {
+    recentScaleNotes.push({ midi, ts: now });
+    if (recentScaleNotes.length > AUTO_SCALE_MAX_NOTES) {
+      recentScaleNotes.shift();
+    }
   }
 }
 
@@ -278,7 +328,7 @@ function heldMatchesTutorChordStep(heldMidis) {
 }
 
 function scheduleAutoLessonSwitch() {
-  cancelPendingAutoLessonSwitch();
+  cancelPendingChordAutoSwitch();
   if (state.lessonLocked) return;
   if (state.playingMidiNotes.size < 3) return;
   if (Date.now() < autoSwitchCooldownUntil) return;
@@ -299,6 +349,7 @@ function scheduleAutoLessonSwitch() {
     }
 
     autoSwitchCooldownUntil = Date.now() + AUTO_SWITCH_COOLDOWN_MS;
+    clearRecentScaleNotes();
     state.chordAId = match.chord.id;
     state.root = match.root;
     state.inversion = match.inversion;
@@ -315,6 +366,68 @@ function scheduleAutoLessonSwitch() {
   }, AUTO_SWITCH_DEBOUNCE_MS);
 }
 
+function scheduleAutoScaleSwitch() {
+  cancelPendingScaleAutoSwitch();
+  if (state.lessonLocked) return;
+  if (state.playingMidiNotes.size >= 3) return;
+  if (recentScaleNotes.length < 5) return;
+  if (Date.now() < autoSwitchCooldownUntil) return;
+  // Never hijack an active Song or Theory drill mid-run
+  if ((state.practiceMode === "song" || state.practiceMode === "theory") && state.tutorIdx > 0) {
+    return;
+  }
+
+  const previewMatch = detectScaleMatch(recentScaleNotes, library.scales);
+  if (!previewMatch) return;
+  // Already practicing this exact scale & root -> don't disrupt the user's run
+  if (
+    state.practiceMode === "scale" &&
+    state.scaleAId === previewMatch.scale.id &&
+    state.root === previewMatch.root
+  ) {
+    return;
+  }
+
+  // Wait slightly longer for non-octave-closed 5-note scales so 6/7-note scales can finish
+  const delayMs = (previewMatch.uniqueCount >= 6 || previewMatch.isOctaveClosed)
+    ? AUTO_SCALE_FAST_DEBOUNCE_MS
+    : AUTO_SCALE_PENT_DEBOUNCE_MS;
+
+  autoScaleSwitchTimer = setTimeout(() => {
+    autoScaleSwitchTimer = null;
+    if (state.lessonLocked) return;
+    if (state.playingMidiNotes.size >= 3) return;
+    if (Date.now() < autoSwitchCooldownUntil) return;
+    if ((state.practiceMode === "song" || state.practiceMode === "theory") && state.tutorIdx > 0) {
+      return;
+    }
+
+    const match = detectScaleMatch(recentScaleNotes, library.scales);
+    if (!match) return;
+    if (
+      state.practiceMode === "scale" &&
+      state.scaleAId === match.scale.id &&
+      state.root === match.root
+    ) {
+      return;
+    }
+
+    autoSwitchCooldownUntil = Date.now() + AUTO_SWITCH_COOLDOWN_MS;
+    clearRecentScaleNotes();
+    state.scaleAId = match.scale.id;
+    state.scaleAPcs = [...match.scale.pcs];
+    state.root = match.root;
+
+    const selScaleA = document.getElementById("selScaleA");
+    if (selScaleA) selScaleA.value = state.scaleAId;
+    const selRoot = document.getElementById("selRoot");
+    if (selRoot) selRoot.value = String(state.root);
+
+    setPracticeMode("scale");
+    showToast(`⚡ Auto-switched → ${match.displayName} • Click 🔒 to lock`);
+  }, delayMs);
+}
+
 /* ================= NOTE INPUT & TIMED PLAYBACK ================= */
 function midiToNormX(midi) {
   const { start, count } = getKeyboardBounds();
@@ -329,7 +442,9 @@ function onUserNoteOn(midi, velNorm, voiceId) {
   notifyCascadeNoteOn(midi, velNorm);
   renderPlayingState();
   evaluateTutorInput(midi);
+  recordMelodicScaleNote(midi);
   scheduleAutoLessonSwitch();
+  scheduleAutoScaleSwitch();
 }
 
 const timedNoteTokens = new Map();
@@ -345,7 +460,7 @@ function onUserNoteOff(midi, voiceId, forceStop = false, keepVisual = false) {
     notifyCascadeNoteOff(midi);
   }
   if (state.playingMidiNotes.size < 3) {
-    cancelPendingAutoLessonSwitch();
+    cancelPendingChordAutoSwitch();
   }
   notifyTutorNoteOff(midi);
   renderPlayingState();

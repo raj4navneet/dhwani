@@ -100,7 +100,7 @@
             <label id="lblTheoryHints" class="inline-check theory-hints-toggle" style="display:none;" title="Show staff note names &amp; memory hints during Theory drills">
               <input id="chkTheoryHints" type="checkbox" checked /> Hints
             </label>
-            <button id="btnBarLessonLock" class="btn-sm lesson-lock-btn lesson-lock-icon-only" aria-pressed="false" aria-label="Toggle Lesson Lock / Auto Lesson Switch" title="Auto Lesson Switch: ON — Playing a chord (e.g. Cmaj7) auto-switches to that chord. Click to lock current lesson.">
+            <button id="btnBarLessonLock" class="btn-sm lesson-lock-btn lesson-lock-icon-only" aria-pressed="false" aria-label="Toggle Lesson Lock / Auto Lesson Switch" title="Auto Lesson Switch: ON — Playing a chord (e.g. Cmaj7) or a scale (e.g. D Major) auto-switches to it. Click to lock current lesson.">
               <svg class="lock-svg" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 7.6-1.7"/></svg>
             </button>
           </div>
@@ -661,7 +661,7 @@
                 </div>
               </div>
               <div class="check-row" style="margin-top:6px;">
-                <label><input id="chkAutoLessonSwitch" type="checkbox" checked /> <strong>Auto Lesson Switch (Live Chord Detection)</strong> — automatically switches to any chord you play (e.g. Cmaj7) unless Lesson Lock (🔒) is active</label>
+                <label><input id="chkAutoLessonSwitch" type="checkbox" checked /> <strong>Auto Lesson Switch (Live Chord &amp; Scale Detection)</strong> — automatically switches to any chord (e.g. Cmaj7) or scale (e.g. D Major, A Minor Pentatonic) you play unless Lesson Lock (🔒) is active</label>
               </div>
             </div>
           </div>
@@ -838,6 +838,6 @@
 
   <div id="badgeUnlockBanner" class="badge-unlock-banner" role="status" aria-live="polite"></div>
   <div id="toast" class="toast"></div>
-  <script type="module" src="./js/main.js?v=140"></script>
+  <script type="module" src="./js/main.js?v=141"></script>
 </body>
 </html>

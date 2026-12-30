@@ -1,5 +1,5 @@
 import {
-  state, library, NOTE_SHARP, ROLI_RAINBOW,
+  state, library, NOTE_SHARP, NOTE_FLAT, ROLI_RAINBOW,
   getScaleMeta, getChordMeta, getArpMeta, getPieceMeta, getTheoryDrillMeta,
   getKeyboardKeyGeometry, getActiveRelPcs, getPitchColor,
   scaleDegreeToMidi, noteNameMidi, showToast
@@ -107,6 +107,128 @@ export function detectChordMatch(midiSet, chordsList = library.chords) {
     }
   }
   return null;
+}
+
+/**
+ * Detect a canonical musical scale (root + scale metadata) from a chronological sequence of
+ * melodic MIDI note-ons (ascending, descending, or single-turnaround scale runs).
+ * - Requires >= 5 distinct pitch classes with stepwise contour (adjacent steps 1..5 st, avg <= 3.1 st).
+ * - Disambiguates modes (e.g. C Major vs D Dorian vs A Minor) via starting/octave-closing tonic root.
+ * - Scans suffixes so stray earlier notes before a clean scale run are ignored while preferring
+ *   fuller 7+ note matches and octave-closed runs over shorter subsets.
+ */
+export function detectScaleMatch(noteEvents, scalesList = library.scales) {
+  if (!Array.isArray(noteEvents) || noteEvents.length < 5 || !Array.isArray(scalesList) || scalesList.length === 0) {
+    return null;
+  }
+
+  // Extract MIDI numbers and collapse immediate repeated notes
+  const midis = [];
+  for (const ev of noteEvents) {
+    const m = typeof ev === "number" ? ev : ev?.midi;
+    if (!Number.isFinite(m)) continue;
+    if (midis.length === 0 || midis[midis.length - 1] !== m) {
+      midis.push(m);
+    }
+  }
+  if (midis.length < 5) return null;
+
+  // Build fast lookup: sorted relative PC string -> first canonical scale in scalesList
+  const scaleByRelKey = new Map();
+  for (const sc of scalesList) {
+    if (!sc || !Array.isArray(sc.pcs) || sc.pcs.length < 5) continue;
+    const key = [...new Set(sc.pcs.map(p => ((p % 12) + 12) % 12))].sort((a, b) => a - b).join(",");
+    if (!scaleByRelKey.has(key)) scaleByRelKey.set(key, sc);
+  }
+
+  let best = null;
+  const maxStart = midis.length - 5;
+
+  for (let startIdx = 0; startIdx <= maxStart; startIdx++) {
+    const seq = midis.slice(startIdx);
+    let minMidi = seq[0];
+    let maxMidi = seq[0];
+    let sumStep = 0;
+    let validSteps = true;
+    let prevDir = 0;
+    let reversals = 0;
+    let upCount = 0;
+    let downCount = 0;
+
+    for (let i = 1; i < seq.length; i++) {
+      const diff = seq[i] - seq[i - 1];
+      const absDiff = Math.abs(diff);
+      if (absDiff < 1 || absDiff > 5) {
+        validSteps = false;
+        break;
+      }
+      sumStep += absDiff;
+      if (seq[i] < minMidi) minMidi = seq[i];
+      if (seq[i] > maxMidi) maxMidi = seq[i];
+
+      const dir = diff > 0 ? 1 : -1;
+      if (dir > 0) upCount++;
+      else downCount++;
+      if (prevDir !== 0 && dir !== prevDir) {
+        reversals++;
+        if (reversals > 1) {
+          validSteps = false;
+          break;
+        }
+      }
+      prevDir = dir;
+    }
+
+    if (!validSteps) continue;
+    const span = maxMidi - minMidi;
+    if (span < 7 || span > 28) continue;
+    const avgStep = sumStep / (seq.length - 1);
+    if (avgStep > 3.1) continue;
+
+    const uniquePcs = [...new Set(seq.map(m => ((m % 12) + 12) % 12))];
+    if (uniquePcs.length < 5) continue;
+
+    const firstPc = ((seq[0] % 12) + 12) % 12;
+    const lastPc = ((seq[seq.length - 1] % 12) + 12) % 12;
+    const lowestPc = ((minMidi % 12) + 12) % 12;
+    const isOctaveClosed = firstPc === lastPc && seq.length >= uniquePcs.length + 1;
+
+    // Candidate root priority: starting tonic (also octave-closed anchor), ending tonic, then lowest note
+    const candidateRoots = [];
+    for (const r of [firstPc, lastPc, lowestPc]) {
+      if (!candidateRoots.includes(r)) candidateRoots.push(r);
+    }
+
+    for (const candidateRoot of candidateRoots) {
+      const relKey = uniquePcs.map(p => (p - candidateRoot + 12) % 12).sort((a, b) => a - b).join(",");
+      const sc = scaleByRelKey.get(relKey);
+      if (!sc || sc.pcs.length !== uniquePcs.length) continue;
+
+      const score =
+        uniquePcs.length * 100 +
+        (isOctaveClosed ? 45 : 0) +
+        (candidateRoot === firstPc ? 20 : 0) +
+        (reversals === 0 ? 10 : 0) +
+        seq.length;
+
+      if (!best || score > best.score) {
+        const rootName = (sc.useFlats ? NOTE_FLAT : NOTE_SHARP)[candidateRoot];
+        const direction = reversals > 0 ? "turnaround" : (upCount >= downCount ? "asc" : "desc");
+        best = {
+          root: candidateRoot,
+          scale: sc,
+          uniqueCount: uniquePcs.length,
+          isOctaveClosed,
+          direction,
+          score,
+          displayName: `${rootName} ${sc.name}`
+        };
+      }
+      break; // Highest-priority root matched for this suffix
+    }
+  }
+
+  return best;
 }
 
 export function detectLiveChord(midiSet) {

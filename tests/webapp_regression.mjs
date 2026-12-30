@@ -1018,7 +1018,65 @@ async function testV3Modules() {
   const pentCW = computeModeRotation([0, 2, 4, 7, 9], 1);
   assert.equal(pentCW.visualDeltaDeg, 90, "CW rotation of Major Pentatonic (3-semitone wrap) must be +90°");
 
-  console.log(`✓ Dhwani v3 module tests passed (${theoryDrills.length} theory drills, Grand Staff notation, 5 geometric badge types & pedagogy tiers, 1:1 Cascade-Key geometry, Both-Hands L1/L2 x R1/R2 octave switching, Live Chord Auto-Switch detection, Session State Persistence, Keylight Optical Cascade, 3D Cylindrical Tonnetz + Isosceles/Compass, 12-Tone Circle Polygon Rotation Animation)`);
+  // 11. Auto Lesson Switch — Live Scale Detection (detectScaleMatch)
+  const { detectScaleMatch } = await import("../js/tutor.js");
+  const scalesFile = JSON.parse(fs.readFileSync(path.join(ROOT, "data", "scales.json"), "utf8"));
+  const scalesList = scalesFile.scales;
+
+  // Ascending D Major (D4..D5)
+  const dMaj = detectScaleMatch([62, 64, 66, 67, 69, 71, 73, 74], scalesList);
+  assert.ok(dMaj, "Must detect ascending D Major");
+  assert.equal(dMaj.root, 2);
+  assert.equal(dMaj.scale.id, "ionian");
+  assert.equal(dMaj.isOctaveClosed, true);
+
+  // Mode root disambiguation: same white keys starting on D -> D Dorian (not C Major!)
+  const dDorian = detectScaleMatch([62, 64, 65, 67, 69, 71, 72, 74], scalesList);
+  assert.ok(dDorian, "Must detect D Dorian");
+  assert.equal(dDorian.root, 2);
+  assert.equal(dDorian.scale.id, "dorian");
+
+  // Ascending A Natural Minor (A3..A4)
+  const aMin = detectScaleMatch([57, 59, 60, 62, 64, 65, 67, 69], scalesList);
+  assert.ok(aMin, "Must detect A Natural Minor");
+  assert.equal(aMin.root, 9);
+  assert.equal(aMin.scale.id, "aeolian");
+
+  // Descending G Major (G4..G3)
+  const gMajDesc = detectScaleMatch([67, 66, 64, 62, 60, 59, 57, 55], scalesList);
+  assert.ok(gMajDesc, "Must detect descending G Major");
+  assert.equal(gMajDesc.root, 7);
+  assert.equal(gMajDesc.scale.id, "ionian");
+  assert.equal(gMajDesc.direction, "desc");
+
+  // Single-turnaround scale practice (A Minor up then back down)
+  const aMinTurn = detectScaleMatch([57, 59, 60, 62, 64, 65, 67, 69, 67, 65, 64], scalesList);
+  assert.ok(aMinTurn, "Must detect up-and-down scale turnaround");
+  assert.equal(aMinTurn.root, 9);
+  assert.equal(aMinTurn.scale.id, "aeolian");
+
+  // Octave-closed A Minor Pentatonic & C Blues Minor
+  const aMinPent = detectScaleMatch([57, 60, 62, 64, 67, 69], scalesList);
+  assert.ok(aMinPent, "Must detect A Minor Pentatonic");
+  assert.equal(aMinPent.root, 9);
+  assert.equal(aMinPent.scale.id, "minor_pent");
+  const cBlues = detectScaleMatch([60, 63, 65, 66, 67, 70, 72], scalesList);
+  assert.ok(cBlues, "Must detect C Blues Minor");
+  assert.equal(cBlues.root, 0);
+  assert.equal(cBlues.scale.id, "blues_minor");
+
+  // Stray prefix notes before a clean E Major run must still cleanly detect E Major
+  const strayThenEMaj = detectScaleMatch([60, 67, 64, 66, 68, 69, 71, 73, 75, 76], scalesList);
+  assert.ok(strayThenEMaj, "Must ignore stray prefix notes and detect E Major suffix");
+  assert.equal(strayThenEMaj.root, 4);
+  assert.equal(strayThenEMaj.scale.id, "ionian");
+
+  // Reject wide arpeggios, short fragments, and meandering non-scale doodles
+  assert.equal(detectScaleMatch([60, 64, 67, 71, 74, 78], scalesList), null, "Wide arpeggio (avg step > 3.1) must not trigger scale detection");
+  assert.equal(detectScaleMatch([60, 62, 64, 65], scalesList), null, "4-note fragment must not trigger scale detection");
+  assert.equal(detectScaleMatch([60, 62, 60, 64, 62, 65, 64, 67], scalesList), null, "Meandering zig-zag melody must not trigger scale detection");
+
+  console.log(`✓ Dhwani v3 module tests passed (${theoryDrills.length} theory drills, Grand Staff notation, 5 geometric badge types & pedagogy tiers, 1:1 Cascade-Key geometry, Both-Hands L1/L2 x R1/R2 octave switching, Live Chord & Scale Auto-Switch detection, Session State Persistence, Keylight Optical Cascade, 3D Cylindrical Tonnetz + Isosceles/Compass, 12-Tone Circle Polygon Rotation Animation)`);
 }
 
 testSyntaxAndStaticIntegrity();
