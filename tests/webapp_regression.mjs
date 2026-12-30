@@ -991,7 +991,34 @@ async function testV3Modules() {
   assert.equal(cleared.pcs.size, 0, "Manual Clear must reset latched notes");
   assert.equal(cleared.triads.size, 0, "Manual Clear must reset latched triads");
 
-  console.log(`✓ Dhwani v3 module tests passed (${theoryDrills.length} theory drills, Grand Staff notation, 5 geometric badge types & pedagogy tiers, 1:1 Cascade-Key geometry, Both-Hands L1/L2 x R1/R2 octave switching, Live Chord Auto-Switch detection, Session State Persistence, Keylight Optical Cascade, 3D Cylindrical Tonnetz + Persistent Latching)`);
+  // 10. 12-Tone Octave Circle rigid-body polygon rotation math
+  const { computeModeRotation } = await import("../js/circle.js");
+  const majorPcs = [0, 2, 4, 5, 7, 9, 11];
+  const rotCCW = computeModeRotation(majorPcs, -1); // ⟲ Left / CCW -> Dorian (-60°)
+  assert.deepEqual(rotCCW.nextPcs, [0, 2, 3, 5, 7, 9, 10], "CCW rotation of Major must yield Dorian");
+  assert.equal(rotCCW.visualDeltaDeg, -60, "CCW rotation of Major (2 semitones) must rotate -60°");
+  const rotCW = computeModeRotation(majorPcs, 1);   // ⟳ Right / CW -> Locrian (+30°)
+  assert.deepEqual(rotCW.nextPcs, [0, 1, 3, 5, 6, 8, 10], "CW rotation of Major must yield Locrian");
+  assert.equal(rotCW.visualDeltaDeg, 30, "CW rotation of Major (1 semitone) must rotate +30°");
+  // Round-trip: CCW then CW returns exact original Major polygon and opposite angle
+  const rotBack = computeModeRotation(rotCCW.nextPcs, 1);
+  assert.deepEqual(rotBack.nextPcs, majorPcs, "CW rotation after CCW must restore exact Major scale");
+  assert.equal(rotBack.visualDeltaDeg, 60, "Inverse CW rotation must be +60°");
+  // Full 7-mode CCW revolution sums to exact -360° and returns to Major
+  let curPcs = [...majorPcs];
+  let totalDeg = 0;
+  for (let k = 0; k < 7; k++) {
+    const step = computeModeRotation(curPcs, -1);
+    curPcs = step.nextPcs;
+    totalDeg += step.visualDeltaDeg;
+  }
+  assert.equal(totalDeg, -360, "7 CCW mode rotations must sum to exact -360°");
+  assert.deepEqual(curPcs, majorPcs, "7 CCW mode rotations must return to exact starting polygon");
+  // Pentatonic 3-semitone gap CW rotation = +90°
+  const pentCW = computeModeRotation([0, 2, 4, 7, 9], 1);
+  assert.equal(pentCW.visualDeltaDeg, 90, "CW rotation of Major Pentatonic (3-semitone wrap) must be +90°");
+
+  console.log(`✓ Dhwani v3 module tests passed (${theoryDrills.length} theory drills, Grand Staff notation, 5 geometric badge types & pedagogy tiers, 1:1 Cascade-Key geometry, Both-Hands L1/L2 x R1/R2 octave switching, Live Chord Auto-Switch detection, Session State Persistence, Keylight Optical Cascade, 3D Cylindrical Tonnetz + Isosceles/Compass, 12-Tone Circle Polygon Rotation Animation)`);
 }
 
 testSyntaxAndStaticIntegrity();

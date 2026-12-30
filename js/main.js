@@ -27,7 +27,10 @@ import {
   startBridgeAutoConnect, loadBridgePreferences, saveBridgePreferences, setBridgePort,
   getBridgePort, testBridgeNote, refreshBridgeBpmSync
 } from "./bridge.js";
-import { initCircleCallbacks, renderCircle } from "./circle.js";
+import {
+  initCircleCallbacks, renderCircle,
+  computeModeRotation, animateCirclePolygonRotation
+} from "./circle.js";
 import {
   initTonnetzCallbacks, renderTonnetz,
   recordTonnetzPlayedNotes, clearTonnetzLatched, spinTonnetzCylinder,
@@ -1991,10 +1994,10 @@ function setPracticeMode(mode) {
 }
 
 function rotateMode(dir) {
-  const pcs = [...state.scaleAPcs].sort((a, b) => a - b);
-  if (pcs.length < 2) return;
-  const shift = dir > 0 ? pcs[1] : pcs[pcs.length - 1];
-  state.scaleAPcs = pcs.map(p => (p - shift + 12) % 12).sort((a, b) => a - b);
+  const { nextPcs, visualDeltaDeg } = computeModeRotation(state.scaleAPcs, dir);
+  if (!visualDeltaDeg) return;
+  state.scaleAPcs = nextPcs;
+  animateCirclePolygonRotation(visualDeltaDeg);
   renderAll(true, 30);
 }
 

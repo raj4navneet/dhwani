@@ -9,8 +9,145 @@ let circleCbs = {
   onToggleCustomPc: () => {}
 };
 
+const ROT_ANIM_DURATION_MS = 580;
+const rotAnim = {
+  active: false,
+  rafId: null,
+  startTs: 0,
+  startDeg: 0,
+  currentDeg: 0,
+  progress: 1
+};
+
 export function initCircleCallbacks(cbs) {
   circleCbs = { ...circleCbs, ...cbs };
+}
+
+/**
+ * Compute exact rigid-body mode rotation on the 12-tone pitch-class clock.
+ * - dir < 0 (⟲ CCW / Left):  brings pcs[1] to 0 -> rotates polygon counter-clockwise by -pcs[1] * 30°
+ * - dir > 0 (⟳ CW / Right):  brings pcs[last] to 0 -> rotates polygon clockwise by +(12 - pcs[last]) * 30°
+ */
+export function computeModeRotation(prevPcs, dir) {
+  const pcs = [...(prevPcs || [])].sort((a, b) => a - b);
+  if (pcs.length < 2) return { nextPcs: pcs, shift: 0, visualDeltaDeg: 0 };
+  const shift = dir < 0 ? pcs[1] : pcs[pcs.length - 1];
+  const nextPcs = pcs.map(p => (p - shift + 12) % 12).sort((a, b) => a - b);
+  const visualDeltaDeg = dir < 0 ? -shift * 30 : (12 - shift) * 30;
+  return { nextPcs, shift, visualDeltaDeg };
+}
+
+export function getCircleRotationAnimState() {
+  return {
+    active: rotAnim.active,
+    startDeg: rotAnim.startDeg,
+    currentDeg: rotAnim.currentDeg,
+    progress: rotAnim.progress
+  };
+}
+
+function nowMs() {
+  return typeof performance !== "undefined" && typeof performance.now === "function"
+    ? performance.now()
+    : Date.now();
+}
+
+function prefersReducedMotion() {
+  return typeof window !== "undefined"
+    && typeof window.matchMedia === "function"
+    && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+function applyCircleRotationFrame() {
+  if (typeof document === "undefined") return;
+  const svg = document.getElementById("circleSvg");
+  if (!svg) return;
+  const rotator = svg.querySelector("#circlePolyRotator");
+  if (rotator) {
+    rotator.setAttribute("transform", `rotate(${rotAnim.currentDeg.toFixed(2)})`);
+  }
+  const fade = Math.max(0, 1 - rotAnim.progress);
+  const pips = svg.querySelector("#circlePolyRotPips");
+  if (pips) {
+    pips.setAttribute("opacity", (fade * 0.95).toFixed(3));
+  }
+  const ghost = svg.querySelector("#circlePolyRotGhost");
+  if (ghost) {
+    ghost.setAttribute("opacity", (fade * 0.42).toFixed(3));
+  }
+  const sweep = svg.querySelector("#circlePolyRotSweep");
+  if (sweep) {
+    sweep.setAttribute("opacity", (fade * 0.85).toFixed(3));
+  }
+}
+
+function stepCircleRotationAnim(ts) {
+  rotAnim.rafId = null;
+  if (!rotAnim.active) return;
+  const elapsed = Math.max(0, ts - rotAnim.startTs);
+  const t = Math.min(1, elapsed / ROT_ANIM_DURATION_MS);
+  const eased = 1 - Math.pow(1 - t, 2.2); // responsive start, legible mid-sweep, silky settle
+  rotAnim.progress = t;
+  rotAnim.currentDeg = rotAnim.startDeg * (1 - eased);
+  applyCircleRotationFrame();
+
+  if (t < 1 && typeof requestAnimationFrame === "function") {
+    rotAnim.rafId = requestAnimationFrame(stepCircleRotationAnim);
+  } else {
+    rotAnim.active = false;
+    rotAnim.startDeg = 0;
+    rotAnim.currentDeg = 0;
+    rotAnim.progress = 1;
+    applyCircleRotationFrame();
+  }
+}
+
+/**
+ * Trigger a smooth rigid-body SVG rotation animation of the 12-tone polygon.
+ * `visualDeltaDeg` is the signed visual rotation applied (negative = CCW ⟲, positive = CW ⟳).
+ * Accumulates smoothly if clicked repeatedly mid-animation!
+ */
+export function animateCirclePolygonRotation(visualDeltaDeg) {
+  if (!Number.isFinite(visualDeltaDeg) || Math.abs(visualDeltaDeg) < 0.1) return;
+  if (prefersReducedMotion() || typeof requestAnimationFrame !== "function") {
+    rotAnim.active = false;
+    rotAnim.startDeg = 0;
+    rotAnim.currentDeg = 0;
+    rotAnim.progress = 1;
+    return;
+  }
+
+  // Destination polygon is drawn at 0°; the old polygon sits at -visualDeltaDeg relative to it.
+  // If already mid-spin, accumulate seamlessly so rapid clicks turn continuously!
+  const remaining = rotAnim.active ? rotAnim.currentDeg : 0;
+  rotAnim.startDeg = remaining - visualDeltaDeg;
+  rotAnim.currentDeg = rotAnim.startDeg;
+  rotAnim.progress = 0;
+  rotAnim.startTs = nowMs();
+  rotAnim.active = true;
+
+  if (rotAnim.rafId !== null && typeof cancelAnimationFrame === "function") {
+    cancelAnimationFrame(rotAnim.rafId);
+    rotAnim.rafId = null;
+  }
+  applyCircleRotationFrame();
+  rotAnim.rafId = requestAnimationFrame(stepCircleRotationAnim);
+}
+
+function buildSweepArcPath(startDeg, r) {
+  if (Math.abs(startDeg) < 1) return "";
+  // Clock coordinates: 0° at 12 o'clock (-90° standard trig), positive clockwise
+  const toXY = deg => {
+    const rad = ((deg - 90) * Math.PI) / 180;
+    return { x: Math.cos(rad) * r, y: Math.sin(rad) * r };
+  };
+  const clamped = Math.max(-330, Math.min(330, startDeg));
+  const p0 = toXY(clamped);
+  const p1 = toXY(0);
+  const largeArc = Math.abs(clamped) > 180 ? 1 : 0;
+  // Moving from clamped -> 0°: if clamped > 0 we sweep CCW (0), if clamped < 0 we sweep CW (1)
+  const sweepFlag = clamped > 0 ? 0 : 1;
+  return `M ${p0.x.toFixed(1)} ${p0.y.toFixed(1)} A ${r} ${r} 0 ${largeArc} ${sweepFlag} ${p1.x.toFixed(1)} ${p1.y.toFixed(1)}`;
 }
 
 function getNodeLabel(relPc) {
@@ -155,12 +292,42 @@ export function renderCircle() {
   }
   if (pcsA.length >= 2) {
     const rawPtsA = pcsA.map(p => polar(p, R));
-    if (spider) {
-      html += `<path d="${buildWebPath(rawPtsA, 0.28, true)}" fill="${polyFillA}" stroke="${polyStroke}" stroke-opacity="0.82" stroke-width="2.2" stroke-linejoin="round" ${isLight ? "" : 'filter="url(#glowSoft)"'} pointer-events="none" />`;
-    } else {
-      const ptsA = rawPtsA.map(pt => `${pt.x.toFixed(1)},${pt.y.toFixed(1)}`).join(" ");
-      html += `<polygon points="${ptsA}" fill="${polyFillA}" stroke="${polyStroke}" stroke-opacity="0.78" stroke-width="2.2" stroke-linejoin="round" ${isLight ? "" : 'filter="url(#glowSoft)"'} pointer-events="none" />`;
+    const polyShape = spider
+      ? `<path d="${buildWebPath(rawPtsA, 0.28, true)}" fill="${polyFillA}" stroke="${polyStroke}" stroke-opacity="0.86" stroke-width="2.4" stroke-linejoin="round" ${isLight ? "" : 'filter="url(#glowSoft)"'} pointer-events="none" />`
+      : `<polygon points="${rawPtsA.map(pt => `${pt.x.toFixed(1)},${pt.y.toFixed(1)}`).join(" ")}" fill="${polyFillA}" stroke="${polyStroke}" stroke-opacity="0.82" stroke-width="2.4" stroke-linejoin="round" ${isLight ? "" : 'filter="url(#glowSoft)"'} pointer-events="none" />`;
+
+    const isRotating = rotAnim.active;
+    const rotDeg = isRotating ? rotAnim.currentDeg : 0;
+    const fade = isRotating ? Math.max(0, 1 - rotAnim.progress) : 0;
+
+    // Faint origin ghost of the exact same rigid polygon before rotation (fades out cleanly)
+    if (isRotating && Math.abs(rotAnim.startDeg) >= 1) {
+      const ghostShape = spider
+        ? `<path d="${buildWebPath(rawPtsA, 0.28, true)}" fill="none" stroke="${polyStroke}" stroke-width="1.5" stroke-dasharray="5 4" stroke-linejoin="round" />`
+        : `<polygon points="${rawPtsA.map(pt => `${pt.x.toFixed(1)},${pt.y.toFixed(1)}`).join(" ")}" fill="none" stroke="${polyStroke}" stroke-width="1.5" stroke-dasharray="5 4" stroke-linejoin="round" />`;
+      html += `<g id="circlePolyRotGhost" transform="rotate(${rotAnim.startDeg.toFixed(2)})" opacity="${(fade * 0.42).toFixed(3)}" pointer-events="none">${ghostShape}</g>`;
+
+      // Subtle outer rotation sweep arc showing exact rotation direction & angle
+      const sweepD = buildSweepArcPath(rotAnim.startDeg, R + 27);
+      if (sweepD) {
+        const tipAngle = rotAnim.startDeg > 0 ? 1 : -1;
+        html += `<g id="circlePolyRotSweep" opacity="${(fade * 0.85).toFixed(3)}" pointer-events="none">
+          <path d="${sweepD}" fill="none" stroke="${polyStroke}" stroke-width="2.1" stroke-linecap="round" stroke-dasharray="4 3" />
+          <polygon points="0,${-(R + 27)} ${(tipAngle * 7).toFixed(1)},${-(R + 31)} ${(tipAngle * 7).toFixed(1)},${-(R + 23)}" fill="${polyStroke}" />
+        </g>`;
+      }
     }
+
+    // Rigid rotating polygon + glowing vertex anchor pips that glide together as one shape
+    const rotPips = rawPtsA.map((pt, idx) => {
+      const isRootVertex = pcsA[idx] === 0;
+      return `<circle cx="${pt.x.toFixed(1)}" cy="${pt.y.toFixed(1)}" r="${isRootVertex ? 6.2 : 4.2}" fill="${isRootVertex ? (getPitchColor(state.root) || polyStroke) : polyStroke}" stroke="${isLight ? "#ffffff" : "#09090b"}" stroke-width="1.4" />`;
+    }).join("");
+
+    html += `<g id="circlePolyRotator" transform="rotate(${rotDeg.toFixed(2)})" pointer-events="none">
+      ${polyShape}
+      <g id="circlePolyRotPips" opacity="${isRotating ? (fade * 0.95).toFixed(3) : "0"}">${rotPips}</g>
+    </g>`;
   }
   if (state.hoverChordPcs && state.hoverChordPcs.length >= 3) {
     const rawPtsC = state.hoverChordPcs.map(p => polar(p, R));
