@@ -18,7 +18,7 @@ import {
   initMidiCallbacks, initHardwareLeaderArbiter, claimHardwareLeader, isHardwareLeader,
   updateFirmwareBanner, scheduleHardwareSync, syncHardwareLights,
   sendLiveNoteFlash, setHardwareTargetNotes, setHardwareHoverChordNotes,
-  connectUsbMidi, connectBleMidi, bindSelectedMidiPorts,
+  connectUsbMidi, connectBleMidi, bindSelectedMidiPorts, loadHwMidiPreference,
   sendDawNote, bindDawMidiPort, loadDawMidiPreference, saveDawMidiPreference,
   updateDawMidiUI, testDawMidiNote
 } from "./midi-roli.js";
@@ -2499,8 +2499,8 @@ function wireEvents() {
 
   document.getElementById("btnUsbMidi").addEventListener("click", () => connectUsbMidi(false));
   document.getElementById("btnBleMidi").addEventListener("click", connectBleMidi);
-  document.getElementById("selMidiIn").addEventListener("change", bindSelectedMidiPorts);
-  document.getElementById("selMidiOut").addEventListener("change", bindSelectedMidiPorts);
+  document.getElementById("selMidiIn").addEventListener("change", () => bindSelectedMidiPorts(true));
+  document.getElementById("selMidiOut").addEventListener("change", () => bindSelectedMidiPorts(true));
 
   document.getElementById("inpBridgePort").addEventListener("change", e => {
     const nextPort = setBridgePort(e.target.value);
@@ -2771,6 +2771,7 @@ async function boot() {
   loadLessonLockPreference();
   loadTonnetzAutoMoveLock();
   loadPalettePreference();
+  loadHwMidiPreference();
   loadDawMidiPreference();
   loadBridgePreferences();
   restoreSessionState();

@@ -1100,7 +1100,33 @@ async function testV3Modules() {
   assert.equal(detectScaleMatch([60, 62, 64, 65], scalesList), null, "4-note fragment must not trigger scale detection");
   assert.equal(detectScaleMatch([60, 62, 60, 64, 62, 65, 64, 67], scalesList), null, "Meandering zig-zag melody must not trigger scale detection");
 
-  console.log(`✓ Dhwani v3 module tests passed (${theoryDrills.length} theory drills, Grand Staff notation, 5 geometric badge types & pedagogy tiers, 1:1 Cascade-Key geometry, Both-Hands L1/L2 x R1/R2 octave switching, Live Chord & Scale Auto-Switch detection, Session State Persistence, Keylight Optical Cascade, 3D Cylindrical Tonnetz + Isosceles/Compass, 12-Tone Circle Polygon Rotation Animation)`);
+  // 12. Hydrangea Palettes (Green Root & Pink Root / No Green) + MIDI Port Persistence (ROLI Piano vs Seaboard)
+  const palettesJson = JSON.parse(fs.readFileSync(path.join(ROOT, "data", "palettes.json"), "utf8"));
+  const palHydrangea = palettesJson.find(p => p.id === "hydrangea");
+  const palHydrangeaBlush = palettesJson.find(p => p.id === "hydrangea_blush");
+  assert.ok(palHydrangea && palHydrangea.name === "Hydrangea", "Hydrangea palette must exist");
+  assert.ok(palHydrangeaBlush && palHydrangeaBlush.name === "Hydrangea Blush", "Hydrangea Blush palette must exist");
+  // Verify Hydrangea has green-dominant root and Hydrangea Blush has pink root (no green-dominant channels)
+  const parseHexRgb = hex => [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)];
+  const [hr, hg, hb] = parseHexRgb(palHydrangea.root);
+  assert.ok(hg > hr && hg > hb, "Hydrangea root must be botanical green");
+  const [br, bg, bb] = parseHexRgb(palHydrangeaBlush.root);
+  assert.ok(br > bg && bb > bg, "Hydrangea Blush root must be pink with no green dominance");
+  for (const hex of [palHydrangeaBlush.root, palHydrangeaBlush.scale, palHydrangeaBlush.scaleAlt]) {
+    const [r, g, b] = parseHexRgb(hex);
+    assert.ok(!(g > r && g > b), `Hydrangea Blush color ${hex} must not be green`);
+  }
+
+  const { pickBestPortId } = await import("../js/midi-roli.js");
+  const dualPorts = [
+    { id: "midi-seaboard", name: "Seaboard RISE 2" },
+    { id: "midi-piano", name: "ROLI Piano" }
+  ];
+  assert.equal(pickBestPortId(dualPorts, "", null), "midi-piano", "ROLI Piano must take auto-pick precedence over Seaboard when no saved preference exists");
+  assert.equal(pickBestPortId(dualPorts, "", { id: "old-id", name: "Seaboard RISE 2" }), "midi-seaboard", "Saved user selection (Seaboard) must be remembered even when ROLI Piano is also connected");
+  assert.equal(pickBestPortId(dualPorts, "midi-seaboard", { id: "old-piano-id", name: "ROLI Piano" }), "midi-piano", "Remembered ROLI Piano must reclaim selection on hot-plug reconnect after temporary Seaboard fallback");
+
+  console.log(`✓ Dhwani v3 module tests passed (${theoryDrills.length} theory drills, Grand Staff notation, 5 geometric badge types & pedagogy tiers, 1:1 Cascade-Key geometry, Both-Hands L1/L2 x R1/R2 octave switching, Live Chord & Scale Auto-Switch detection, Session State Persistence, Keylight Optical Cascade, 3D Cylindrical Tonnetz + Isosceles/Compass, 12-Tone Circle Polygon Rotation Animation, Hydrangea Palettes & MIDI Port Persistence)`);
 }
 
 testSyntaxAndStaticIntegrity();

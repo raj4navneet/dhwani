@@ -1157,19 +1157,82 @@ function parseBleMidiPacket(dataView) {
   }
 }
 
-const isRoliPortName = (n = "") => /roli|piano|lumi|seaboard|blocks/i.test(n);
-const isVirtualWrapperPort = (n = "") => /midiweb|network session|iac driver/i.test(n);
+const HW_MIDI_STORAGE_KEY = "dhwani_hw_midi_v1";
+let savedHwMidi = { inId: "", inName: "", outId: "", outName: "" };
 
-function pickBestPortId(portList, currentId) {
+const isRoliPianoPortName = (n = "") => /roli\s*piano|lumi\s*keys|\bpiano\s*m\b|\blumi\b/i.test(n);
+const isRoliOtherPortName = (n = "") => /roli|seaboard|blocks|lightpad/i.test(n);
+const isGenericPianoPortName = (n = "") => /piano|keyboard|keystation|keylab/i.test(n);
+const isVirtualWrapperPort = (n = "") => /midiweb|network session|iac driver|midi through/i.test(n);
+
+export function loadHwMidiPreference() {
+  try {
+    const raw = localStorage.getItem(HW_MIDI_STORAGE_KEY);
+    if (!raw) return;
+    const d = JSON.parse(raw);
+    if (d && typeof d === "object") {
+      savedHwMidi = {
+        inId: typeof d.inId === "string" ? d.inId : "",
+        inName: typeof d.inName === "string" ? d.inName : "",
+        outId: typeof d.outId === "string" ? d.outId : "",
+        outName: typeof d.outName === "string" ? d.outName : ""
+      };
+    }
+  } catch {}
+}
+
+export function saveHwMidiPreference(inPort, outPort) {
+  savedHwMidi = {
+    inId: inPort?.id || "",
+    inName: inPort?.name || "",
+    outId: outPort?.id || "",
+    outName: outPort?.name || ""
+  };
+  try {
+    localStorage.setItem(HW_MIDI_STORAGE_KEY, JSON.stringify(savedHwMidi));
+  } catch {}
+}
+
+/**
+ * Pick the best MIDI port ID from `portList`:
+ * 1) User's saved/remembered preferred port (matching ID or exact port name) always wins when present.
+ * 2) Otherwise keep current non-virtual selection if still connected.
+ * 3) Otherwise auto-prioritize ROLI Piano / LUMI Keys over Seaboard / Blocks, then generic keyboards, then first non-virtual port.
+ */
+export function pickBestPortId(portList, currentId = "", savedPref = null) {
+  if (!Array.isArray(portList) || portList.length === 0) return "";
   const ids = portList.map(p => p.id);
-  const roli = portList.find(p => isRoliPortName(p.name));
+
+  // 1. Honor remembered user selection across reloads and USB hot-plug reconnects
+  if (savedPref && (savedPref.id || savedPref.name)) {
+    if (savedPref.id && ids.includes(savedPref.id)) {
+      const byId = portList.find(p => p.id === savedPref.id);
+      if (byId && (!savedPref.name || byId.name === savedPref.name)) return byId.id;
+    }
+    if (savedPref.name) {
+      const byExactName = portList.find(p => p.name === savedPref.name);
+      if (byExactName) return byExactName.id;
+      const norm = savedPref.name.trim().toLowerCase();
+      const byLooseName = portList.find(p => (p.name || "").trim().toLowerCase() === norm);
+      if (byLooseName) return byLooseName.id;
+    }
+  }
+
+  // 2. Keep active non-virtual port if still connected
+  const roliPiano = portList.find(p => isRoliPianoPortName(p.name) && !isVirtualWrapperPort(p.name));
+  const roliOther = portList.find(p => isRoliOtherPortName(p.name) && !isVirtualWrapperPort(p.name));
+  const genericPiano = portList.find(p => isGenericPianoPortName(p.name) && !isVirtualWrapperPort(p.name));
+  const preferredAuto = roliPiano || roliOther || genericPiano;
+
   if (currentId && ids.includes(currentId)) {
     const cur = portList.find(p => p.id === currentId);
     if (cur && !isVirtualWrapperPort(cur.name)) return currentId;
-    if (roli) return roli.id;
+    if (preferredAuto) return preferredAuto.id;
     return currentId;
   }
-  if (roli) return roli.id;
+
+  // 3. Auto-pick highest-priority hardware (ROLI Piano / LUMI before Seaboard)
+  if (preferredAuto) return preferredAuto.id;
   return (portList.find(p => !isVirtualWrapperPort(p.name)) || portList[0])?.id ?? "";
 }
 
@@ -1207,8 +1270,8 @@ function refreshMidiPorts() {
     selOut.add(new Option(label, p.id));
     if (selDaw) selDaw.add(new Option(label, p.id));
   });
-  selIn.value = pickBestPortId(inputs, prevIn);
-  selOut.value = pickBestPortId(outputs, prevOut);
+  selIn.value = pickBestPortId(inputs, prevIn, { id: savedHwMidi.inId, name: savedHwMidi.inName });
+  selOut.value = pickBestPortId(outputs, prevOut, { id: savedHwMidi.outId, name: savedHwMidi.outName });
   if (selDaw) {
     if (prevDaw && outputs.some(p => p.id === prevDaw)) {
       selDaw.value = prevDaw;
@@ -1219,11 +1282,11 @@ function refreshMidiPorts() {
       selDaw.value = "";
     }
   }
-  bindSelectedMidiPorts();
+  bindSelectedMidiPorts(false);
   bindDawMidiPort(false);
 }
 
-export function bindSelectedMidiPorts() {
+export function bindSelectedMidiPorts(persist = false) {
   if (!state.midiAccess) return;
   const nextOut = state.midiAccess.outputs.get(document.getElementById("selMidiOut").value) || null;
   const nextOutId = nextOut ? nextOut.id : "";
@@ -1233,6 +1296,9 @@ export function bindSelectedMidiPorts() {
   if (state.midiIn) state.midiIn.onmidimessage = null;
   state.midiIn = state.midiAccess.inputs.get(document.getElementById("selMidiIn").value) || null;
   state.midiOut = nextOut;
+  if (persist) {
+    saveHwMidiPreference(state.midiIn, state.midiOut);
+  }
   if (state.midiIn) state.midiIn.onmidimessage = e => handleMidiBytes(e.data);
   updateHwBadge();
 
