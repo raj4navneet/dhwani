@@ -2,7 +2,7 @@
 
 ![Dhwani Interactive Piano & Practice Studio](docs/images/dhwani_hero_dark.png)
 
-**Dhwani** (*ध्वनि* — sound, tone, resonance) is an interactive **piano practice studio**, **harmonic geometry lab** (**12-Tone Octave Circle** + **3D Vertical Tonnetz Cylinder**), and **RAM-only per-key RGB MIDI hardware controller** built with zero-build native ES Modules and JSON datasets for instant local use or static GitHub Pages deployment.
+**Dhwani** (*ध्वनि* — sound, tone, resonance) is an interactive **piano practice studio**, **harmonic geometry lab** (**12-Tone Pitch Class Circle** + **3D Vertical Tonnetz Cylinder**), and **RAM-only per-key RGB MIDI hardware controller** built with zero-build native ES Modules and JSON datasets for instant local use or static GitHub Pages deployment.
 
 Dhwani bridges music theory geometry, sight-reading, and muscle memory directly to your physical keyboard—letting you explore scales, chords, arpeggios, classical pieces, and theory drills visually, hear them with humanized Web Audio synthesis or native REAPER DAW routing, and practice with real-time LED key lighting, live chord/scale auto-detection, and collectible conservatory mastery badges.
 
@@ -22,17 +22,17 @@ Unsure what any button, dial, triangle, badge, or metric does? Click **`?`** in 
 
 ![Unified Interactive Hover Help Inspector on the Lesson Lock control](docs/images/dhwani_hover_help.png)
 
-### Harmonic Geometry: 12-Tone Octave Circle & 3D Tonnetz Cylinder (Rainbow Mode)
+### Harmonic Geometry: 12-Tone Pitch Class Circle & 3D Tonnetz Cylinder (Rainbow Mode)
 Both geometry views live in unified, independently **collapsible** left-hand cards (`⌄` / `›`):
-* **12-Tone Octave Circle:** Concentric rings (`C-1`–`C5+`) with high-legibility node letters, smooth **rigid-body polygon rotation animations** (`⟲` / `⟳`) showing visually that modes are rotations of the exact same shape, **Scale B Compare**, and **Spider Mode**.
+* **12-Tone Pitch Class Circle:** Concentric rings (`C-1`–`C5+`) with high-legibility node letters, synchronized **`Notes` / `Solfège` / `Sargam` (`Sa, Re, Ga`) / `Degrees` / `Semitones`** labels, smooth **rigid-body polygon rotation animations** (`⟲` / `⟳`) showing visually that modes are rotations of the exact same shape, **Scale B Compare**, and **Spider Mode**.
 * **3D Vertical Tonnetz Cylinder:** A 90°-rotated neo-Riemannian harmonic cylinder with **true isosceles Major (`▷`) and Minor (`◁`) triangles**, **persistent latched notes & chords** (`✕ Clear`), smooth **Auto-Move Follow + Lock**, and an interactive **bottom-center 360° Viewing Direction & 160° FOV Compass**.
 
 <p align="center">
-  <img src="docs/images/dhwani_tonnetz_closeup.png" alt="Octave Circle and 3D Cylindrical Tonnetz Close-Up in Rainbow Mode" width="380" />
+  <img src="docs/images/dhwani_tonnetz_closeup.png" alt="Pitch Class Circle and 3D Cylindrical Tonnetz Close-Up in Rainbow Mode" width="380" />
 </p>
 
 ### Non-Sliding Sheet-Paper Grand Staff & Sight-Reading Theory Drills
-Switch instantly between **Cascade**, **Staff Notes**, and **Step Cards** views. Like real printed sheet music, the **Grand Staff never slides horizontally**: palindromic scales print once and bounce the highlight left-to-right and back right-to-left, while longer songs, arpeggios, and theory drills stack into crisp multi-line vertical systems. **Theory Mode** offers 9 guided treble/bass clef landmark, note-reading, and interval drills with optional hint toggles.
+Switch instantly between **Cascade**, **Staff Notes**, and **Step Cards** views. Like real printed sheet music, the **Grand Staff never slides horizontally**: palindromic scales print once and bounce the highlight left-to-right and back right-to-left, while longer songs, arpeggios, and theory drills stack into crisp multi-line vertical systems. Beneath the piano, the live **Theory Micro-HUD** shows exact staff position, degree, interval, **Solfège**, **Indian Sargam (`Sa–Ni`)**, and sight-reading mnemonics. **Theory Mode** offers 9 guided treble/bass clef landmark, note-reading, and interval drills with optional hint toggles.
 
 ![Grand Staff Treble Landmark Theory Drill in Dark Ebony Mode](docs/images/dhwani_staff_theory.png)
 
@@ -41,8 +41,8 @@ Search, filter, and audition **59 Scales**, **36 Chords**, **14 Arpeggios**, **2
 
 ![Dhwani Browse Library in Dark Ebony Mode](docs/images/dhwani_browse_library.png)
 
-### Conservatory Progress & Collectible Mastery Badges
-Track daily streaks, per-hand reps (`LH` / `RH` / `Both`), accuracy, and personal best BPM across all 140 exercises—earning unique geometric badges at conservatory milestones (**5× Bronze**, **10× Silver**, **21× Gold**, **50× Prism Holo**), with automatic disk sync to a user-chosen `.json` file (such as inside an Obsidian vault).
+### Conservatory Progress & Per-Key Collectible Mastery Badges
+Track daily streaks, per-hand reps (`LH` / `RH` / `Both`), accuracy, and personal best BPM across every tonic key—earning **distinct per-key geometric badges** (1,339 total across all 12 keys, e.g., **D Harmonic Minor** vs. **A Harmonic Minor**) at conservatory milestones (**5× Bronze**, **10× Silver**, **21× Gold**, **50× Prism Holo**), complete with a **Key Filter strip (`All Keys` | `C` … `B`)** and automatic disk sync to a user-chosen `.json` file (such as inside an Obsidian vault).
 
 ![Practice Progress and Collectible Mastery Badge Case in Dark Ebony Mode](docs/images/dhwani_badges_progress.png)
 
@@ -113,12 +113,12 @@ dhwani/
 │   ├── help.js                 # Interactive Hover Help Inspector (?) registry & overlay
 │   ├── cascade.js              # 60fps Optical Cascade waterfall & graduated glow beams
 │   ├── notation.js             # Live Grand Staff (Treble + Bass clef) SVG renderer
-│   ├── circle.js               # 12-Tone Octave Circle, polygon rotation & Spider Mode
+│   ├── circle.js               # 12-Tone Pitch Class Circle, polygon rotation & Spider Mode
 │   ├── tonnetz.js              # 3D Vertical Tonnetz Cylinder, latch trail & 360° Compass
 │   ├── tutor.js                # Always-on recorder, chord/scale detectors & Step Cards
 │   ├── hand-detector.js        # Auto LH / RH / Both hand zone classification
 │   ├── fingering.js            # 3-tier ABRSM/Alfred + parent-mode + DP ergonomic solver
-│   ├── badges.js               # 140 collectible geometric SVG badges & mastery tiers
+│   ├── badges.js               # Per-key collectible geometric SVG badges (1,339 across 12 keys)
 │   ├── audio.js                # Web Audio synths (Piano, Rhodes, Organ, Oboe, Pluck, Mute)
 │   ├── humanize.js             # Expressive velocity & micro-timing humanization
 │   ├── roli-littlefoot.js      # RAM-only 49/24-key LittleFoot RGB565 assembler & codec
@@ -150,7 +150,7 @@ python3 -m http.server 8080
 Open **`http://localhost:8080`** in **Chrome, Chromium, Brave, or Edge**.
 
 ### Running the Regression Suite
-Verify syntax across all 20 ES modules, HTML/JS DOM ID integrity, CSS brace balance, Tonnetz/Compass geometry, Octave Circle rotation math, Scale/Chord auto-detection, MIDI port priority, and Hover Help resolution:
+Verify syntax across all 20 ES modules, HTML/JS DOM ID integrity, CSS brace balance, Tonnetz/Compass geometry, Pitch Class Circle rotation math, Sargam & per-key badges, Scale/Chord auto-detection, MIDI port priority, and Hover Help resolution:
 
 ```bash
 node tests/webapp_regression.mjs

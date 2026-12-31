@@ -105,12 +105,45 @@ export function evaluateBadgeTier(totalReps = 0, bestAcc = 0) {
   };
 }
 
+export const BADGE_KEY_NAMES = ["C", "C♯", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B♭", "B"];
+const BADGE_KEY_FLATS = ["C", "D♭", "D", "E♭", "E", "F", "G♭", "G", "A♭", "A", "B♭", "B"];
+
+export function isKeyedBadgeType(type) {
+  return type === "scale" || type === "chord" || type === "arpeggio";
+}
+
+export function formatBadgeKeyName(root, useFlats = false) {
+  const idx = ((parseInt(root, 10) || 0) % 12 + 12) % 12;
+  return (useFlats ? BADGE_KEY_FLATS : BADGE_KEY_NAMES)[idx];
+}
+
+function extractRecordRoot(rec) {
+  if (rec && typeof rec.root === "number" && Number.isInteger(rec.root) && rec.root >= 0 && rec.root <= 11) {
+    return rec.root;
+  }
+  if (rec && typeof rec.key === "string") {
+    const m = rec.key.match(/:(\d+)$/);
+    if (m) {
+      const parsed = parseInt(m[1], 10);
+      if (parsed >= 0 && parsed <= 11) return parsed;
+    }
+  }
+  return null;
+}
+
 /**
- * Aggregate all progress records matching a library item (across keys for scales/chords/arps).
+ * Aggregate progress records matching a library item.
+ * For keyed categories (scale, chord, arpeggio), pass `root` (0..11) to compute
+ * that specific key's badge progress (e.g., D Harmonic Minor vs A Harmonic Minor).
+ * Pass `root = null` to aggregate across all keys.
  */
-export function getProgressStatsForItem(progress, type, itemId) {
+export function getProgressStatsForItem(progress, type, itemId, root = null) {
   const records = Object.values(progress?.records || {});
-  const prefix = type === "song" || type === "theory"
+  const keyed = isKeyedBadgeType(type);
+  const filterByRoot = keyed && root !== null && root !== undefined && Number.isFinite(Number(root));
+  const targetRoot = filterByRoot ? (((parseInt(root, 10) || 0) % 12) + 12) % 12 : null;
+
+  const prefix = !keyed
     ? `${type}:${itemId}`
     : `${type}:${itemId}:`;
 
@@ -119,10 +152,14 @@ export function getProgressStatsForItem(progress, type, itemId) {
   let bestBpm = 0;
   for (const r of records) {
     if (!r || typeof r.key !== "string") continue;
-    const match = (type === "song" || type === "theory")
+    const match = !keyed
       ? (r.key === prefix || r.key.startsWith(`${prefix}:`))
       : r.key.startsWith(prefix);
     if (!match) continue;
+    if (filterByRoot) {
+      const recRoot = extractRecordRoot(r);
+      if (recRoot !== targetRoot) continue;
+    }
     totalReps += Math.max(0, Number(r.count) || 0);
     const recAcc = Math.max(Number(r.bestAcc) || 0, Number(r.lastAcc) || 0);
     if (recAcc > bestAcc) bestAcc = recAcc;
@@ -302,28 +339,122 @@ export function renderBadgeSvg(type, item, tierObj = null, size = 64) {
 }
 
 /**
- * Build the complete collectible Badge Case catalog across all 5 categories.
+ * Build the per-key collectible Badge Case catalog across all 5 categories.
+ * - Scales, Chords, and Arpeggios earn an independent badge for EACH of the 12 keys
+ *   (e.g., "D Harmonic Minor" vs "A Harmonic Minor").
+ * - Songs and Theory drills earn one badge per exercise.
+ *
+ * Options:
+ * - `keyFilter`: `"all"` (default) shows every practiced/earned per-key badge across all 12 keys
+ *   plus 1 preview card in `defaultRoot` for unpracticed items; or pass `0..11` to inspect all
+ *   140 badges for that exact tonic key.
+ * - `defaultRoot`: active studio root (0..11) used for unpracticed preview cards in `"all"` view.
  */
-export function buildBadgeCaseCatalog(library, progress) {
+export function buildBadgeCaseCatalog(library, progress, { keyFilter = "all", defaultRoot = 0 } = {}) {
   const entries = [];
-  const pushAll = (type, list) => {
+  const safeDefaultRoot = ((parseInt(defaultRoot, 10) || 0) % 12 + 12) % 12;
+  const specificKey = (keyFilter !== "all" && keyFilter !== null && keyFilter !== undefined && Number.isFinite(Number(keyFilter)))
+    ? (((parseInt(keyFilter, 10) || 0) % 12) + 12) % 12
+    : null;
+
+  let totalPossibleCount = 0;
+  let totalUnlockedAllKeys = 0;
+
+  const pushKeyed = (type, list) => {
     (list || []).forEach(item => {
-      const stats = getProgressStatsForItem(progress, type, item.id);
+      totalPossibleCount += 12;
+      const useFlats = Boolean(item?.useFlats);
+
+      if (specificKey !== null) {
+        for (let r = 0; r < 12; r++) {
+          const st = getProgressStatsForItem(progress, type, item.id, r);
+          if (st.earned) totalUnlockedAllKeys += 1;
+          if (r === specificKey) {
+            const keyLabel = formatBadgeKeyName(r, useFlats);
+            entries.push({
+              type,
+              id: item.id,
+              root: r,
+              keyLabel,
+              baseName: item.name,
+              name: `${keyLabel} ${item.name}`,
+              badgeKey: `${type}:${item.id}:${r}`,
+              group: item.group || type,
+              item,
+              ...st
+            });
+          }
+        }
+        return;
+      }
+
+      // "all" keys view: surface EVERY key with any practice reps (> 0) as its own badge card;
+      // if no key has been practiced yet, include 1 locked preview card in defaultRoot.
+      let addedAnyPracticedKey = false;
+      for (let r = 0; r < 12; r++) {
+        const st = getProgressStatsForItem(progress, type, item.id, r);
+        if (st.earned) totalUnlockedAllKeys += 1;
+        if (st.reps > 0) {
+          addedAnyPracticedKey = true;
+          const keyLabel = formatBadgeKeyName(r, useFlats);
+          entries.push({
+            type,
+            id: item.id,
+            root: r,
+            keyLabel,
+            baseName: item.name,
+            name: `${keyLabel} ${item.name}`,
+            badgeKey: `${type}:${item.id}:${r}`,
+            group: item.group || type,
+            item,
+            ...st
+          });
+        }
+      }
+      if (!addedAnyPracticedKey) {
+        const keyLabel = formatBadgeKeyName(safeDefaultRoot, useFlats);
+        const st = getProgressStatsForItem(progress, type, item.id, safeDefaultRoot);
+        entries.push({
+          type,
+          id: item.id,
+          root: safeDefaultRoot,
+          keyLabel,
+          baseName: item.name,
+          name: `${keyLabel} ${item.name}`,
+          badgeKey: `${type}:${item.id}:${safeDefaultRoot}`,
+          group: item.group || type,
+          item,
+          ...st
+        });
+      }
+    });
+  };
+
+  const pushFixed = (type, list) => {
+    (list || []).forEach(item => {
+      totalPossibleCount += 1;
+      const st = getProgressStatsForItem(progress, type, item.id, null);
+      if (st.earned) totalUnlockedAllKeys += 1;
       entries.push({
         type,
         id: item.id,
+        root: null,
+        keyLabel: "",
+        baseName: item.name,
         name: item.name,
+        badgeKey: `${type}:${item.id}`,
         group: item.group || type,
         item,
-        ...stats
+        ...st
       });
     });
   };
-  pushAll("scale", library.scales);
-  pushAll("chord", library.chords);
-  pushAll("arpeggio", library.arpeggios);
-  pushAll("song", library.pieces);
-  pushAll("theory", library.theoryDrills);
+
+  pushKeyed("scale", library.scales);
+  pushKeyed("chord", library.chords);
+  pushKeyed("arpeggio", library.arpeggios);
+  pushFixed("song", library.pieces);
+  pushFixed("theory", library.theoryDrills);
 
   // Sort unlocked badges first (highest tier first, then reps), then in-progress, then locked
   const tierRank = { prism: 4, gold: 3, silver: 2, bronze: 1, locked: 0 };
@@ -334,6 +465,12 @@ export function buildBadgeCaseCatalog(library, progress) {
     return a.name.localeCompare(b.name);
   });
 
-  const unlockedCount = entries.filter(e => e.earned).length;
-  return { entries, unlockedCount, totalCount: entries.length };
+  const unlockedInView = entries.filter(e => e.earned).length;
+  return {
+    entries,
+    unlockedCount: specificKey !== null ? unlockedInView : totalUnlockedAllKeys,
+    totalCount: entries.length,
+    totalPossibleCount,
+    totalUnlockedAllKeys
+  };
 }

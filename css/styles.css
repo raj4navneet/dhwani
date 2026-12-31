@@ -474,7 +474,7 @@ button.lesson-lock-icon-only .lock-svg {
 
 .practice-layout {
   display: grid;
-  grid-template-columns: clamp(270px, 18vw, 336px) minmax(0, 1fr) clamp(325px, 20.5vw, 400px);
+  grid-template-columns: clamp(292px, 19.2vw, 344px) minmax(0, 1fr) clamp(325px, 20.5vw, 400px);
   grid-template-rows: auto minmax(0, 1fr);
   gap: clamp(10px, 1vw, 15px);
   align-items: stretch;
@@ -662,14 +662,14 @@ html[data-color-mode="light"] .viz-panel {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 6px;
   min-height: 26px;
 }
 button.viz-collapse-btn {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 2px 4px 2px 0 !important;
+  gap: 5px;
+  padding: 2px 2px 2px 0 !important;
   border: none !important;
   background: transparent !important;
   color: var(--muted);
@@ -695,8 +695,8 @@ button.viz-collapse-btn:hover .card-title {
   transform: rotate(-90deg);
 }
 .viz-head .card-title {
-  font-size: 0.70rem;
-  letter-spacing: 0.055em;
+  font-size: 0.63rem;
+  letter-spacing: 0.025em;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -704,16 +704,16 @@ button.viz-collapse-btn:hover .card-title {
 }
 .viz-select {
   height: 26px;
-  padding: 0 18px 0 8px;
+  padding: 0 6px 0 9px;
   border-radius: 999px;
-  font-size: 0.68rem;
+  font-size: 0.67rem;
   font-weight: 700;
   background: var(--surface-2);
   border: 1px solid var(--border-strong);
   color: var(--ivory);
   width: auto;
-  min-width: 70px;
-  max-width: 82px;
+  min-width: 72px;
+  max-width: 84px;
   flex-shrink: 0;
 }
 .viz-toolbar {
@@ -2948,12 +2948,56 @@ input[type="color"] { width: 30px; height: 26px; border: 1px solid var(--border-
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
+.badge-key-filter-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.badge-key-filter-label {
+  font-family: var(--mono);
+  font-size: 0.68rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+.badge-key-seg {
+  flex-wrap: wrap;
+}
+.badge-key-seg .seg-btn {
+  padding: 4px 9px;
+  font-size: 0.72rem;
+  font-family: var(--mono);
+}
 .badge-type-tag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  flex-wrap: wrap;
   font-family: var(--mono);
   font-size: 0.62rem;
   text-transform: uppercase;
   letter-spacing: 0.06em;
   color: var(--muted);
+}
+.badge-key-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(0, 194, 255, 0.14);
+  border: 1px solid rgba(0, 194, 255, 0.36);
+  color: var(--cyan);
+  font-weight: 800;
+  letter-spacing: 0.03em;
+}
+html[data-color-mode="light"] .badge-key-chip {
+  background: rgba(2, 132, 199, 0.11);
+  border-color: rgba(2, 132, 199, 0.34);
+  color: #0369a1;
 }
 .badge-tier-pill {
   font-family: var(--mono);
@@ -3150,7 +3194,7 @@ html[data-color-mode="light"] .pc-bar.root { background: var(--ivory); }
 /* Wide Desktop 16:10 & 16:9 (>= 1440px) — generous Unified Stage + Circle + Lesson Guide */
 @media (min-width: 1440px) {
   .practice-layout {
-    grid-template-columns: clamp(275px, 16.5vw, 315px) minmax(0, 1fr) clamp(350px, 21vw, 420px);
+    grid-template-columns: clamp(292px, 17.5vw, 336px) minmax(0, 1fr) clamp(350px, 21vw, 420px);
   }
   .practice-layout.circle-collapsed {
     grid-template-columns: minmax(0, 1fr) clamp(360px, 22vw, 440px);

@@ -130,47 +130,47 @@ export const HELP_BY_ID = {
   btnToggleCircle: {
     cat: "Practice Bar",
     title: "Show / Hide Left Geometry Sidebar",
-    body: "Toggles the entire left column (Octave Circle & Tonnetz Cylinder) to give the Cascade & Illuminated Keyboard extra widescreen room."
+    body: "Toggles the entire left column (Pitch Class Circle & Tonnetz Cylinder) to give the Cascade & Illuminated Keyboard extra widescreen room."
   },
 
-  // Left Column: Octave Circle
+  // Left Column: Pitch Class Circle
   vizPanelCircle: {
-    cat: "Octave Circle",
-    title: "12-Tone Octave Circle Panel",
+    cat: "Pitch Class Circle",
+    title: "12-Tone Pitch Class Circle Panel",
     body: "Visualizes your scale or chord as a geometric polygon on a 12-tone chromatic clock with concentric octave rings (C-1 through C5+)."
   },
   btnCollapseCircleView: {
-    cat: "Octave Circle",
-    title: "Minimize / Expand Octave Circle",
-    body: "Collapses the Octave Circle into a compact tab bar or expands it back out. Saved automatically across reloads."
+    cat: "Pitch Class Circle",
+    title: "Minimize / Expand Pitch Class Circle",
+    body: "Collapses the Pitch Class Circle into a compact tab bar or expands it back out. Saved automatically across reloads."
   },
   selLabelMode: {
-    cat: "Octave Circle",
+    cat: "Pitch Class Circle",
     title: "Circle & Tonnetz Label Style",
-    body: "Switch node labels across both the Octave Circle and Tonnetz Cylinder between Note names (C, D♭), Solfège (Do, Re), Scale Degrees (1, ♭3), or Semitones (0–11)."
+    body: "Switch node labels across both the Pitch Class Circle and Tonnetz Cylinder between Note names (C, D♭), Solfège (Do, Re), Indian Sargam (Sa, Re, Ga), Scale Degrees (1, ♭3), or Semitones (0–11)."
   },
   btnRotL: {
-    cat: "Octave Circle",
+    cat: "Pitch Class Circle",
     title: "Rotate Mode Left (Counter-Clockwise)",
     body: "Smoothly rotates the rigid scale polygon counter-clockwise to the next mode (e.g. Major → Dorian → Phrygian), showing visually that all modes share the exact same polygon shape."
   },
   btnRotR: {
-    cat: "Octave Circle",
+    cat: "Pitch Class Circle",
     title: "Rotate Mode Right (Clockwise)",
     body: "Smoothly rotates the rigid scale polygon clockwise to the previous mode (e.g. Major → Locrian → Aeolian)."
   },
   btnCompare: {
-    cat: "Octave Circle",
+    cat: "Pitch Class Circle",
     title: "Compare Scale B Overlay",
-    body: "Overlays a second dashed amber scale polygon (Scale B) on the Octave Circle so you can visually compare shared and differing notes between two scales."
+    body: "Overlays a second dashed amber scale polygon (Scale B) on the Pitch Class Circle so you can visually compare shared and differing notes between two scales."
   },
   btnSpider: {
-    cat: "Octave Circle",
+    cat: "Pitch Class Circle",
     title: "Spider Web Mode",
-    body: "Switches the Octave Circle rings and polygon edges into inward-curved spider-web geometry for artistic visual contrast."
+    body: "Switches the Pitch Class Circle rings and polygon edges into inward-curved spider-web geometry for artistic visual contrast."
   },
   circleSvg: {
-    cat: "Octave Circle",
+    cat: "Pitch Class Circle",
     title: "Interactive 12-Tone Pitch-Class Clock",
     body: "Displays the active scale/chord polygon and concentric octave rings. Click outer notes in Scales mode to toggle custom polygon vertices, or click inner octave dots to hear that exact pitch."
   },
@@ -226,8 +226,8 @@ export const HELP_BY_ID = {
   // Guided Practice Center Stage
   learnBadgePill: {
     cat: "Guided Practice",
-    title: "Collectible Polygon Badge Progress",
-    body: "Shows your practice reps toward earning Bronze (5×), Silver (10×), Gold (21×), and Prism Holo (50×) geometric mastery badges for this exercise.",
+    title: "Per-Key Collectible Polygon Badge Progress",
+    body: "Shows your practice reps in the active key toward earning Bronze (5×), Silver (10×), Gold (21×), and Prism Holo (50×) geometric mastery badges — each of the 12 keys earns its own independent badge.",
     tip: "Click to open your full Collectible Badge Case in the Progress tab."
   },
   practiceCountBadge: {
@@ -305,14 +305,14 @@ export const HELP_BY_ID = {
   diatonicChords: {
     cat: "Lesson Guide",
     title: "Diatonic Chords Palette",
-    body: "Every triad built from the current scale. Hover any chord chip to preview its notes on the keyboard, Octave Circle, and Tonnetz; click to hear it!"
+    body: "Every triad built from the current scale. Hover any chord chip to preview its notes on the keyboard, Pitch Class Circle, and Tonnetz; click to hear it!"
   }
 };
 
 export const HELP_BY_SELECTOR = [
   {
     selector: '.nav-tab[data-view="practice"]',
-    entry: { cat: "Navigation", title: "Learn Workspace", body: "Your main interactive piano practice studio with Cascade/Staff views, Octave Circle, 3D Tonnetz Cylinder, Illuminated Keyboard, and Lesson Guide." }
+    entry: { cat: "Navigation", title: "Learn Workspace", body: "Your main interactive piano practice studio with Cascade/Staff views, Pitch Class Circle, 3D Tonnetz Cylinder, Illuminated Keyboard, and Lesson Guide." }
   },
   {
     selector: '.nav-tab[data-view="library"]',
@@ -320,7 +320,7 @@ export const HELP_BY_SELECTOR = [
   },
   {
     selector: '.nav-tab[data-view="progress"]',
-    entry: { cat: "Navigation", title: "Progress & Collectible Badges", body: "Review your practice streaks, accuracy, best BPM, session logs, and unlockable Bronze/Silver/Gold/Prism Holo geometric polygon badges." }
+    entry: { cat: "Navigation", title: "Progress & Collectible Badges", body: "Review your practice streaks, accuracy, best BPM, session logs, and unlockable per-key Bronze/Silver/Gold/Prism Holo geometric polygon badges." }
   },
   {
     selector: '.nav-tab[data-view="settings"]',
@@ -380,7 +380,7 @@ export const HELP_BY_SELECTOR = [
   },
   {
     selector: '#keyThemeSeg .seg-btn[data-ktheme="scale"]',
-    entry: { cat: "Key Illumination", title: "Scale & Root Key Lights", body: "Uses your selected Key Lights Theme palette (e.g. Hydrangea, Dhwani Neon) to highlight Root vs Scale tones cleanly." }
+    entry: { cat: "Key Illumination", title: "Scale & Root Key Lights", body: "Uses your selected Key Lights Theme palette (e.g. Emerald Ember, Hydrangea) to highlight Root vs Scale tones cleanly." }
   },
   {
     selector: '#keyThemeSeg .seg-btn[data-ktheme="ebony"]',
@@ -400,7 +400,7 @@ export const HELP_BY_SELECTOR = [
   },
   {
     selector: ".chord-chip",
-    entry: { cat: "Lesson Guide", title: "Diatonic Chord Chip", body: "Hover to preview this chord's notes on the keyboard, Octave Circle, and Tonnetz; click to hear it played." }
+    entry: { cat: "Lesson Guide", title: "Diatonic Chord Chip", body: "Hover to preview this chord's notes on the keyboard, Pitch Class Circle, and Tonnetz; click to hear it played." }
   },
   {
     selector: ".kpi",
@@ -408,7 +408,7 @@ export const HELP_BY_SELECTOR = [
   },
   {
     selector: ".badge-card",
-    entry: { cat: "Collectible Badges", title: "Geometric Mastery Badge", body: "Unique polygon/crest badge earned by completing practice reps (5× Bronze, 10× Silver, 21× Gold, 50× Prism Holo)." }
+    entry: { cat: "Collectible Badges", title: "Geometric Mastery Badge", body: "Per-key polygon/crest badge earned by completing practice reps in that specific key (5× Bronze, 10× Silver, 21× Gold, 50× Prism Holo)." }
   },
   {
     selector: ".settings-nav-btn",

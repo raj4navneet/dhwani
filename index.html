@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Dhwani — Interactive Piano &amp; Music Studio</title>
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
-  <link rel="stylesheet" href="./css/styles.css?v=145" />
+  <link rel="stylesheet" href="./css/styles.css?v=147" />
 </head>
 <body>
   <!-- Gemini Nano Banana 3–inspired Moving Fluid Chromatic-Aberration Background -->
@@ -164,17 +164,18 @@
           </div>
         </div>
 
-        <!-- COLUMN 1 (LEFT, COLLAPSIBLE): 12-TONE OCTAVE CIRCLE + TONNETZ CYLINDER -->
+        <!-- COLUMN 1 (LEFT, COLLAPSIBLE): 12-TONE PITCH CLASS CIRCLE + TONNETZ CYLINDER -->
         <section id="circleCard" class="card circle-card">
           <div id="vizPanelCircle" class="viz-panel">
             <div class="viz-head">
-              <button id="btnCollapseCircleView" type="button" class="viz-collapse-btn" aria-expanded="true" aria-controls="vizBodyCircle" title="Minimize or expand 12-Tone Octave Circle">
+              <button id="btnCollapseCircleView" type="button" class="viz-collapse-btn" aria-expanded="true" aria-controls="vizBodyCircle" title="Minimize or expand 12-Tone Pitch Class Circle">
                 <svg class="viz-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
-                <h2 class="card-title">Octave Circle</h2>
+                <h2 class="card-title">Pitch Class Circle</h2>
               </button>
               <select id="selLabelMode" class="viz-select viz-hide-when-collapsed" title="Node label style" aria-label="Node label style">
                 <option value="notes">Notes</option>
                 <option value="solfege">Solfège</option>
+                <option value="sargam">Sargam</option>
                 <option value="degrees">Degrees</option>
                 <option value="semitones">0–11</option>
               </select>
@@ -483,6 +484,24 @@
               <button class="seg-btn" data-bfilter="song">Songs</button>
               <button class="seg-btn" data-bfilter="theory">Theory</button>
             </div>
+          </div>
+        </div>
+        <div class="badge-key-filter-bar">
+          <span class="badge-key-filter-label">Key:</span>
+          <div class="seg-group badge-key-seg" id="badgeKeyFilterSeg" title="Filter collectible badges by tonic key (each key earns its own badge)">
+            <button class="seg-btn active" data-bkey="all">All Keys</button>
+            <button class="seg-btn" data-bkey="0">C</button>
+            <button class="seg-btn" data-bkey="1">C♯</button>
+            <button class="seg-btn" data-bkey="2">D</button>
+            <button class="seg-btn" data-bkey="3">E♭</button>
+            <button class="seg-btn" data-bkey="4">E</button>
+            <button class="seg-btn" data-bkey="5">F</button>
+            <button class="seg-btn" data-bkey="6">F♯</button>
+            <button class="seg-btn" data-bkey="7">G</button>
+            <button class="seg-btn" data-bkey="8">A♭</button>
+            <button class="seg-btn" data-bkey="9">A</button>
+            <button class="seg-btn" data-bkey="10">B♭</button>
+            <button class="seg-btn" data-bkey="11">B</button>
           </div>
         </div>
         <div id="badgeCaseGrid" class="badge-grid"></div>
@@ -860,6 +879,6 @@
 
   <div id="badgeUnlockBanner" class="badge-unlock-banner" role="status" aria-live="polite"></div>
   <div id="toast" class="toast"></div>
-  <script type="module" src="./js/main.js?v=148"></script>
+  <script type="module" src="./js/main.js?v=150"></script>
 </body>
 </html>

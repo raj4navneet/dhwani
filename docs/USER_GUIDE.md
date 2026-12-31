@@ -12,7 +12,7 @@ This guide walks through every workspace, visual tool, shortcut, and hardware op
 2. [Interactive Hover Help Inspector (`?`)](#2-interactive-hover-help-inspector-)
 3. [Practice Control Bar, Auto Lesson Switch & Lesson Lock](#3-practice-control-bar-auto-lesson-switch--lesson-lock)
 4. [Playing Views: Cascade, Grand Staff & Step Cards](#4-playing-views-cascade-grand-staff--step-cards)
-5. [Harmonic Geometry: 12-Tone Octave Circle & 3D Tonnetz Cylinder](#5-harmonic-geometry-12-tone-octave-circle--3d-tonnetz-cylinder)
+5. [Harmonic Geometry: 12-Tone Pitch Class Circle & 3D Tonnetz Cylinder](#5-harmonic-geometry-12-tone-pitch-class-circle--3d-tonnetz-cylinder)
 6. [Key Lights Themes, Warm Parchment & Light/Dark Studio Modes](#6-key-lights-themes-warm-parchment--lightdark-studio-modes)
 7. [Lesson Guide, Wikipedia History & Browse Library](#7-lesson-guide-wikipedia-history--browse-library)
 8. [Progress Tracking, Collectible Mastery Badges & Disk Auto-Save](#8-progress-tracking-collectible-mastery-badges--disk-auto-save)
@@ -29,7 +29,7 @@ Dhwani's **Learn** workspace is organized into four focused zones:
 
 1. **Top Bar:** Navigate between **Learn**, **Browse**, **Progress**, and **Settings**; choose your built-in **Instrument Sound**; pick or shuffle your **Key Lights Theme**; dim hardware LEDs with the **Luminosity slider**; toggle **Dark / Light mode**; toggle **Hover Help (`?`)**; and monitor **REAPER Bridge** and **Hardware MIDI** status.
 2. **Practice Control Bar:** Select your exercise mode (**Scales**, **Chords**, **Arpeggios**, **Songs**, **Theory**), lesson item, **Root key**, **🔒 Lesson Lock**, **Hand Mode** (`Auto`, `LH`, `RH`, `Both`), **Demo / Loop / Metronome / BPM**, and sidebar toggle.
-3. **Left Geometry Sidebar:** Houses two independently collapsible cards—the **12-Tone Octave Circle** and the **3D Vertical Tonnetz Cylinder**—linked live to everything you hover or play.
+3. **Left Geometry Sidebar:** Houses two independently collapsible cards—the **12-Tone Pitch Class Circle** and the **3D Vertical Tonnetz Cylinder**—linked live to everything you hover or play.
 4. **Center Stage & Right Lesson Guide:** Your active **Cascade / Staff / Step Cards** visualizer stacked directly over the **Illuminated Virtual Piano**, paired with a right-hand **Lesson Guide** containing verified ABRSM/Alfred fingerings, live Wikipedia background, interval formulas, clickable diatonic chords, and popular song references.
 
 ---
@@ -83,7 +83,7 @@ Switch playing views anytime using the segmented toggle at the top of the **Guid
 * **Sequence-Graduated Glow Beams:** Straight vertical guide lines extend from the center of each illuminated piano key directly into its upcoming **"to be played"** note pills—glowing brightest **white-hot** for immediate next notes, progressively dimmer for farther notes, and dimmed for inactive lanes.
 * **Distinct Target vs. Pressed Key Colors:** The next **"about to be played"** key glows **crisp pure white**, while any **"currently pressed"** key illuminates in a **lighter, vividly saturated tint of that key's current color** (both on-screen and on physical ROLI Piano LEDs), making it effortless to tell held notes apart from the next target.
 * **1:1 Key Alignment & Rainbow Scrubber:** Every descending pill aligns precisely with the virtual piano key below and displays its verified finger number (`1–5`). Drag or click anywhere along the horizontal rainbow bar beneath the keyboard to jump forward or backward to any step or measure.
-* **Live Sight-Reading Micro-HUD:** Right beneath the scrubber bar, Dhwani displays the active note's staff position, scale degree, interval, solfège, and traditional sight-reading mnemonics (e.g., *All Cows Eat Grass* for Bass Clef spaces `A–C–E–G`, *Good Boys Do Fine Always* for Bass lines, *F–A–C–E* for Treble spaces, and *Every Good Boy Does Fine* for Treble lines).
+* **Live Sight-Reading Micro-HUD:** Right beneath the scrubber bar, Dhwani displays the active note's staff position, scale degree, interval, **Solfège** (`Do, Re, Mi, Fa, Sol, La, Ti`), **Indian Sargam** (`Sa, re, Re, ga, Ga, Ma, Ma♯, Pa, dha, Dha, ni, Ni` relative to the active tonic), and traditional sight-reading mnemonics (e.g., *All Cows Eat Grass* for Bass Clef spaces `A–C–E–G`, *Good Boys Do Fine Always* for Bass lines, *F–A–C–E* for Treble spaces, and *Every Good Boy Does Fine* for Treble lines).
 
 ### Non-Sliding Sheet-Paper Grand Staff & Music Theory Drills
 ![Grand Staff Treble Landmark Theory Drill](./images/dhwani_staff_theory.png)
@@ -99,20 +99,20 @@ Switch playing views anytime using the segmented toggle at the top of the **Guid
 
 ---
 
-## 5. Harmonic Geometry: 12-Tone Octave Circle & 3D Tonnetz Cylinder
+## 5. Harmonic Geometry: 12-Tone Pitch Class Circle & 3D Tonnetz Cylinder
 
 <p align="center">
-  <img src="./images/dhwani_tonnetz_closeup.png" alt="Unified Octave Circle and 3D Vertical Tonnetz Cylinder in Rainbow Mode" width="380" />
+  <img src="./images/dhwani_tonnetz_closeup.png" alt="Unified Pitch Class Circle and 3D Vertical Tonnetz Cylinder in Rainbow Mode" width="380" />
 </p>
 
 Both left-sidebar views share a unified header layout and can be **independently minimized or expanded** into compact tabs by clicking their header chevron (`⌄` / `›`). Collapse states are remembered automatically across sessions.
 
-### 12-Tone Octave Circle
+### 12-Tone Pitch Class Circle
 * **Concentric Octave Rings (`C-1`–`C5+`):** Every note you play lights up both on the outer 12-tone chromatic clock (with large, high-legibility pitch-class badges) and on its exact octave ring (dynamically expanding dashed outer rings for `C6+`).
 * **Animated Rigid-Body Mode Rotation (`⟲` / `⟳`):** Clicking **Rotate Left (CCW)** or **Rotate Right (CW)** smoothly animates the entire scale polygon—complete with a fading ghost of the origin polygon, vertex pips, and a directional sweep arc—demonstrating visually that church modes (`Ionian → Dorian → Phrygian → …`) are literally rotations of the exact same geometric shape.
 * **Compare Overlay (`⇄ Compare`):** Overlays a second dashed amber polygon (`Scale B`) so you can compare shared vs. altered tones between two scales at a glance.
 * **Spider Mode (`🕸 Spider`):** Curves the concentric rings and polygon edges into an inward spider-web projection.
-* **Label Mode Selector (`Notes` / `Solfège` / `Degrees` / `Semitones`):** Updates node labels simultaneously across both the **Octave Circle** and the **Tonnetz Cylinder**.
+* **Label Mode Selector (`Notes` / `Solfège` / `Sargam` / `Degrees` / `Semitones`):** Updates node labels simultaneously across both the **Pitch Class Circle** and the **Tonnetz Cylinder**—including movable **Solfège** (`Do–Ti`) and **Indian Sargam** (`Sa, re, Re, ga, Ga, Ma, Ma♯, Pa, dha, Dha, ni, Ni`).
 * **Interactive Pitch Editing:** In Scales mode, click any outer pitch node to toggle custom polygon notes, or click inner octave rings to hear that exact pitch.
 
 ### 3D Vertical Tonnetz Cylinder
@@ -156,7 +156,7 @@ For every scale, chord, arpeggio, piece, or theory drill, the Lesson Guide autom
 * **Fingering Authority Badge:** Shows whether fingerings come from `✓ ABRSM / Alfred Standard`, `↻ Parent-Scale Rotation`, or `⚙ Ergonomic Solver`.
 * **Live Wikipedia Encyclopedia:** Fetches a concise introductory summary directly from Wikipedia with a one-click external article link (and local offline fallback).
 * **RH & LH Verified Fingerings + Technique Tips:** Specific thumb-under (`1`) and finger-over (`3`/`4`) crossing guidance for the active key.
-* **Interval Steps & Diatonic Chords Palette:** Hover any diatonic chord chip to preview its notes on the keyboard, Octave Circle, and Tonnetz; click to hear it played.
+* **Interval Steps & Diatonic Chords Palette:** Hover any diatonic chord chip to preview its notes on the keyboard, Pitch Class Circle, and Tonnetz; click to hear it played.
 * **Popular Songs & Verified Citations:** Key-specific repertoire references and trusted music theory links.
 
 ### Browse Library
@@ -172,8 +172,8 @@ Open the **Browse** tab to search across all **140 built-in exercises** by name,
 
 Open the **Progress** tab to inspect your practice stats and **Collectible Mastery Badge Case**:
 
-### Conservatory Mastery Tiers (140 Unique Badges)
-Every scale, chord, arpeggio, song, and theory drill has its own custom geometric badge that evolves as you log verified practice reps:
+### Conservatory Mastery Tiers (Per-Key Badges Across All 12 Keys)
+Every **Scale, Chord, and Arpeggio** earns its own **per-key geometric badge** for each of the 12 tonic keys (e.g., **D Harmonic Minor** and **A Harmonic Minor** are tracked and displayed as separate named badges with explicit `Key of D` / `Key of A` chips), alongside individual badges for every **Song** and **Theory Drill** (**1,339** collectible badges in total). Use the **Key Filter strip (`All Keys` | `C` … `B`)** at the top of the Badge Case to view all keys you've practiced or focus on a single key, and click any badge card to jump straight into practicing that exact exercise in that exact key:
 
 | Reps | Tier | Conservatory Pedagogy Benchmark |
 | :--- | :--- | :--- |
@@ -214,15 +214,15 @@ Every scale, chord, arpeggio, song, and theory drill has its own custom geometri
 | **`?`** | Toggle **Interactive Hover Help Inspector** ON / OFF |
 | **`Esc`** | Exit Hover Help, or stop Demo / Loop / Audition playback |
 | **`A W S E D F T G Y H U J K`** | Play **C4 – C5** (`MIDI 60–72`) on computer keyboard |
-| **Click `⟲` / `⟳`** | Animate rigid-body mode rotation on the Octave Circle |
+| **Click `⟲` / `⟳`** | Animate rigid-body mode rotation on the Pitch Class Circle |
 | **Drag Tonnetz or Compass** | Smoothly rotate the 3D Tonnetz cylinder (`360°`) |
 | **Click Compass Degree Readout** | Reset Tonnetz cylinder view to `0° Front` |
-| **Click Panel Chevron (`⌄` / `›`)** | Collapse or expand Octave Circle / Tonnetz tabs |
+| **Click Panel Chevron (`⌄` / `›`)** | Collapse or expand Pitch Class Circle / Tonnetz tabs |
 
 ### What Dhwani Remembers Automatically
 All studio preferences are saved automatically in your browser:
 * Active mode, lesson item, root key, chord inversion, hand mode, Cascade/Staff/Step Cards view, and BPM (`dhwani_session_v1`).
-* **Lesson Lock** state, **Tonnetz Auto-Move Lock** state (`dhwani_tonnetz_lock_v1`), and **Octave Circle / Tonnetz collapse** states (`dhwani_viz_collapse_v1`).
+* **Lesson Lock** state, **Tonnetz Auto-Move Lock** state (`dhwani_tonnetz_lock_v1`), and **Pitch Class Circle / Tonnetz collapse** states (`dhwani_viz_collapse_v1`).
 * Active **Key Lights Theme**, **Dark/Light studio theme**, and custom theme overrides.
 * Preferred **MIDI Input & Output ports** (`dhwani_hw_midi_v1`).
 

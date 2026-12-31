@@ -8,7 +8,7 @@
  *   Bass lines:   G2(18), B2(20), D3(22), F3(24), A3(26)
  */
 
-import { NOTE_SHARP, NOTE_FLAT, SOLFEGE, ROLI_RAINBOW, getPitchColor, computePressedKeyColor } from "./state.js";
+import { NOTE_SHARP, NOTE_FLAT, SOLFEGE, SARGAM, ROLI_RAINBOW, getPitchColor, computePressedKeyColor } from "./state.js";
 
 const PC_TO_SHARP_DIATONIC = [
   { letter: 0, acc: "" },  // C
@@ -170,7 +170,8 @@ export function describeNoteTheory(midi, root = 0, useFlats = false) {
     mnemonic: pos.mnemonic,
     degreeLabel: DEGREE_FUNCTIONS[rel] || `${rel} st`,
     intervalLabel: `${INTERVAL_NAMES[rel]} (${rel} st)`,
-    solfege: SOLFEGE[rel]
+    solfege: SOLFEGE[rel],
+    sargam: SARGAM[rel]
   };
 }
 

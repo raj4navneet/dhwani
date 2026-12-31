@@ -577,6 +577,7 @@ export function updateTheoryHud(liveMidi = null) {
     <span class="thud-item"><strong>Degree:</strong> ${info.degreeLabel}</span>
     <span class="thud-item"><strong>Interval:</strong> ${info.intervalLabel}</span>
     <span class="thud-item"><strong>Solfège:</strong> ${info.solfege}</span>
+    <span class="thud-item"><strong>Sargam:</strong> ${info.sargam}</span>
     ${extraHint}
   `;
 }
@@ -1528,7 +1529,8 @@ function recordPracticeCompletion(acc, bpm) {
   const today = new Date().toISOString().slice(0, 10);
   const prog = state.progress;
 
-  const prevBadge = getProgressStatsForItem(prog, mode, itemId);
+  const badgeRoot = (mode === "scale" || mode === "chord" || mode === "arpeggio") ? state.root : null;
+  const prevBadge = getProgressStatsForItem(prog, mode, itemId, badgeRoot);
 
   if (prog.lastPracticeDate !== today) {
     if (prog.lastPracticeDate) {
@@ -1592,10 +1594,10 @@ function recordPracticeCompletion(acc, bpm) {
   }
   tutorCbs.onProgressUpdated();
 
-  // Check if a new Pokémon-style Pedagogy Badge tier was unlocked!
-  const nextBadge = getProgressStatsForItem(prog, mode, itemId);
+  // Check if a new Pokémon-style Pedagogy Badge tier was unlocked for this key!
+  const nextBadge = getProgressStatsForItem(prog, mode, itemId, badgeRoot);
   if (nextBadge.earned && nextBadge.tierId !== prevBadge.tierId) {
-    tutorCbs.onBadgeUnlocked({ type: mode, itemId, tier: nextBadge.earned, stats: nextBadge, name: rec.name });
+    tutorCbs.onBadgeUnlocked({ type: mode, itemId, root: badgeRoot, tier: nextBadge.earned, stats: nextBadge, name: rec.name });
   }
 }
 

@@ -1015,7 +1015,7 @@ async function testV3Modules() {
   assert.equal(cleared.pcs.size, 0, "Manual Clear must reset latched notes");
   assert.equal(cleared.triads.size, 0, "Manual Clear must reset latched triads");
 
-  // 10. 12-Tone Octave Circle rigid-body polygon rotation math
+  // 10. 12-Tone Pitch Class Circle rigid-body polygon rotation math
   const { computeModeRotation } = await import("../js/circle.js");
   const majorPcs = [0, 2, 4, 5, 7, 9, 11];
   const rotCCW = computeModeRotation(majorPcs, -1); // ⟲ Left / CCW -> Dorian (-60°)
@@ -1227,7 +1227,65 @@ async function testV3Modules() {
   assert.ok(mergedBadgeHelp && mergedBadgeHelp.title === "Geometric Mastery Badge", "Must match curated .badge-card entry");
   assert.equal(mergedBadgeHelp.detail, "Japanese — Silver Studio Badge (16× reps, 100% best acc).", "Must combine item-specific native title detail into the same single Help Card");
 
-  console.log(`✓ Dhwani v3 module tests passed (${theoryDrills.length} theory drills, Grand Staff sheet-paper notation, 5 geometric badge types & pedagogy tiers, 1:1 Cascade-Key geometry, Both-Hands L1/L2 x R1/R2 octave switching, Live Chord & Scale Auto-Switch detection, Session State Persistence, Keylight Optical Cascade, 3D Cylindrical Tonnetz + Isosceles/Compass, 12-Tone Circle Polygon Rotation Animation, Hydrangea Palettes & MIDI Port Persistence, Unified Hover Help Inspector, Step Cards Demo/Loop Live Sync, Pressed vs Target Key Colors)`);
+  // 16. Indian Sargam alongside Solfège & Per-Key Collectible Mastery Badges (#148)
+  const { SARGAM, SOLFEGE } = await import("../js/state.js");
+  assert.equal(SARGAM.length, 12, "SARGAM must define all 12 chromatic svaras");
+  assert.deepEqual(SARGAM, ["Sa", "re", "Re", "ga", "Ga", "Ma", "Ma♯", "Pa", "dha", "Dha", "ni", "Ni"]);
+  assert.equal(SOLFEGE.length, 12);
+  const { describeNoteTheory: describeTheory148 } = await import("../js/notation.js");
+  const eInC = describeTheory148(64, 0);
+  assert.equal(eInC.solfege, "Mi");
+  assert.equal(eInC.sargam, "Ga");
+  const dInD = describeTheory148(62, 2);
+  assert.equal(dInD.solfege, "Do");
+  assert.equal(dInD.sargam, "Sa");
+  const gsInD = describeTheory148(68, 2); // 6 semitones above D -> Tivra Ma (Ma♯)
+  assert.equal(gsInD.sargam, "Ma♯");
+
+  const { getProgressStatsForItem, formatBadgeKeyName, isKeyedBadgeType } = await import("../js/badges.js");
+  assert.equal(isKeyedBadgeType("scale"), true);
+  assert.equal(isKeyedBadgeType("chord"), true);
+  assert.equal(isKeyedBadgeType("arpeggio"), true);
+  assert.equal(isKeyedBadgeType("song"), false);
+  assert.equal(isKeyedBadgeType("theory"), false);
+  assert.equal(formatBadgeKeyName(2), "D");
+  assert.equal(formatBadgeKeyName(9), "A");
+
+  const multiKeyProgress = {
+    records: {
+      "scale:harmonic_minor:2": { key: "scale:harmonic_minor:2", root: 2, count: 86, lastAcc: 98, bestAcc: 99, bestBpm: 92 },
+      "scale:harmonic_minor:9": { key: "scale:harmonic_minor:9", root: 9, count: 12, lastAcc: 94, bestAcc: 95, bestBpm: 80 }
+    }
+  };
+  const dHarmStats = getProgressStatsForItem(multiKeyProgress, "scale", "harmonic_minor", 2);
+  const aHarmStats = getProgressStatsForItem(multiKeyProgress, "scale", "harmonic_minor", 9);
+  const cHarmStats = getProgressStatsForItem(multiKeyProgress, "scale", "harmonic_minor", 0);
+  assert.equal(dHarmStats.reps, 86, "D Harmonic Minor must isolate strictly to root=2");
+  assert.equal(aHarmStats.reps, 12, "A Harmonic Minor must isolate strictly to root=9");
+  assert.equal(cHarmStats.reps, 0, "Unpracticed C Harmonic Minor (root=0) must remain 0 reps");
+
+  const mockKeyedLib = {
+    scales: [{ id: "harmonic_minor", name: "Harmonic Minor", pcs: [0, 2, 3, 5, 7, 8, 11] }],
+    chords: [{ id: "maj", name: "Major Triad", intervals: [0, 4, 7] }],
+    arpeggios: [{ id: "triad_1oct", name: "1-Octave Triad", degrees: [0, 2, 4, 7] }],
+    pieces: [{ id: "ode_to_joy", name: "Ode to Joy", events: [{ midi: 64, hand: "rh" }] }],
+    theoryDrills: [theoryDrills[0]]
+  };
+  const allKeysCat = buildBadgeCaseCatalog(mockKeyedLib, multiKeyProgress, { keyFilter: "all", defaultRoot: 0 });
+  const dBadge = allKeysCat.entries.find(e => e.id === "harmonic_minor" && e.root === 2);
+  const aBadge = allKeysCat.entries.find(e => e.id === "harmonic_minor" && e.root === 9);
+  assert.ok(dBadge && dBadge.name === "D Harmonic Minor" && dBadge.tierId === "prism", "All-keys badge case must show D Harmonic Minor (Prism Holo)");
+  assert.ok(aBadge && aBadge.name === "A Harmonic Minor" && aBadge.tierId === "silver", "All-keys badge case must separately show A Harmonic Minor (Silver)");
+  assert.equal(allKeysCat.unlockedCount, 2);
+  assert.equal(allKeysCat.totalPossibleCount, 38, "3 keyed items * 12 keys + 2 unkeyed = 38 total possible badges");
+
+  const dOnlyCat = buildBadgeCaseCatalog(mockKeyedLib, multiKeyProgress, { keyFilter: 2, defaultRoot: 0 });
+  assert.equal(dOnlyCat.totalCount, 5, "Filtering to Key of D shows 1 entry per exercise in Key of D");
+  assert.equal(dOnlyCat.unlockedCount, 1, "Only D Harmonic Minor is unlocked in Key of D");
+  assert.equal(dOnlyCat.entries[0].name, "D Harmonic Minor");
+  assert.equal(dOnlyCat.entries[0].keyLabel, "D");
+
+  console.log(`✓ Dhwani v3 module tests passed (${theoryDrills.length} theory drills, Grand Staff sheet-paper notation, 5 geometric badge types & per-key mastery tiers, 1:1 Cascade-Key geometry, Both-Hands L1/L2 x R1/R2 octave switching, Live Chord & Scale Auto-Switch detection, Session State Persistence, Keylight Optical Cascade, 3D Cylindrical Tonnetz + Isosceles/Compass, 12-Tone Pitch Class Circle Rotation Animation, Sargam + Solfège, Hydrangea Palettes & MIDI Port Persistence, Unified Hover Help Inspector, Step Cards Demo/Loop Live Sync, Pressed vs Target Key Colors)`);
 }
 
 testSyntaxAndStaticIntegrity();

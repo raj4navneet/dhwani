@@ -1,5 +1,5 @@
 import {
-  state, NOTE_SHARP, NOTE_FLAT, SOLFEGE, DEGREES,
+  state, NOTE_SHARP, NOTE_FLAT, SOLFEGE, SARGAM, DEGREES,
   getScaleMeta, getActiveRelPcs, getPitchColor
 } from "./state.js";
 
@@ -467,6 +467,7 @@ export function findMatchingTonnetzTriangles(lattice, pitchClassSet) {
 function getTonnetzNodeLabel(pc, useFlats) {
   const rel = (pc - state.root + 12) % 12;
   if (state.labelMode === "solfege") return SOLFEGE[rel];
+  if (state.labelMode === "sargam") return SARGAM[rel];
   if (state.labelMode === "degrees") return DEGREES[rel];
   if (state.labelMode === "semitones") return String(rel);
   return (useFlats ? NOTE_FLAT : NOTE_SHARP)[pc];

@@ -46,7 +46,8 @@ import {
   notifyCascadeNoteOn, notifyCascadeNoteOff, refreshCascadeTheme
 } from "./tutor.js";
 import {
-  renderBadgeSvg, buildBadgeCaseCatalog, getProgressStatsForItem, BADGE_TIERS
+  renderBadgeSvg, buildBadgeCaseCatalog, getProgressStatsForItem,
+  formatBadgeKeyName, isKeyedBadgeType, BADGE_TIERS
 } from "./badges.js";
 import { hydrateWikipediaBox } from "./wikipedia.js";
 import { humanizeNote, humanizeSingleTouch, HUMANIZE_PRESETS } from "./humanize.js";
@@ -1300,10 +1301,12 @@ function renderLibrary() {
       row.setAttribute("role", "button");
       row.setAttribute("tabindex", "0");
 
-      const badgeStats = getProgressStatsForItem(state.progress, state.libType, it.id);
+      const libBadgeRoot = isKeyedBadgeType(state.libType) ? state.root : null;
+      const badgeStats = getProgressStatsForItem(state.progress, state.libType, it.id, libBadgeRoot);
       const totalForItem = badgeStats.totalReps;
+      const libKeyPrefix = libBadgeRoot !== null ? `${formatBadgeKeyName(libBadgeRoot, Boolean(it.useFlats))} ` : "";
       const miniBadgeHtml = badgeStats.earned
-        ? `<span class="lib-mini-badge" title="${escapeHtml(`${badgeStats.earned.label} ${badgeStats.earned.title} (${totalForItem}× reps)`)}">${renderBadgeSvg(state.libType, it, badgeStats.earned, 26)}</span>`
+        ? `<span class="lib-mini-badge" title="${escapeHtml(`${libKeyPrefix}${it.name} — ${badgeStats.earned.label} ${badgeStats.earned.title} (${totalForItem}× reps)`)}">${renderBadgeSvg(state.libType, it, badgeStats.earned, 26)}</span>`
         : "";
 
       const chordSymHtml = state.libType === "chord"
@@ -1381,7 +1384,7 @@ function renderLibrary() {
   });
 }
 
-function openPracticeForCatalogItem(type, id) {
+function openPracticeForCatalogItem(type, id, root = null) {
   if (type === "song") {
     state.pieceId = id;
     setPracticeMode("song");
@@ -1391,6 +1394,12 @@ function openPracticeForCatalogItem(type, id) {
     state.theoryDrillId = id;
     setPracticeMode("theory");
     return;
+  }
+  if (root !== null && root !== undefined && Number.isFinite(Number(root))) {
+    const r = ((parseInt(root, 10) || 0) % 12 + 12) % 12;
+    state.root = r;
+    const selRoot = document.getElementById("selRoot");
+    if (selRoot) selRoot.value = String(r);
   }
   setPracticeMode(type);
   if (type === "scale") {
@@ -1412,11 +1421,11 @@ function openPracticeForCatalogItem(type, id) {
 let badgeUnlockTimer = null;
 
 function getCurrentBadgeContext() {
-  if (state.practiceMode === "song") return { type: "song", id: state.pieceId, item: getPieceMeta(state.pieceId) };
-  if (state.practiceMode === "theory") return { type: "theory", id: state.theoryDrillId, item: getTheoryDrillMeta(state.theoryDrillId) };
-  if (state.practiceMode === "chord") return { type: "chord", id: state.chordAId, item: getChordMeta(state.chordAId) };
-  if (state.practiceMode === "arpeggio") return { type: "arpeggio", id: state.arpId, item: getArpMeta(state.arpId) };
-  return { type: "scale", id: state.scaleAId, item: getScaleMeta(state.scaleAId) };
+  if (state.practiceMode === "song") return { type: "song", id: state.pieceId, root: null, item: getPieceMeta(state.pieceId) };
+  if (state.practiceMode === "theory") return { type: "theory", id: state.theoryDrillId, root: null, item: getTheoryDrillMeta(state.theoryDrillId) };
+  if (state.practiceMode === "chord") return { type: "chord", id: state.chordAId, root: state.root, item: getChordMeta(state.chordAId) };
+  if (state.practiceMode === "arpeggio") return { type: "arpeggio", id: state.arpId, root: state.root, item: getArpMeta(state.arpId) };
+  return { type: "scale", id: state.scaleAId, root: state.root, item: getScaleMeta(state.scaleAId) };
 }
 
 function renderLearnBadgePill() {
@@ -1428,15 +1437,17 @@ function renderLearnBadgePill() {
     return;
   }
   pill.style.display = "inline-flex";
-  const stats = getProgressStatsForItem(state.progress, ctx.type, ctx.id);
+  const stats = getProgressStatsForItem(state.progress, ctx.type, ctx.id, ctx.root);
   const svg = renderBadgeSvg(ctx.type, ctx.item, stats.earned, 24);
+  const keyTag = ctx.root !== null ? formatBadgeKeyName(ctx.root, Boolean(ctx.item?.useFlats)) : "";
+  const fullLabel = keyTag ? `${keyTag} ${ctx.item.name}` : ctx.item.name;
   if (stats.earned) {
-    pill.innerHTML = `${svg}<span>${escapeHtml(stats.earned.label)}</span>`;
-    pill.title = `${stats.earned.label} ${stats.earned.title} (${stats.reps}× reps) — ${stats.earned.pedagogy} Click to open Badge Case.`;
+    pill.innerHTML = `${svg}<span>${keyTag ? `${escapeHtml(keyTag)} · ` : ""}${escapeHtml(stats.earned.label)}</span>`;
+    pill.title = `${fullLabel} — ${stats.earned.label} ${stats.earned.title} (${stats.reps}× reps) — ${stats.earned.pedagogy} Click to open Badge Case.`;
   } else {
     const rem = Math.max(1, (stats.nextTier?.minReps || 5) - stats.reps);
-    pill.innerHTML = `${svg}<span>${stats.reps}/${stats.nextTier?.minReps || 5} → Bronze</span>`;
-    pill.title = `${rem} more rep${rem === 1 ? "" : "s"} at ≥85% accuracy to forge the Bronze Penny Badge (Rule of 5). Click to open Badge Case.`;
+    pill.innerHTML = `${svg}<span>${keyTag ? `${escapeHtml(keyTag)} · ` : ""}${stats.reps}/${stats.nextTier?.minReps || 5} → Bronze</span>`;
+    pill.title = `${fullLabel} — ${rem} more rep${rem === 1 ? "" : "s"} at ≥85% accuracy to forge the Bronze Penny Badge (Rule of 5). Click to open Badge Case.`;
   }
 }
 
@@ -1472,9 +1483,18 @@ function renderBadgeCase() {
   const summary = document.getElementById("badgeSummaryPill");
   if (!grid) return;
 
-  const catalog = buildBadgeCaseCatalog(library, state.progress);
+  const keyFilter = state.badgeKeyFilter ?? "all";
+  const catalog = buildBadgeCaseCatalog(library, state.progress, {
+    keyFilter,
+    defaultRoot: state.root
+  });
   if (summary) {
-    summary.textContent = `${catalog.unlockedCount} / ${catalog.totalCount} Badges`;
+    if (keyFilter === "all") {
+      summary.textContent = `${catalog.totalUnlockedAllKeys} / ${catalog.totalPossibleCount.toLocaleString()} Badges (12 Keys)`;
+    } else {
+      const kName = formatBadgeKeyName(keyFilter, false);
+      summary.textContent = `${catalog.unlockedCount} / ${catalog.totalCount} in Key of ${kName}`;
+    }
   }
 
   const filter = state.badgeFilter || "all";
@@ -1486,6 +1506,9 @@ function renderBadgeCase() {
   entries.forEach(entry => {
     const card = document.createElement("div");
     card.className = `badge-card tier-${entry.tierId}` + (entry.earned ? "" : " is-locked");
+    card.dataset.btype = entry.type;
+    card.dataset.bid = entry.id;
+    if (entry.root !== null && entry.root !== undefined) card.dataset.broot = String(entry.root);
     card.setAttribute("role", "button");
     card.setAttribute("tabindex", "0");
     card.title = entry.earned
@@ -1498,11 +1521,14 @@ function renderBadgeCase() {
     const progText = entry.nextTier
       ? `${entry.reps}/${entry.nextTier.minReps} → ${entry.nextTier.label}`
       : `${entry.reps}× Max Virtuoso`;
+    const metaTagHtml = entry.keyLabel
+      ? `<span class="badge-key-chip">Key of ${escapeHtml(entry.keyLabel)}</span><span>${escapeHtml(entry.type)}</span>`
+      : `<span>${escapeHtml(entry.type)}</span>`;
 
     card.innerHTML = `
       <div class="badge-art">${renderBadgeSvg(entry.type, entry.item, entry.earned, 66)}</div>
       <div class="badge-name">${escapeHtml(entry.name)}</div>
-      <div class="badge-type-tag">${escapeHtml(entry.type)}</div>
+      <div class="badge-type-tag">${metaTagHtml}</div>
       <span class="badge-tier-pill tier-${entry.tierId}">${escapeHtml(tierLabel)}</span>
       <div class="badge-progress-wrap">
         <div class="badge-progress-bar"><div class="badge-progress-fill" style="width:${entry.progressPct}%"></div></div>
@@ -1511,7 +1537,7 @@ function renderBadgeCase() {
     `;
 
     const launch = () => {
-      openPracticeForCatalogItem(entry.type, entry.id);
+      openPracticeForCatalogItem(entry.type, entry.id, entry.root);
       switchView("practice");
       showToast(`Practicing for ${entry.name} Badge`);
     };
@@ -2282,6 +2308,17 @@ function wireEvents() {
     document.querySelectorAll("#badgeFilterSeg .seg-btn").forEach(x =>
       x.classList.toggle("active", x.dataset.bfilter === state.badgeFilter)
     );
+    renderBadgeCase();
+  }));
+
+  document.querySelectorAll("#badgeKeyFilterSeg .seg-btn").forEach(b => b.addEventListener("click", () => {
+    const raw = b.dataset.bkey;
+    state.badgeKeyFilter = raw === "all" ? "all" : (parseInt(raw, 10) || 0);
+    document.querySelectorAll("#badgeKeyFilterSeg .seg-btn").forEach(x => {
+      const xr = x.dataset.bkey;
+      const isMatch = state.badgeKeyFilter === "all" ? xr === "all" : String(state.badgeKeyFilter) === xr;
+      x.classList.toggle("active", isMatch);
+    });
     renderBadgeCase();
   }));
 

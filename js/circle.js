@@ -1,5 +1,5 @@
 import {
-  state, NOTE_SHARP, NOTE_FLAT, SOLFEGE, DEGREES, CHINESE_PENT,
+  state, NOTE_SHARP, NOTE_FLAT, SOLFEGE, SARGAM, DEGREES, CHINESE_PENT,
   getScaleMeta, getActiveRelPcs, getPitchColor
 } from "./state.js";
 
@@ -157,6 +157,7 @@ function getNodeLabel(relPc) {
     if (state.practiceMode === "scale" && meta.chinese && CHINESE_PENT[relPc]) return CHINESE_PENT[relPc].split(" ")[0];
     return SOLFEGE[relPc];
   }
+  if (state.labelMode === "sargam") return SARGAM[relPc];
   if (state.labelMode === "degrees") return DEGREES[relPc];
   if (state.labelMode === "semitones") return String(relPc);
   return (meta.useFlats ? NOTE_FLAT : NOTE_SHARP)[absPc];

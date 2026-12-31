@@ -1,6 +1,7 @@
 export const NOTE_SHARP = ["C","C♯","D","D♯","E","F","F♯","G","G♯","A","A♯","B"];
 export const NOTE_FLAT  = ["C","D♭","D","E♭","E","F","G♭","G","A♭","A","B♭","B"];
 export const SOLFEGE    = ["Do","Re♭","Re","Mi♭","Mi","Fa","Fa♯","Sol","La♭","La","Si♭","Si"];
+export const SARGAM     = ["Sa","re","Re","ga","Ga","Ma","Ma♯","Pa","dha","Dha","ni","Ni"];
 export const DEGREES    = ["1","♭2","2","♭3","3","4","♯4","5","♭6","6","♭7","7"];
 export const CHINESE_PENT = { 0: "Gōng 宫", 2: "Shāng 商", 4: "Jué 角", 7: "Zhǐ 徵", 9: "Yǔ 羽" };
 export const BLACK_PCS  = new Set([1, 3, 6, 8, 10]);
@@ -51,6 +52,7 @@ export const state = {
   lessonLocked: false,     // false = Auto Lesson Switch active; true = Lock current scale/chord/arpeggio/song/theory
   circleCollapsed: false,
   badgeFilter: "all",      // "all" | "scale" | "chord" | "arpeggio" | "song" | "theory"
+  badgeKeyFilter: "all",   // "all" | 0..11 (specific tonic key)
   compareOpen: false,
   spiderMode: false,
   scaleBId: "dorian",
