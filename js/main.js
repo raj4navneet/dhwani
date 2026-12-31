@@ -39,7 +39,7 @@ import {
 } from "./tonnetz.js";
 import {
   initTutorCallbacks, detectLiveChord, detectChordMatch, detectScaleMatch, getCurrentItemDisplayName,
-  buildTutorSteps, resetTutorRun, renderTutorStage, renderStaffStage, updateTheoryHud,
+  buildTutorSteps, resetTutorRun, renderTutorStage, renderStaffStage, syncStepRibbonPlayingState, updateTheoryHud,
   renderTutorHeaderStats, applyKeyFingersAndTarget,
   evaluateTutorInput, notifyTutorNoteOff, notifyTutorSustainRelease, completeTutorRun, toggleMetronome, playDemo,
   stopDemoPlayback, toggleMelodyLoop, stopMelodyLoop, initProgressScrubber, handDetector,
@@ -1008,6 +1008,8 @@ function renderPlayingState() {
   updateTheoryHud();
   if (state.notationView === "staff") {
     renderStaffStage();
+  } else if (state.notationView === "steps") {
+    syncStepRibbonPlayingState();
   }
 }
 

@@ -1137,7 +1137,72 @@ async function testV3Modules() {
   const resolvedFallback = resolveHelpEntry(mockFallbackBtn);
   assert.ok(resolvedFallback && resolvedFallback.body === "Performs a custom studio action", "Fallback must resolve native title attribute for any control");
 
-  console.log(`✓ Dhwani v3 module tests passed (${theoryDrills.length} theory drills, Grand Staff notation, 5 geometric badge types & pedagogy tiers, 1:1 Cascade-Key geometry, Both-Hands L1/L2 x R1/R2 octave switching, Live Chord & Scale Auto-Switch detection, Session State Persistence, Keylight Optical Cascade, 3D Cylindrical Tonnetz + Isosceles/Compass, 12-Tone Circle Polygon Rotation Animation, Hydrangea Palettes & MIDI Port Persistence, Interactive Hover Help Inspector)`);
+  // 14. Non-Sliding Sheet-Paper Grand Staff (Scale Reuse & Multi-Line Stacked Systems) + Step Cards Demo/Loop Sync
+  const { computeStaffLayout } = await import("../js/notation.js");
+  // Palindromic D Major scale (15 steps: D4..D5..D4) -> must reuse 8 static notes on 1 line with zero sliding
+  const dMajMidis = [62, 64, 66, 67, 69, 71, 73, 74, 73, 71, 69, 67, 66, 64, 62];
+  const dMajSteps = dMajMidis.map((m, idx) => ({ notes: [m], label: `N${idx}`, fingers: [{ midi: m, f: 1, hand: "rh" }] }));
+  const staffAsc = computeStaffLayout(dMajSteps, 2, "scale");
+  assert.equal(staffAsc.mode, "reuse", "Palindromic scale must use static bounce-back note reuse (zero sliding)");
+  assert.equal(staffAsc.systems.length, 1, "Palindromic scale must fit on 1 static staff line");
+  assert.equal(staffAsc.systems[0].length, 8, "8 unique ascending scale steps displayed statically");
+  assert.equal(staffAsc.activeColIdx, 2);
+  assert.equal(staffAsc.isDescending, false);
+  const staffDesc = computeStaffLayout(dMajSteps, 9, "scale"); // 9 -> B4 (col 5 descending)
+  assert.equal(staffDesc.mode, "reuse");
+  assert.equal(staffDesc.systems[0].length, 8, "Descending pass must keep exact same 8 printed notes (never slides)");
+  assert.equal(staffDesc.activeColIdx, 5, "Step 9 of 15-step scale must highlight col 5 going back left");
+  assert.equal(staffDesc.isDescending, true);
+
+  // 20-step Song -> must stack into 3 vertical sheet-paper Grand Staff lines (8 + 8 + 4), never slide horizontally
+  const song20Steps = Array.from({ length: 20 }, (_, i) => ({ notes: [60 + (i % 8)], label: `S${i}` }));
+  const songLine1 = computeStaffLayout(song20Steps, 3, "song");
+  assert.equal(songLine1.mode, "sheet", "Songs must use stacked vertical sheet-paper systems");
+  assert.equal(songLine1.systems.length, 3, "20 steps at 8/line must produce 3 vertical Grand Staff lines");
+  assert.deepEqual(songLine1.systems.map(s => s.length), [8, 8, 4]);
+  assert.equal(songLine1.activeSystemIdx, 0);
+  assert.equal(songLine1.activeColIdx, 3);
+  const songLine2 = computeStaffLayout(song20Steps, 10, "song");
+  assert.equal(songLine2.activeSystemIdx, 1, "Step 10 must move highlight down to vertical Line 2 without sliding Line 1");
+  assert.equal(songLine2.activeColIdx, 2);
+
+  // Step Cards Demo/Loop playing-note highlight sync
+  const { syncStepRibbonPlayingState } = await import("../js/tutor.js");
+  const { state: appState } = await import("../js/state.js");
+  const prevView = appState.notationView;
+  const prevLoop = appState.loopRunning;
+  const prevPlaying = new Set(appState.playingMidiNotes);
+  const makeMockTile = (midis, pcs) => {
+    const cls = new Set(["step-tile"]);
+    return {
+      dataset: { midis: midis.join(","), pcs: pcs.join(",") },
+      classList: {
+        toggle: (name, on) => (on ? cls.add(name) : cls.delete(name)),
+        contains: name => cls.has(name)
+      }
+    };
+  };
+  const tileD4 = makeMockTile([62], [2]);
+  const tileE4 = makeMockTile([64], [4]);
+  const mockRibbon = { querySelectorAll: () => [tileD4, tileE4] };
+  appState.notationView = "steps";
+  appState.loopRunning = true;
+  appState.playingMidiNotes.clear();
+  appState.playingMidiNotes.add(64); // Exact E4
+  syncStepRibbonPlayingState(mockRibbon);
+  assert.equal(tileD4.classList.contains("is-sounding"), false);
+  assert.equal(tileE4.classList.contains("is-sounding"), true, "Exact MIDI match during Demo/Loop must highlight Step Card");
+  appState.playingMidiNotes.clear();
+  appState.playingMidiNotes.add(50); // Lower-octave D3 during Melody Loop -> falls back to pitch class D
+  syncStepRibbonPlayingState(mockRibbon);
+  assert.equal(tileD4.classList.contains("is-sounding"), true, "Pitch-class fallback during Melody Loop must highlight matching Step Card");
+  assert.equal(tileE4.classList.contains("is-sounding"), false);
+  appState.playingMidiNotes.clear();
+  prevPlaying.forEach(m => appState.playingMidiNotes.add(m));
+  appState.notationView = prevView;
+  appState.loopRunning = prevLoop;
+
+  console.log(`✓ Dhwani v3 module tests passed (${theoryDrills.length} theory drills, Grand Staff sheet-paper notation, 5 geometric badge types & pedagogy tiers, 1:1 Cascade-Key geometry, Both-Hands L1/L2 x R1/R2 octave switching, Live Chord & Scale Auto-Switch detection, Session State Persistence, Keylight Optical Cascade, 3D Cylindrical Tonnetz + Isosceles/Compass, 12-Tone Circle Polygon Rotation Animation, Hydrangea Palettes & MIDI Port Persistence, Interactive Hover Help Inspector, Step Cards Demo/Loop Live Sync)`);
 }
 
 testSyntaxAndStaticIntegrity();

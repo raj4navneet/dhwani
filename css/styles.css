@@ -627,6 +627,7 @@ html[data-fluid-bg="off"] .card {
   padding: 13px;
 }
 .viz-panel {
+  flex: 0 0 auto;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -703,23 +704,23 @@ button.viz-collapse-btn:hover .card-title {
 }
 .viz-select {
   height: 26px;
-  padding: 0 22px 0 9px;
+  padding: 0 18px 0 8px;
   border-radius: 999px;
-  font-size: 0.69rem;
+  font-size: 0.68rem;
   font-weight: 700;
   background: var(--surface-2);
   border: 1px solid var(--border-strong);
   color: var(--ivory);
   width: auto;
-  min-width: 78px;
-  max-width: 92px;
+  min-width: 70px;
+  max-width: 82px;
   flex-shrink: 0;
 }
 .viz-toolbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 6px;
   flex-wrap: nowrap;
   padding-top: 2px;
 }
@@ -727,7 +728,7 @@ button.viz-collapse-btn:hover .card-title {
 .viz-controls-right {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
 }
 .viz-controls-right {
   margin-left: auto;
@@ -737,8 +738,8 @@ button.viz-mini-btn {
   align-items: center;
   justify-content: center;
   height: 26px;
-  min-width: 28px;
-  padding: 0 8px;
+  min-width: 26px;
+  padding: 0 7px;
   font-size: 0.74rem;
   line-height: 1;
 }
@@ -748,8 +749,8 @@ button.viz-pill-btn {
   justify-content: center;
   gap: 4px;
   height: 26px;
-  padding: 0 10px;
-  font-size: 0.70rem;
+  padding: 0 8px;
+  font-size: 0.69rem;
   font-weight: 700;
   line-height: 1;
   white-space: nowrap;
@@ -772,7 +773,7 @@ button.viz-pill-btn {
 .circle-title span { font-size: 0.71rem; color: var(--muted); }
 
 .tonnetz-section {
-  flex: 0 1 auto;
+  flex: 0 0 auto;
 }
 .tonnetz-axes {
   font-family: var(--mono);
@@ -810,7 +811,8 @@ button.tonnetz-lock-btn .lock-svg {
 }
 .tonnetz-stage {
   position: relative;
-  flex: 0 1 auto;
+  flex: 0 0 auto;
+  width: 100%;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -819,7 +821,8 @@ button.tonnetz-lock-btn .lock-svg {
 .tonnetz-svg {
   width: 100%;
   max-width: 300px;
-  min-height: 240px;
+  aspect-ratio: 284 / 348;
+  min-height: 0;
   max-height: 360px;
   height: auto;
   display: block;
@@ -1014,13 +1017,25 @@ button.tonnetz-compass-readout:hover .tc-heading {
   background: linear-gradient(180deg, rgba(250, 248, 244, 0.05) 0%, rgba(250, 248, 244, 0.02) 100%);
   border: 1px solid var(--border);
   padding: 8px 12px;
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.staff-stage.is-multiline {
+  align-items: flex-start;
+  max-height: clamp(230px, 38vh, 420px);
+  padding: 10px 12px;
 }
 .staff-svg {
   width: 100%;
   height: 100%;
   max-height: 310px;
   display: block;
+}
+.staff-stage.is-multiline .staff-svg {
+  height: auto;
+  max-height: none;
+  flex-shrink: 0;
 }
 
 /* ---- FLUSH 1:1 UNIFIED ROLI CASCADE + ILLUMINATED KEYBOARD ---- */
@@ -1387,6 +1402,20 @@ button.tonnetz-compass-readout:hover .tc-heading {
 .step-tile.current.is-desc {
   border-color: var(--cyan);
   box-shadow: 0 0 22px rgba(0, 194, 255, 0.45);
+}
+.step-tile.is-sounding {
+  background: color-mix(in srgb, var(--tile-color, var(--cyan)) 34%, var(--surface-2));
+  border-color: var(--tile-color, var(--ivory));
+  box-shadow: 0 0 24px color-mix(in srgb, var(--tile-color, var(--cyan)) 68%, transparent), inset 0 0 0 1px rgba(255, 255, 255, 0.45);
+  transform: translateY(-6px) scale(1.06);
+  opacity: 1;
+  z-index: 4;
+}
+.step-tile.is-sounding .st-bar {
+  box-shadow: 0 0 14px var(--tile-color, var(--ivory));
+}
+.step-tile.is-sounding .st-note {
+  color: var(--ivory);
 }
 .step-tile.done-asc {
   background: rgba(0, 194, 255, 0.08);
@@ -3076,7 +3105,11 @@ html[data-color-mode="light"] .pc-bar.root { background: var(--ivory); }
   .circle-card,
   .unified-stage {
     padding: 11px 13px;
+    height: 100%;
     min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    scrollbar-width: thin;
   }
   #circleSvg {
     max-width: min(290px, 34vh);

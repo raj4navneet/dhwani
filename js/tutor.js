@@ -66,6 +66,7 @@ export function stopDemoPlayback() {
     btn.classList.remove("btn-active");
     btn.textContent = "♪ Demo";
   }
+  syncStepRibbonPlayingState();
 }
 
 /**
@@ -622,6 +623,7 @@ export function renderStaffStage() {
   renderGrandStaff(svg, {
     steps: state.tutorSteps,
     currentIdx: state.tutorIdx,
+    practiceMode: state.practiceMode,
     playingMidis: state.playingMidiNotes,
     root: state.root,
     scaleId: state.scaleAId,
@@ -790,6 +792,49 @@ export function buildCompactStepCards(steps, practiceMode, tutorIdx) {
   }));
 }
 
+function tileMatchesPlayingNotes(tileMidis, tilePcs, playingSet, allowPcFallback = false) {
+  if (!playingSet || playingSet.size === 0) return false;
+  if (tileMidis.some(m => playingSet.has(m))) return true;
+  if (allowPcFallback) {
+    for (const m of playingSet) {
+      if (tilePcs.includes(((m % 12) + 12) % 12)) return true;
+    }
+  }
+  return false;
+}
+
+export function syncStepRibbonPlayingState(ribbon = (typeof document !== "undefined" ? document.getElementById("stepRibbon") : null)) {
+  if (!ribbon || state.notationView !== "steps") return;
+  const playing = state.playingMidiNotes;
+  const tiles = ribbon.querySelectorAll(".step-tile");
+  if (!tiles.length) return;
+
+  // First try exact MIDI matches; during Melody Loop (which may play lower-octave leading tones),
+  // fall back to pitch-class match if no tile matched the exact MIDI octave.
+  let anyExact = false;
+  const parsed = [...tiles].map(tile => {
+    const midis = (tile.dataset.midis || "").split(",").filter(Boolean).map(n => parseInt(n, 10));
+    const pcs = (tile.dataset.pcs || "").split(",").filter(Boolean).map(n => parseInt(n, 10));
+    const exact = tileMatchesPlayingNotes(midis, pcs, playing, false);
+    if (exact) anyExact = true;
+    return { tile, midis, pcs, exact };
+  });
+
+  const usePcFallback = !anyExact && playing.size > 0 && (state.loopRunning || state.keyCount === 24);
+  parsed.forEach(({ tile, midis, pcs, exact }) => {
+    const sounding = exact || (usePcFallback && tileMatchesPlayingNotes(midis, pcs, playing, true));
+    tile.classList.toggle("is-sounding", sounding);
+  });
+}
+
+function syncPlaybackNotationViews() {
+  if (state.notationView === "steps") {
+    renderStepRibbon();
+  } else if (state.notationView === "staff") {
+    renderStaffStage();
+  }
+}
+
 export function renderStepRibbon(ribbon = document.getElementById("stepRibbon")) {
   if (!ribbon) return;
   ribbon.innerHTML = "";
@@ -807,6 +852,7 @@ export function renderStepRibbon(ribbon = document.getElementById("stepRibbon"))
     const pc = ((primaryMidi % 12) + 12) % 12;
     const tileCol = getPitchColor(pc);
     const liftPx = Math.round(((primaryMidi - minMidi) / span) * 40);
+    const uniquePcs = [...new Set(st.notes.map(m => ((m % 12) + 12) % 12))];
 
     const div = document.createElement("div");
     div.className = "step-tile" +
@@ -815,6 +861,8 @@ export function renderStepRibbon(ribbon = document.getElementById("stepRibbon"))
       (card.status === "done-asc" ? " done-asc" : "") +
       (card.isDescending ? " is-desc" : "");
     div.dataset.idx = String(card.stepIdx);
+    div.dataset.midis = st.notes.join(",");
+    div.dataset.pcs = uniquePcs.join(",");
     div.style.setProperty("--tile-color", tileCol);
     div.style.marginBottom = `${liftPx}px`;
 
@@ -839,6 +887,8 @@ export function renderStepRibbon(ribbon = document.getElementById("stepRibbon"))
     });
     ribbon.appendChild(div);
   });
+
+  syncStepRibbonPlayingState(ribbon);
 }
 
 export function computeStepIndexFromRatio(ratio, totalSteps) {
@@ -1609,10 +1659,11 @@ export function playDemo() {
       const relBeats = Math.max(0, (st.beat ?? 0) - baseBeat);
       const startMs = Math.round(relBeats * msPerBeat);
 
-      // Sync active step, progress bar, and target keys as each beat arrives
+      // Sync active step, progress bar, Step Cards/Staff, and target keys as each beat arrives
       const syncTimer = setTimeout(() => {
         if (!demoPlaying) return;
         state.tutorIdx = sIdx;
+        syncPlaybackNotationViews();
         renderTutorHeaderStats();
         applyKeyFingersAndTarget();
         updateTutorPrompt();
@@ -1656,7 +1707,7 @@ export function playDemo() {
     return;
   }
 
-  // Humanized Demo + synchronized Cascade gliding for Scales, Chords & Arpeggios
+  // Humanized Demo + synchronized Cascade/Step Cards/Staff gliding for Scales, Chords & Arpeggios
   const stepMs = Math.round(msPerBeat * (state.practiceMode === "chord" ? 1.15 : 0.55));
   const total = state.tutorSteps.length;
   let maxEndMs = 0;
@@ -1672,6 +1723,7 @@ export function playDemo() {
       if (!demoPlaying) return;
       state.tutorIdx = idx;
       cascadeEngine.setPlaybackStep(idx);
+      syncPlaybackNotationViews();
       renderTutorHeaderStats();
       applyKeyFingersAndTarget();
       updateTutorPrompt();
@@ -1730,6 +1782,7 @@ export function stopMelodyLoop() {
     btn.classList.remove("btn-active");
     btn.textContent = "∞ Loop";
   }
+  syncStepRibbonPlayingState();
 }
 
 export function toggleMelodyLoop() {
@@ -1779,6 +1832,7 @@ export function toggleMelodyLoop() {
       }
 
       state.tutorIdx = idx;
+      syncPlaybackNotationViews();
       renderTutorHeaderStats();
       applyKeyFingersAndTarget();
       updateTutorPrompt();

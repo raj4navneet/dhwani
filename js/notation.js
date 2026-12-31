@@ -225,9 +225,131 @@ function renderLedgerLines(x, diatonicStep, clef, stroke) {
   return out;
 }
 
+const STAFF_STEPS_PER_LINE = 8;
+const SYSTEM_H = 220;
+const SYSTEM_GAP = 14;
+
+/**
+ * Compute a non-sliding, real-sheet-music layout for the Grand Staff:
+ * - Palindromic scales (<= 12 ascending steps): "reuse" mode — prints the single static
+ *   ascending row once and bounces the active highlight left->right then right->left
+ *   (matching Step Cards), with zero sliding.
+ * - All other sequences (songs, arpeggios, chords, theory, longer scales): "sheet" mode —
+ *   stacks fixed vertical Grand Staff systems of `stepsPerLine` notes per line like real
+ *   printed piano sheet music, with zero horizontal sliding.
+ */
+export function computeStaffLayout(steps = [], currentIdx = 0, practiceMode = "scale", stepsPerLine = STAFF_STEPS_PER_LINE) {
+  const total = Array.isArray(steps) ? steps.length : 0;
+  if (total === 0) {
+    return {
+      mode: "sheet",
+      systems: [[]],
+      activeSystemIdx: 0,
+      activeColIdx: 0,
+      isDescending: false,
+      isTurnaround: false
+    };
+  }
+
+  const safeIdx = Math.max(0, Math.min(total - 1, Math.round(Number(currentIdx) || 0)));
+
+  // Detect palindromic scale runs (ascending root->octave then descending octave->root)
+  const ascLen = Math.floor((total + 1) / 2);
+  const isPalindromicScale = practiceMode === "scale"
+    && total >= 3
+    && total % 2 === 1
+    && ascLen <= 12
+    && steps[ascLen]
+    && steps[ascLen - 2]
+    && Array.isArray(steps[ascLen].notes)
+    && Array.isArray(steps[ascLen - 2].notes)
+    && steps[ascLen].notes.join(",") === steps[ascLen - 2].notes.join(",");
+
+  if (isPalindromicScale) {
+    const isDescending = safeIdx >= ascLen;
+    const isTurnaround = safeIdx === ascLen - 1;
+    const activeColIdx = isDescending
+      ? Math.max(0, ascLen - 2 - (safeIdx - ascLen))
+      : Math.min(ascLen - 1, safeIdx);
+
+    const slots = [];
+    for (let k = 0; k < ascLen; k++) {
+      const ascStep = steps[k];
+      const descIdx = (k === ascLen - 1) ? -1 : (ascLen + (ascLen - 2 - k));
+      const descStep = descIdx >= 0 ? steps[descIdx] : null;
+      const isCurrent = k === activeColIdx;
+      const displayStep = (isDescending && descStep) ? descStep : ascStep;
+
+      let status = "pending";
+      if (isCurrent) {
+        status = "current";
+      } else if (!isDescending && k < safeIdx) {
+        status = "done-asc";
+      } else if (isDescending && (k === ascLen - 1 || (descIdx >= 0 && descIdx < safeIdx))) {
+        status = "done";
+      } else if (isDescending) {
+        status = "done-asc";
+      }
+
+      slots.push({
+        step: displayStep,
+        stepIdx: (isDescending && descIdx >= 0) ? descIdx : k,
+        colIdx: k,
+        status,
+        isCurrent,
+        isDone: status === "done",
+        isDoneAsc: status === "done-asc",
+        isDescending: isCurrent && isDescending
+      });
+    }
+
+    return {
+      mode: "reuse",
+      systems: [slots],
+      activeSystemIdx: 0,
+      activeColIdx,
+      isDescending,
+      isTurnaround
+    };
+  }
+
+  // Real sheet-paper multi-line vertical systems (fixed columns, never slides horizontally)
+  const perLine = Math.max(4, Math.round(Number(stepsPerLine) || STAFF_STEPS_PER_LINE));
+  const systems = [];
+  for (let start = 0; start < total; start += perLine) {
+    const lineSlots = [];
+    const end = Math.min(total, start + perLine);
+    for (let idx = start; idx < end; idx++) {
+      lineSlots.push({
+        step: steps[idx],
+        stepIdx: idx,
+        colIdx: idx - start,
+        status: idx < safeIdx ? "done" : (idx === safeIdx ? "current" : "pending"),
+        isCurrent: idx === safeIdx,
+        isDone: idx < safeIdx,
+        isDoneAsc: false,
+        isDescending: false
+      });
+    }
+    systems.push(lineSlots);
+  }
+
+  return {
+    mode: "sheet",
+    systems,
+    activeSystemIdx: Math.floor(safeIdx / perLine),
+    activeColIdx: safeIdx % perLine,
+    isDescending: false,
+    isTurnaround: false
+  };
+}
+
+let lastScrolledStaffSystem = -1;
+
 export function renderGrandStaff(svgEl, {
   steps = [],
   currentIdx = 0,
+  practiceMode = "scale",
   playingMidis = new Set(),
   root = 0,
   scaleId = "ionian",
@@ -246,163 +368,223 @@ export function renderGrandStaff(svgEl, {
   const textCol = isLight ? "#181920" : "#f4f3ef";
   const mutedCol = isLight ? "#5f6270" : "#9a9ba8";
   const activeHalo = isLight ? "rgba(24, 25, 32, 0.08)" : "rgba(255, 255, 255, 0.07)";
+  const descHalo = isLight ? "rgba(0, 150, 210, 0.11)" : "rgba(0, 194, 255, 0.11)";
+  const descStroke = isLight ? "rgba(0, 145, 204, 0.42)" : "rgba(0, 194, 255, 0.42)";
+
+  const layout = computeStaffLayout(steps, currentIdx, practiceMode, STAFF_STEPS_PER_LINE);
+  const sysCount = Math.max(1, layout.systems.length);
+  const isMultiLine = sysCount > 1;
 
   const W = 760;
-  const H = 224;
+  const H = sysCount * SYSTEM_H + (sysCount - 1) * SYSTEM_GAP;
   svgEl.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  svgEl.dataset.systems = String(sysCount);
+  svgEl.dataset.layoutMode = layout.mode;
+
+  const stageParent = svgEl.closest?.(".staff-stage");
+  if (stageParent) {
+    stageParent.classList.toggle("is-multiline", isMultiLine);
+  }
 
   const keySig = getKeySignatureInfo(root, scaleId);
   const sigStartX = 76;
   const sigWidth = keySig.count * 12;
   const notesStartX = sigStartX + sigWidth + 34;
+  const availW = W - notesStartX - 38;
 
   let html = "";
 
-  // 1. Grand Staff curly brace & left vertical barline
-  html += `<line x1="28" y1="${TREBLE_TOP_Y}" x2="28" y2="${BASS_TOP_Y + 52}" stroke="${clefCol}" stroke-width="2" />`;
-  html += `<path d="M 24 ${TREBLE_TOP_Y} C 12 ${TREBLE_TOP_Y + 26}, 20 ${TREBLE_TOP_Y + 62}, 10 ${TREBLE_TOP_Y + 78} C 20 ${TREBLE_TOP_Y + 94}, 12 ${BASS_TOP_Y + 26}, 24 ${BASS_TOP_Y + 52}" fill="none" stroke="${clefCol}" stroke-width="2.2" stroke-linecap="round" />`;
+  layout.systems.forEach((lineSlots, sysIdx) => {
+    const yOff = sysIdx * (SYSTEM_H + SYSTEM_GAP);
+    const isLastSystem = sysIdx === sysCount - 1;
+    // Keep column spacing uniform across multi-line sheet systems so notes align cleanly vertically
+    const colSlots = isMultiLine ? STAFF_STEPS_PER_LINE : Math.max(1, lineSlots.length);
+    const colW = availW / colSlots;
 
-  // 2. Five Treble lines & Five Bass lines
-  for (let i = 0; i < 5; i++) {
-    const yt = TREBLE_TOP_Y + i * (STEP_Y * 2);
-    const yb = BASS_TOP_Y + i * (STEP_Y * 2);
-    html += `<line x1="28" y1="${yt}" x2="${W - 18}" y2="${yt}" stroke="${lineCol}" stroke-width="1.15" />`;
-    html += `<line x1="28" y1="${yb}" x2="${W - 18}" y2="${yb}" stroke="${lineCol}" stroke-width="1.15" />`;
-  }
-  // Right double barline
-  html += `<line x1="${W - 24}" y1="${TREBLE_TOP_Y}" x2="${W - 24}" y2="${BASS_TOP_Y + 52}" stroke="${barCol}" stroke-width="1.2" />`;
-  html += `<line x1="${W - 18}" y1="${TREBLE_TOP_Y}" x2="${W - 18}" y2="${BASS_TOP_Y + 52}" stroke="${clefCol}" stroke-width="2.8" />`;
+    html += `<g class="staff-system" data-system="${sysIdx}" transform="translate(0, ${yOff})">`;
 
-  // 3. Treble (𝄞) and Bass (𝄢) Clef glyphs
-  html += `<text x="36" y="${TREBLE_TOP_Y + 47}" font-size="60" fill="${clefCol}" font-family="'Bravura','Noto Music','Apple Symbols','Segoe UI Symbol',serif" aria-hidden="true">𝄞</text>`;
-  html += `<text x="36" y="${BASS_TOP_Y + 42}" font-size="44" fill="${clefCol}" font-family="'Bravura','Noto Music','Apple Symbols','Segoe UI Symbol',serif" aria-hidden="true">𝄢</text>`;
-
-  // 4. Key Signature sharps/flats
-  if (keySig.count > 0) {
-    const tSteps = keySig.symbol === "♯" ? SHARP_STEPS_TREBLE : FLAT_STEPS_TREBLE;
-    const bSteps = keySig.symbol === "♯" ? SHARP_STEPS_BASS : FLAT_STEPS_BASS;
-    for (let i = 0; i < keySig.count; i++) {
-      const sx = sigStartX + i * 11;
-      const yt = stepToY(tSteps[i], "treble") + 5;
-      const yb = stepToY(bSteps[i], "bass") + 5;
-      html += `<text x="${sx}" y="${yt}" font-size="16" font-weight="700" fill="${clefCol}">${keySig.symbol}</text>`;
-      html += `<text x="${sx}" y="${yb}" font-size="16" font-weight="700" fill="${clefCol}">${keySig.symbol}</text>`;
-    }
-  }
-
-  // 5. Render visible window of upcoming target steps (up to 8 steps horizontally)
-  const visibleCount = 8;
-  const winStart = Math.max(0, Math.min(Math.max(0, steps.length - visibleCount), currentIdx - 1));
-  const availW = W - notesStartX - 38;
-  const colW = availW / Math.max(1, Math.min(visibleCount, Math.max(steps.length, 1)));
-
-  for (let offset = 0; offset < visibleCount; offset++) {
-    const idx = winStart + offset;
-    if (idx >= steps.length) break;
-    const st = steps[idx];
-    const isCurrent = idx === currentIdx;
-    const isDone = idx < currentIdx;
-    const cx = notesStartX + offset * colW + colW * 0.5;
-
-    // Measure divider every 4 steps
-    if (offset > 0 && idx % 4 === 0) {
-      const bx = notesStartX + offset * colW;
-      html += `<line x1="${bx}" y1="${TREBLE_TOP_Y}" x2="${bx}" y2="${BASS_TOP_Y + 52}" stroke="${barCol}" stroke-width="1" stroke-dasharray="3 3" />`;
+    // Subtle system separator / line number for multi-line sheet paper
+    if (isMultiLine) {
+      if (sysIdx > 0) {
+        html += `<line x1="28" y1="${-Math.round(SYSTEM_GAP * 0.5)}" x2="${W - 18}" y2="${-Math.round(SYSTEM_GAP * 0.5)}" stroke="${barCol}" stroke-width="0.75" stroke-opacity="0.55" />`;
+      }
+      html += `<text x="12" y="${TREBLE_TOP_Y - 12}" font-size="9.5" font-weight="800" font-family="JetBrains Mono,monospace" fill="${mutedCol}">${sysIdx + 1}</text>`;
     }
 
-    // Active target highlight column
-    if (isCurrent) {
-      html += `<rect x="${cx - Math.min(34, colW * 0.44)}" y="14" width="${Math.min(68, colW * 0.88)}" height="${H - 26}" rx="12" fill="${activeHalo}" stroke="${isLight ? "rgba(24,25,32,0.16)" : "rgba(255,255,255,0.16)"}" stroke-width="1" />`;
+    // Subtle ascending/descending pass label positioned cleanly above the Treble Clef (never collides with note names)
+    if (layout.mode === "reuse" && sysIdx === 0 && lineSlots.length > 0) {
+      const passLabel = layout.isDescending
+        ? "↓ Descending"
+        : layout.isTurnaround
+          ? "↺ Turnaround"
+          : "↑ Ascending";
+      const passCol = layout.isDescending ? (isLight ? "#0284c7" : "#38bdf8") : mutedCol;
+      html += `<text x="30" y="18" text-anchor="start" font-size="10" font-weight="800" font-family="JetBrains Mono,monospace" fill="${passCol}">${passLabel}</text>`;
     }
 
-    const stepOpacity = isDone ? 0.34 : isCurrent ? 1 : Math.max(0.45, 0.92 - (idx - currentIdx) * 0.08);
-    const fingers = (st.fingers && st.fingers.length > 0)
-      ? st.fingers
-      : st.notes.map(m => ({ midi: m, f: "", hand: m < 60 ? "lh" : "rh", dur: st.dur || 1 }));
+    // 1. Grand Staff curly brace & left vertical barline
+    html += `<line x1="28" y1="${TREBLE_TOP_Y}" x2="28" y2="${BASS_TOP_Y + 52}" stroke="${clefCol}" stroke-width="2" />`;
+    html += `<path d="M 24 ${TREBLE_TOP_Y} C 12 ${TREBLE_TOP_Y + 26}, 20 ${TREBLE_TOP_Y + 62}, 10 ${TREBLE_TOP_Y + 78} C 20 ${TREBLE_TOP_Y + 94}, 12 ${BASS_TOP_Y + 26}, 24 ${BASS_TOP_Y + 52}" fill="none" stroke="${clefCol}" stroke-width="2.2" stroke-linecap="round" />`;
 
-    html += `<g class="staff-step-group" data-step="${idx}" opacity="${stepOpacity.toFixed(2)}" style="cursor:pointer;">`;
+    // 2. Five Treble lines & Five Bass lines
+    for (let i = 0; i < 5; i++) {
+      const yt = TREBLE_TOP_Y + i * (STEP_Y * 2);
+      const yb = BASS_TOP_Y + i * (STEP_Y * 2);
+      html += `<line x1="28" y1="${yt}" x2="${W - 18}" y2="${yt}" stroke="${lineCol}" stroke-width="1.15" />`;
+      html += `<line x1="28" y1="${yb}" x2="${W - 18}" y2="${yb}" stroke="${lineCol}" stroke-width="1.15" />`;
+    }
 
-    // Group notes by clef so simultaneous chord stems connect cleanly
-    const byClef = { treble: [], bass: [] };
-    fingers.forEach(fg => {
-      const forcedClef = fg.hand === "lh" && fg.midi <= 62 ? "bass" : (fg.hand === "rh" && fg.midi >= 58 ? "treble" : null);
-      const pos = midiToStaffPosition(fg.midi, useFlats, forcedClef);
-      byClef[pos.clef].push({ fg, pos, y: stepToY(pos.diatonicStep, pos.clef) });
-    });
+    // Right barline (final double barline on last system; clean single barline on continuing lines)
+    if (isLastSystem) {
+      html += `<line x1="${W - 24}" y1="${TREBLE_TOP_Y}" x2="${W - 24}" y2="${BASS_TOP_Y + 52}" stroke="${barCol}" stroke-width="1.2" />`;
+      html += `<line x1="${W - 18}" y1="${TREBLE_TOP_Y}" x2="${W - 18}" y2="${BASS_TOP_Y + 52}" stroke="${clefCol}" stroke-width="2.8" />`;
+    } else {
+      html += `<line x1="${W - 18}" y1="${TREBLE_TOP_Y}" x2="${W - 18}" y2="${BASS_TOP_Y + 52}" stroke="${clefCol}" stroke-width="1.6" />`;
+    }
 
-    for (const clef of ["treble", "bass"]) {
-      const list = byClef[clef].sort((a, b) => a.pos.diatonicStep - b.pos.diatonicStep);
-      if (list.length === 0) continue;
+    // 3. Treble (𝄞) and Bass (𝄢) Clef glyphs
+    html += `<text x="36" y="${TREBLE_TOP_Y + 47}" font-size="60" fill="${clefCol}" font-family="'Bravura','Noto Music','Apple Symbols','Segoe UI Symbol',serif" aria-hidden="true">𝄞</text>`;
+    html += `<text x="36" y="${BASS_TOP_Y + 42}" font-size="44" fill="${clefCol}" font-family="'Bravura','Noto Music','Apple Symbols','Segoe UI Symbol',serif" aria-hidden="true">𝄢</text>`;
 
-      const avgStep = list.reduce((acc, it) => acc + it.pos.diatonicStep, 0) / list.length;
-      const stemUp = clef === "treble" ? avgStep < 34 : avgStep < 22;
-      const maxDur = Math.max(...list.map(it => it.fg.dur || st.dur || 1));
-      const isWhole = maxDur >= 3.5;
-      const isHollow = maxDur >= 1.5;
+    // 4. Key Signature sharps/flats
+    if (keySig.count > 0) {
+      const tSteps = keySig.symbol === "♯" ? SHARP_STEPS_TREBLE : FLAT_STEPS_TREBLE;
+      const bSteps = keySig.symbol === "♯" ? SHARP_STEPS_BASS : FLAT_STEPS_BASS;
+      for (let i = 0; i < keySig.count; i++) {
+        const sx = sigStartX + i * 11;
+        const yt = stepToY(tSteps[i], "treble") + 5;
+        const yb = stepToY(bSteps[i], "bass") + 5;
+        html += `<text x="${sx}" y="${yt}" font-size="16" font-weight="700" fill="${clefCol}">${keySig.symbol}</text>`;
+        html += `<text x="${sx}" y="${yb}" font-size="16" font-weight="700" fill="${clefCol}">${keySig.symbol}</text>`;
+      }
+    }
 
-      // Connected stem for non-whole notes
-      if (!isWhole) {
-        const lowY = Math.max(...list.map(it => it.y));
-        const highY = Math.min(...list.map(it => it.y));
-        const stemX = stemUp ? cx + 6.5 : cx - 6.5;
-        const stemEnd = stemUp ? highY - 28 : lowY + 28;
-        const stemStart = stemUp ? lowY - 1 : highY + 1;
-        const stemColor = isCurrent ? textCol : mutedCol;
-        html += `<line x1="${stemX}" y1="${stemStart}" x2="${stemX}" y2="${stemEnd}" stroke="${stemColor}" stroke-width="1.6" stroke-linecap="round" />`;
+    // 5. Render static printed notes for this system line
+    lineSlots.forEach((slot, offset) => {
+      const st = slot.step;
+      const isCurrent = slot.isCurrent;
+      const isDone = slot.isDone;
+      const isDoneAsc = slot.isDoneAsc;
+      const cx = notesStartX + offset * colW + colW * 0.5;
+
+      // Measure divider every 4 steps
+      if (offset > 0 && offset % 4 === 0) {
+        const bx = notesStartX + offset * colW;
+        html += `<line x1="${bx}" y1="${TREBLE_TOP_Y}" x2="${bx}" y2="${BASS_TOP_Y + 52}" stroke="${barCol}" stroke-width="1" stroke-dasharray="3 3" />`;
       }
 
-      list.forEach((it, j) => {
-        const prev = j > 0 ? list[j - 1] : null;
-        // Offset adjacent 2nds slightly horizontally so noteheads never collide
-        const nx = (prev && Math.abs(it.pos.diatonicStep - prev.pos.diatonicStep) === 1) ? cx + (stemUp ? 11 : -11) : cx;
-        const color = keyTheme === "ebony"
-          ? (isCurrent ? textCol : mutedCol)
-          : (keyTheme === "scale" ? getPitchColor(it.pos.pc) : ROLI_RAINBOW[it.pos.pc]);
+      // Active target highlight column
+      if (isCurrent) {
+        const boxFill = slot.isDescending ? descHalo : activeHalo;
+        const boxStroke = slot.isDescending
+          ? descStroke
+          : (isLight ? "rgba(24,25,32,0.18)" : "rgba(255,255,255,0.18)");
+        html += `<rect x="${cx - Math.min(34, colW * 0.44)}" y="14" width="${Math.min(68, colW * 0.88)}" height="${SYSTEM_H - 24}" rx="12" fill="${boxFill}" stroke="${boxStroke}" stroke-width="1.2" />`;
+      }
 
-        html += renderLedgerLines(nx, it.pos.diatonicStep, clef, isCurrent ? textCol : lineCol);
+      const stepOpacity = isCurrent
+        ? 1
+        : isDone
+          ? 0.36
+          : isDoneAsc
+            ? 0.62
+            : 0.88;
 
-        // Draw accidental if note isn't already altered by key signature
-        const needsAcc = it.pos.accidental && !(keySig.symbol === it.pos.accidental && keySig.affectedLetters.has(it.pos.letter));
-        if (needsAcc) {
-          html += `<text x="${nx - 17}" y="${it.y + 5}" font-size="14" font-weight="800" fill="${color}">${it.pos.accidental}</text>`;
+      const fingers = (st.fingers && st.fingers.length > 0)
+        ? st.fingers
+        : st.notes.map(m => ({ midi: m, f: "", hand: m < 60 ? "lh" : "rh", dur: st.dur || 1 }));
+
+      html += `<g class="staff-step-group" data-step="${slot.stepIdx}" opacity="${stepOpacity.toFixed(2)}" style="cursor:pointer;">`;
+
+      const byClef = { treble: [], bass: [] };
+      fingers.forEach(fg => {
+        const forcedClef = fg.hand === "lh" && fg.midi <= 62 ? "bass" : (fg.hand === "rh" && fg.midi >= 58 ? "treble" : null);
+        const pos = midiToStaffPosition(fg.midi, useFlats, forcedClef);
+        byClef[pos.clef].push({ fg, pos, y: stepToY(pos.diatonicStep, pos.clef) });
+      });
+
+      for (const clef of ["treble", "bass"]) {
+        const list = byClef[clef].sort((a, b) => a.pos.diatonicStep - b.pos.diatonicStep);
+        if (list.length === 0) continue;
+
+        const avgStep = list.reduce((acc, it) => acc + it.pos.diatonicStep, 0) / list.length;
+        const stemUp = clef === "treble" ? avgStep < 34 : avgStep < 22;
+        const maxDur = Math.max(...list.map(it => it.fg.dur || st.dur || 1));
+        const isWhole = maxDur >= 3.5;
+        const isHollow = maxDur >= 1.5;
+
+        if (!isWhole) {
+          const lowY = Math.max(...list.map(it => it.y));
+          const highY = Math.min(...list.map(it => it.y));
+          const stemX = stemUp ? cx + 6.5 : cx - 6.5;
+          const stemEnd = stemUp ? highY - 28 : lowY + 28;
+          const stemStart = stemUp ? lowY - 1 : highY + 1;
+          const stemColor = isCurrent ? textCol : mutedCol;
+          html += `<line x1="${stemX}" y1="${stemStart}" x2="${stemX}" y2="${stemEnd}" stroke="${stemColor}" stroke-width="1.6" stroke-linecap="round" />`;
         }
 
-        // Glow ring on current target
-        if (isCurrent) {
-          html += `<ellipse cx="${nx}" cy="${it.y}" rx="10.5" ry="8" fill="none" stroke="${color}" stroke-width="2" opacity="0.72" />`;
-        }
+        list.forEach((it, j) => {
+          const prev = j > 0 ? list[j - 1] : null;
+          const nx = (prev && Math.abs(it.pos.diatonicStep - prev.pos.diatonicStep) === 1) ? cx + (stemUp ? 11 : -11) : cx;
+          const color = keyTheme === "ebony"
+            ? (isCurrent ? textCol : mutedCol)
+            : (keyTheme === "scale" ? getPitchColor(it.pos.pc) : ROLI_RAINBOW[it.pos.pc]);
 
-        // Notehead (hollow for half/whole holds, filled oval for quarter/eighth)
-        html += `<ellipse cx="${nx}" cy="${it.y}" rx="7.2" ry="5.3" transform="rotate(-18 ${nx} ${it.y})" fill="${isHollow ? (isLight ? "#ffffff" : "#11121a") : color}" stroke="${color}" stroke-width="${isHollow ? 2.4 : 1.2}" />`;
+          html += renderLedgerLines(nx, it.pos.diatonicStep, clef, isCurrent ? textCol : lineCol);
 
-        // Optional finger badge & note name label
-        const labelY = clef === "treble" ? (it.y - 11) : (it.y + 18);
-        if (showFingers && it.fg.f && list.length <= 2) {
-          html += `<text x="${nx}" y="${labelY}" text-anchor="middle" font-size="9.5" font-weight="800" font-family="JetBrains Mono,monospace" fill="${isCurrent ? textCol : mutedCol}">${it.fg.f}</text>`;
-        }
-        if (showNoteNames && j === (clef === "treble" ? list.length - 1 : 0)) {
-          const nameY = clef === "treble" ? 21 : H - 6;
-          html += `<text x="${cx}" y="${nameY}" text-anchor="middle" font-size="9.5" font-weight="700" font-family="JetBrains Mono,monospace" fill="${isCurrent ? color : mutedCol}">${it.pos.noteName}</text>`;
-        }
+          const needsAcc = it.pos.accidental && !(keySig.symbol === it.pos.accidental && keySig.affectedLetters.has(it.pos.letter));
+          if (needsAcc) {
+            html += `<text x="${nx - 17}" y="${it.y + 5}" font-size="14" font-weight="800" fill="${color}">${it.pos.accidental}</text>`;
+          }
+
+          if (isCurrent) {
+            html += `<ellipse cx="${nx}" cy="${it.y}" rx="10.5" ry="8" fill="none" stroke="${color}" stroke-width="2" opacity="0.78" />`;
+          }
+
+          html += `<ellipse cx="${nx}" cy="${it.y}" rx="7.2" ry="5.3" transform="rotate(-18 ${nx} ${it.y})" fill="${isHollow ? (isLight ? "#ffffff" : "#11121a") : color}" stroke="${color}" stroke-width="${isHollow ? 2.4 : 1.2}" />`;
+
+          const labelY = clef === "treble" ? (it.y - 11) : (it.y + 18);
+          if (showFingers && it.fg.f && list.length <= 2) {
+            html += `<text x="${nx}" y="${labelY}" text-anchor="middle" font-size="9.5" font-weight="800" font-family="JetBrains Mono,monospace" fill="${isCurrent ? textCol : mutedCol}">${it.fg.f}</text>`;
+          }
+          if (showNoteNames && j === (clef === "treble" ? list.length - 1 : 0)) {
+            const nameY = clef === "treble" ? 21 : SYSTEM_H - 6;
+            html += `<text x="${cx}" y="${nameY}" text-anchor="middle" font-size="9.5" font-weight="700" font-family="JetBrains Mono,monospace" fill="${isCurrent ? color : mutedCol}">${it.pos.noteName}</text>`;
+          }
+        });
+      }
+
+      html += `</g>`;
+    });
+
+    // 6. Live played MIDI notes glowing directly at the active column of this system!
+    if (sysIdx === layout.activeSystemIdx && playingMidis && playingMidis.size > 0) {
+      const liveX = notesStartX + layout.activeColIdx * colW + colW * 0.5;
+      playingMidis.forEach(m => {
+        const pos = midiToStaffPosition(m, useFlats);
+        const y = stepToY(pos.diatonicStep, pos.clef);
+        html += renderLedgerLines(liveX, pos.diatonicStep, pos.clef, "#2ed573");
+        html += `<circle cx="${liveX}" cy="${y}" r="8.5" fill="rgba(46,213,115,0.28)" stroke="#2ed573" stroke-width="2.2" pointer-events="none" />`;
       });
     }
 
     html += `</g>`;
-  }
-
-  // 6. Live played MIDI notes glowing directly at the current cursor column!
-  if (playingMidis && playingMidis.size > 0) {
-    const activeOffset = Math.max(0, Math.min(visibleCount - 1, currentIdx - winStart));
-    const liveX = notesStartX + activeOffset * colW + colW * 0.5;
-    playingMidis.forEach(m => {
-      const pos = midiToStaffPosition(m, useFlats);
-      const y = stepToY(pos.diatonicStep, pos.clef);
-      html += renderLedgerLines(liveX, pos.diatonicStep, pos.clef, "#2ed573");
-      html += `<circle cx="${liveX}" cy="${y}" r="8.5" fill="rgba(46,213,115,0.28)" stroke="#2ed573" stroke-width="2.2" pointer-events="none" />`;
-    });
-  }
+  });
 
   svgEl.innerHTML = html;
+
+  // Smoothly scroll vertically to the active line on multi-line sheet scores when advancing to a new line
+  if (isMultiLine && stageParent && layout.activeSystemIdx !== lastScrolledStaffSystem) {
+    lastScrolledStaffSystem = layout.activeSystemIdx;
+    const activeSysEl = svgEl.querySelector(`.staff-system[data-system="${layout.activeSystemIdx}"]`);
+    if (activeSysEl && typeof activeSysEl.scrollIntoView === "function") {
+      try {
+        activeSysEl.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      } catch {}
+    }
+  } else if (!isMultiLine) {
+    lastScrolledStaffSystem = -1;
+  }
 
   if (typeof onStepClick === "function") {
     svgEl.querySelectorAll(".staff-step-group").forEach(g => {

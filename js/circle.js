@@ -212,7 +212,7 @@ export function renderCircle() {
   });
 
   const outermostR = maxOct > 5 ? octRadius(maxOct, R) : R;
-  const halfBox = Math.max(204, outermostR + 18);
+  const halfBox = Math.max(210, outermostR + 26);
   svg.setAttribute("viewBox", `${-halfBox} ${-halfBox} ${halfBox * 2} ${halfBox * 2}`);
 
   const isLight = typeof document !== "undefined" && document.documentElement?.dataset?.colorMode === "light";
@@ -228,7 +228,8 @@ export function renderCircle() {
   const ringBaseCol = isLight ? "rgba(24,25,32,0.10)" : "rgba(255,255,255,0.08)";
   const octTxtActive = isLight ? "#111218" : "#ffffff";
   const octTxtExt = isLight ? "#2a2d3a" : "#faf8f4";
-  const octTxtMuted = isLight ? "#6b7080" : "#71717a";
+  const octTxtMuted = isLight ? "#525666" : "#9ca3af";
+  const octTxtHalo = isLight ? "#f4f3ee" : "#0d0e14";
   const polyFillA = isLight ? "rgba(24,25,32,0.045)" : "rgba(250,248,244,0.05)";
   const polyStroke = state.keyTheme === "scale" ? state.scaleColor : (isLight ? "#181920" : "#faf8f4");
   const playCol = state.playColor;
@@ -269,7 +270,7 @@ export function renderCircle() {
       html += `<circle cx="0" cy="0" r="${rOct}" fill="none" stroke="${strokeCol}" stroke-width="${isActiveOct ? 1.7 : isRef ? 1.2 : 0.9}" ${dash} />`;
     }
     const lblPt = polar(0.5, rOct);
-    html += `<text x="${lblPt.x.toFixed(1)}" y="${(lblPt.y + 3).toFixed(1)}" text-anchor="middle" fill="${isActiveOct ? octTxtActive : isExtended ? octTxtExt : octTxtMuted}" font-size="8.5" font-weight="${isActiveOct || isRef ? 700 : 600}" pointer-events="none">C${oct}</text>`;
+    html += `<text x="${lblPt.x.toFixed(1)}" y="${(lblPt.y + 3.5).toFixed(1)}" text-anchor="middle" fill="${isActiveOct ? octTxtActive : isExtended ? octTxtExt : octTxtMuted}" stroke="${octTxtHalo}" stroke-width="2.6" paint-order="stroke" font-size="11" font-weight="${isActiveOct || isRef ? 800 : 700}" pointer-events="none">C${oct}</text>`;
 
     for (const relPc of pcsA) {
       const absPc = (state.root + relPc) % 12;
@@ -383,25 +384,33 @@ export function renderCircle() {
 
     let fill = isLight ? "#ebe9e2" : "#18181d";
     let stroke = isLight ? "rgba(18,22,34,0.18)" : "rgba(255,255,255,0.14)";
-    let textCol = isLight ? "#5f6270" : "#71717a";
-    let r = 17;
+    let textCol = isLight ? "#525666" : "#9ca3af";
+    let r = 20.5;
     if (inA) {
       fill = getPitchColor(absPc);
       stroke = isRoot ? (isLight ? "#181920" : "#ffffff") : (isLight ? "rgba(18,22,34,0.45)" : "rgba(255,255,255,0.75)");
       textCol = "#09090b";
-      r = isRoot ? 20.5 : 18;
+      r = isRoot ? 24.5 : 22;
     } else if (inB) {
       fill = "rgba(217,119,6,0.18)";
       stroke = "#d97706";
       textCol = isLight ? "#92400e" : "#fde68a";
     }
 
+    const label = getNodeLabel(i);
+    const len = [...label].length;
+    const fontSize = isRoot
+      ? (len >= 3 ? 13.5 : len === 2 ? 16 : 18)
+      : inA
+        ? (len >= 3 ? 13 : len === 2 ? 15 : 16.5)
+        : (len >= 3 ? 12 : len === 2 ? 14 : 15);
+
     html += `<g class="node-group" data-pc="${i}" transform="translate(${pt.x.toFixed(1)}, ${pt.y.toFixed(1)})">`;
     if (isSounding) html += `<circle r="${r + 7}" fill="none" stroke="${isLight ? "#181920" : playCol}" stroke-width="2.2" opacity="0.9"/>`;
     if (inA && inB) html += `<circle r="${r + 4}" fill="none" stroke="#d97706" stroke-width="2" stroke-dasharray="4 3"/>`;
     html += `
-      <circle class="node-ring" r="${r}" fill="${isSounding ? (isLight ? "#181920" : playCol) : fill}" stroke="${stroke}" stroke-width="${isRoot ? 2.4 : inA ? 1.8 : 1.3}" />
-      <text y="4" text-anchor="middle" fill="${isSounding ? (isLight ? "#ffffff" : "#09090b") : textCol}" font-size="11" font-weight="800" pointer-events="none">${getNodeLabel(i)}</text>
+      <circle class="node-ring" r="${r}" fill="${isSounding ? (isLight ? "#181920" : playCol) : fill}" stroke="${stroke}" stroke-width="${isRoot ? 2.5 : inA ? 1.9 : 1.35}" />
+      <text y="0.5" dominant-baseline="central" text-anchor="middle" fill="${isSounding ? (isLight ? "#ffffff" : "#09090b") : textCol}" font-size="${fontSize}" font-weight="800" pointer-events="none">${label}</text>
     </g>`;
   }
 
