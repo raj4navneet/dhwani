@@ -1202,7 +1202,32 @@ async function testV3Modules() {
   appState.notationView = prevView;
   appState.loopRunning = prevLoop;
 
-  console.log(`✓ Dhwani v3 module tests passed (${theoryDrills.length} theory drills, Grand Staff sheet-paper notation, 5 geometric badge types & pedagogy tiers, 1:1 Cascade-Key geometry, Both-Hands L1/L2 x R1/R2 octave switching, Live Chord & Scale Auto-Switch detection, Session State Persistence, Keylight Optical Cascade, 3D Cylindrical Tonnetz + Isosceles/Compass, 12-Tone Circle Polygon Rotation Animation, Hydrangea Palettes & MIDI Port Persistence, Interactive Hover Help Inspector, Step Cards Demo/Loop Live Sync)`);
+  // 15. Pressed Key Color (lighter saturated tint distinct from white), Unified Hover Help Merge, & Emerald Ember Default
+  const { computePressedKeyColor } = await import("../js/state.js");
+  const pressedEmerald = computePressedKeyColor("#2ed573");
+  const pressedEmber = computePressedKeyColor("#ff6b2b");
+  assert.notEqual(pressedEmerald.toLowerCase(), "#ffffff", "Pressed key color must remain saturated & distinct from pure white target");
+  assert.notEqual(pressedEmber.toLowerCase(), "#ffffff", "Pressed ember root must remain saturated & distinct from pure white target");
+  const [peR, peG, peB] = parseHexRgb(pressedEmerald);
+  assert.ok(peG > peR && peG > peB && peG >= 200, `Pressed emerald (${pressedEmerald}) must stay vivid lighter green`);
+  const [poR, poG, poB] = parseHexRgb(pressedEmber);
+  assert.ok(poR > poG && poG > poB && poR >= 220, `Pressed ember (${pressedEmber}) must stay vivid lighter orange`);
+
+  // Unified Hover Help card merges stashed native title with curated selector entry
+  const mockBadgeCard = {
+    nodeType: 1,
+    id: "",
+    tagName: "DIV",
+    dataset: { helpNativeTitle: "Japanese — Silver Studio Badge (16× reps, 100% best acc)." },
+    parentElement: null,
+    getAttribute: () => null,
+    matches: sel => sel === ".badge-card"
+  };
+  const mergedBadgeHelp = resolveHelpEntry(mockBadgeCard);
+  assert.ok(mergedBadgeHelp && mergedBadgeHelp.title === "Geometric Mastery Badge", "Must match curated .badge-card entry");
+  assert.equal(mergedBadgeHelp.detail, "Japanese — Silver Studio Badge (16× reps, 100% best acc).", "Must combine item-specific native title detail into the same single Help Card");
+
+  console.log(`✓ Dhwani v3 module tests passed (${theoryDrills.length} theory drills, Grand Staff sheet-paper notation, 5 geometric badge types & pedagogy tiers, 1:1 Cascade-Key geometry, Both-Hands L1/L2 x R1/R2 octave switching, Live Chord & Scale Auto-Switch detection, Session State Persistence, Keylight Optical Cascade, 3D Cylindrical Tonnetz + Isosceles/Compass, 12-Tone Circle Polygon Rotation Animation, Hydrangea Palettes & MIDI Port Persistence, Unified Hover Help Inspector, Step Cards Demo/Loop Live Sync, Pressed vs Target Key Colors)`);
 }
 
 testSyntaxAndStaticIntegrity();

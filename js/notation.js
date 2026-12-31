@@ -8,7 +8,7 @@
  *   Bass lines:   G2(18), B2(20), D3(22), F3(24), A3(26)
  */
 
-import { NOTE_SHARP, NOTE_FLAT, SOLFEGE, ROLI_RAINBOW, getPitchColor } from "./state.js";
+import { NOTE_SHARP, NOTE_FLAT, SOLFEGE, ROLI_RAINBOW, getPitchColor, computePressedKeyColor } from "./state.js";
 
 const PC_TO_SHARP_DIATONIC = [
   { letter: 0, acc: "" },  // C
@@ -557,14 +557,28 @@ export function renderGrandStaff(svgEl, {
       html += `</g>`;
     });
 
-    // 6. Live played MIDI notes glowing directly at the active column of this system!
+    // 6. Live played MIDI notes rendered as subtle pitch-colored sheet-music notehead ovals (no neon green circles)
     if (sysIdx === layout.activeSystemIdx && playingMidis && playingMidis.size > 0) {
+      const activeSlot = lineSlots[layout.activeColIdx];
+      const targetMidiSet = new Set(activeSlot?.step?.notes || []);
       const liveX = notesStartX + layout.activeColIdx * colW + colW * 0.5;
       playingMidis.forEach(m => {
         const pos = midiToStaffPosition(m, useFlats);
         const y = stepToY(pos.diatonicStep, pos.clef);
-        html += renderLedgerLines(liveX, pos.diatonicStep, pos.clef, "#2ed573");
-        html += `<circle cx="${liveX}" cy="${y}" r="8.5" fill="rgba(46,213,115,0.28)" stroke="#2ed573" stroke-width="2.2" pointer-events="none" />`;
+        const baseColor = keyTheme === "ebony"
+          ? textCol
+          : (keyTheme === "scale" ? getPitchColor(pos.pc) : ROLI_RAINBOW[pos.pc]);
+        const pressedCol = computePressedKeyColor(baseColor);
+        const isTargetMatch = targetMidiSet.has(m);
+
+        html += renderLedgerLines(liveX, pos.diatonicStep, pos.clef, isTargetMatch ? pressedCol : lineCol);
+        if (isTargetMatch) {
+          // Gently brighten the matching target notehead itself in its lighter saturated tint
+          html += `<ellipse cx="${liveX}" cy="${y}" rx="8.2" ry="6.1" transform="rotate(-18 ${liveX} ${y})" fill="${pressedCol}" stroke="${textCol}" stroke-width="1.3" opacity="0.95" pointer-events="none" />`;
+        } else {
+          // Non-target played pitch appears as a clean translucent ghost notehead oval on the staff
+          html += `<ellipse cx="${liveX}" cy="${y}" rx="7.2" ry="5.3" transform="rotate(-18 ${liveX} ${y})" fill="${pressedCol}" fill-opacity="0.34" stroke="${pressedCol}" stroke-width="1.6" pointer-events="none" />`;
+        }
       });
     }
 

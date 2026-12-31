@@ -12,44 +12,44 @@ Dhwani bridges music theory geometry, sight-reading, and muscle memory directly 
 
 ## Visual Tour
 
-### Ivory Studio Light Mode & Hydrangea Themes
-Switch between **Ebony Dark** and **Ivory Studio Light** with a single click, and choose from **18 curated Key Lights palettes**—including the botanical **Hydrangea** (leaf-green root) and **Hydrangea Blush** (blossom-pink root) themes with low-contrast sky-to-periwinkle shimmer.
+### Warm Parchment Light Mode & Curated Key-Light Palettes
+Dhwani opens by default in **Ebony & Ivory (Dark)** with **Scale & Root** illumination in **Emerald Ember** (ember-orange root + lush emerald scale tones). Switch effortlessly to **Warm Parchment** light mode (or any of 6 built-in themes + custom JSON themes) and choose from **18 curated Key Lights palettes**—including **Emerald Ember**, **Hydrangea**, **Hydrangea Blush**, **Dhwani Neon**, and **Aurora Mint**.
 
-![Dhwani Ivory Light Mode with Hydrangea Blush Cascade](docs/images/dhwani_hydrangea_light.png)
+![Dhwani Warm Parchment Light Mode with Emerald Ember Cascade](docs/images/dhwani_warm_parchment_light.png)
 
-### Interactive Hover Help Inspector (`?`)
-Unsure what any button, dial, triangle, or metric does? Click **`?`** in the top bar (or press **`?`** on your keyboard) and hover over any element in the studio to highlight it with a cyan spotlight ring and read a floating explanation card with pro tips. Press **`Esc`** to exit anytime.
+### Unified Interactive Hover Help Inspector (`?`)
+Unsure what any button, dial, triangle, badge, or metric does? Click **`?`** in the top bar (or press **`?`** on your keyboard) and hover over any element to highlight it with a cyan spotlight ring and view a **single unified frosted Help Card** combining live item-specific status, general explanation, and pro tips—with native browser tooltips automatically suppressed so cards never overlap. Press **`Esc`** to exit anytime.
 
-![Interactive Hover Help Inspector active on the Octave Circle](docs/images/dhwani_hover_help.png)
+![Unified Interactive Hover Help Inspector on the Lesson Lock control](docs/images/dhwani_hover_help.png)
 
-### Harmonic Geometry: 12-Tone Octave Circle & 3D Tonnetz Cylinder
+### Harmonic Geometry: 12-Tone Octave Circle & 3D Tonnetz Cylinder (Rainbow Mode)
 Both geometry views live in unified, independently **collapsible** left-hand cards (`⌄` / `›`):
-* **12-Tone Octave Circle:** Concentric rings (`C-1`–`C5+`) with smooth **rigid-body polygon rotation animations** (`⟲` / `⟳`) showing visually that modes are rotations of the exact same shape, **Scale B Compare**, and **Spider Mode**.
+* **12-Tone Octave Circle:** Concentric rings (`C-1`–`C5+`) with high-legibility node letters, smooth **rigid-body polygon rotation animations** (`⟲` / `⟳`) showing visually that modes are rotations of the exact same shape, **Scale B Compare**, and **Spider Mode**.
 * **3D Vertical Tonnetz Cylinder:** A 90°-rotated neo-Riemannian harmonic cylinder with **true isosceles Major (`▷`) and Minor (`◁`) triangles**, **persistent latched notes & chords** (`✕ Clear`), smooth **Auto-Move Follow + Lock**, and an interactive **bottom-center 360° Viewing Direction & 160° FOV Compass**.
 
 <p align="center">
-  <img src="docs/images/dhwani_tonnetz_closeup.png" alt="Octave Circle and 3D Cylindrical Tonnetz Close-Up" width="380" />
+  <img src="docs/images/dhwani_tonnetz_closeup.png" alt="Octave Circle and 3D Cylindrical Tonnetz Close-Up in Rainbow Mode" width="380" />
 </p>
 
-### Interactive Grand Staff & Sight-Reading Theory Drills
-Switch instantly between **Cascade**, **Staff Notes**, and **Step Cards** views. **Theory Mode** offers 9 guided treble/bass clef landmark, note-reading, and interval drills with optional hint toggles.
+### Non-Sliding Sheet-Paper Grand Staff & Sight-Reading Theory Drills
+Switch instantly between **Cascade**, **Staff Notes**, and **Step Cards** views. Like real printed sheet music, the **Grand Staff never slides horizontally**: palindromic scales print once and bounce the highlight left-to-right and back right-to-left, while longer songs, arpeggios, and theory drills stack into crisp multi-line vertical systems. **Theory Mode** offers 9 guided treble/bass clef landmark, note-reading, and interval drills with optional hint toggles.
 
-![Grand Staff Treble Landmark Theory Drill](docs/images/dhwani_staff_theory.png)
+![Grand Staff Treble Landmark Theory Drill in Dark Ebony Mode](docs/images/dhwani_staff_theory.png)
 
 ### Categorized Library (140 Built-In Exercises)
 Search, filter, and audition **59 Scales**, **36 Chords**, **14 Arpeggios**, **22 Songs & Pieces**, and **9 Music Theory Drills**—each paired with verified fingerings, live Wikipedia history, interval steps, clickable diatonic chords, and key-specific popular song references.
 
-![Dhwani Browse Library](docs/images/dhwani_browse_library.png)
+![Dhwani Browse Library in Dark Ebony Mode](docs/images/dhwani_browse_library.png)
 
 ### Conservatory Progress & Collectible Mastery Badges
 Track daily streaks, per-hand reps (`LH` / `RH` / `Both`), accuracy, and personal best BPM across all 140 exercises—earning unique geometric badges at conservatory milestones (**5× Bronze**, **10× Silver**, **21× Gold**, **50× Prism Holo**), with automatic disk sync to a user-chosen `.json` file (such as inside an Obsidian vault).
 
-![Practice Progress and Collectible Mastery Badge Case](docs/images/dhwani_badges_progress.png)
+![Practice Progress and Collectible Mastery Badge Case in Dark Ebony Mode](docs/images/dhwani_badges_progress.png)
 
 ### Hardware Key-Light Controller & REAPER DAW Bridge
 Connect a **ROLI Piano (49-key)** or **LUMI Keys (24-key)** over USB-C or Web BLE MIDI for **RAM-only per-key RGB565 lighting**, remembered MIDI port selection (prioritizing ROLI Piano over Seaboard when both are plugged in), multi-tab LED leadership arbitration, and live SysEx telemetry.
 
-![Hardware and Key Lights Settings](docs/images/dhwani_settings_hardware.png)
+![Hardware and Key Lights Settings in Dark Ebony Mode](docs/images/dhwani_settings_hardware.png)
 
 ---
 
@@ -57,6 +57,7 @@ Connect a **ROLI Piano (49-key)** or **LUMI Keys (24-key)** over USB-C or Web BL
 
 ### Guided Practice & Smart Auto-Detection
 * **Optical Cascade with Sequence-Graduated Beams:** Straight vertical glow lines originate from the center of each key to its upcoming note pills—shining brightest white-hot for immediate next notes, progressively dimmer for farther notes, and dimmed for inactive lanes.
+* **Distinct Target vs. Pressed Key Illumination:** Upcoming **"about to be played"** target keys illuminate **crisp pure white**, while **"currently pressed"** keys glow in a **lighter, vividly saturated version of that key's resting color** (both on-screen and on physical ROLI Piano LEDs), eliminating visual confusion during fast passages.
 * **Auto Lesson Switch & 🔒 Lesson Lock:** When unlocked, playing any 3+ note chord (e.g., `Cmaj7`, `Dm9`) or playing a melodic scale automatically detects and switches Dhwani straight to that lesson. Click the **🔒 Lock** button beside the lesson selector to stay anchored on your current drill.
 * **Always-Listening Practice Recorder:** Noodling never penalizes accuracy; hitting the starting note/chord starts tracking automatically, supports **Auto-Detect Hand** (`LH` / `RH` / `Both`) with dynamic edge-octave switching (`C2 ↔ C3`, `C4 ↔ C5`), and includes optional **Auto-BPM Step-Up** at $\ge 90\%$ accuracy.
 * **3-Tier Verified Fingering Engine:**

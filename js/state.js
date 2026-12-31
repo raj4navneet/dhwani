@@ -60,14 +60,14 @@ export const state = {
   humanizePreset: "natural", // "natural" | "expressive" | "subtle" | "strict"
   bpm: 84,
   keyCount: 49,
-  paletteId: "roli_neon",
+  paletteId: "emerald_ember",
   useCustomColors: false,
-  rootColor: "#ff3b5c",
-  scaleColor: "#00c2ff",
-  scaleAltColor: "#14a6ff",
+  rootColor: "#ff6b2b",
+  scaleColor: "#2ed573",
+  scaleAltColor: "#22c488",
   playColor: "#ffffff",
   luminosity: 100,
-  keyTheme: "rainbow",     // "rainbow" | "scale" | "ebony"
+  keyTheme: "scale",       // "rainbow" | "scale" | "ebony"
   notationView: "cascade", // "cascade" | "staff" | "steps"
   uiTheme: "ebony",        // built-in or custom theme ID
   fluidBg: "subtle",       // "off" | "subtle" | "vivid"
@@ -245,6 +245,51 @@ export function deriveCompanionHex(hex, hueShiftDeg = 11) {
     gg = hue2rgb(p, q, h / 360);
     bb = hue2rgb(p, q, h / 360 - 1 / 3);
   }
+  const toHex = v => Math.round(Math.max(0, Math.min(255, v * 255))).toString(16).padStart(2, "0");
+  return `#${toHex(rr)}${toHex(gg)}${toHex(bb)}`;
+}
+
+/**
+ * Compute the "currently pressed" key color as a lighter, vividly saturated tint
+ * of the key's current resting color — visually distinct from pure #ffffff targets.
+ */
+export function computePressedKeyColor(hex) {
+  const clean = (hex || "#2ed573").replace("#", "");
+  if (clean.length !== 6) return "#8be9fd";
+  const r = parseInt(clean.slice(0, 2), 16) / 255;
+  const g = parseInt(clean.slice(2, 4), 16) / 255;
+  const b = parseInt(clean.slice(4, 6), 16) / 255;
+  const max = Math.max(r, g, b), min = Math.min(r, g, b);
+  let h = 0, s = 0;
+  let l = (max + min) / 2;
+  if (max !== min) {
+    const d = max - min;
+    s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+    if (max === r) h = ((g - b) / d + (g < b ? 6 : 0)) * 60;
+    else if (max === g) h = ((b - r) / d + 2) * 60;
+    else h = ((r - g) / d + 4) * 60;
+  }
+  // Near-neutral keys (e.g., Ebony & Ivory white keys) get a crisp light sky-cyan press tint
+  if (s < 0.14) {
+    return "#7ee3ff";
+  }
+  // Boost saturation and lift lightness into a bright, vivid lighter tint (distinct from pure white)
+  const targetS = Math.min(1, Math.max(s * 1.12, 0.90));
+  const targetL = Math.min(0.80, Math.max(l + 0.19, 0.69));
+  const hue2rgb = (p, q, t) => {
+    let tt = t;
+    if (tt < 0) tt += 1;
+    if (tt > 1) tt -= 1;
+    if (tt < 1 / 6) return p + (q - p) * 6 * tt;
+    if (tt < 1 / 2) return q;
+    if (tt < 2 / 3) return p + (q - p) * (2 / 3 - tt) * 6;
+    return p;
+  };
+  const q = targetL < 0.5 ? targetL * (1 + targetS) : targetL + targetS - targetL * targetS;
+  const p = 2 * targetL - q;
+  const rr = hue2rgb(p, q, h / 360 + 1 / 3);
+  const gg = hue2rgb(p, q, h / 360);
+  const bb = hue2rgb(p, q, h / 360 - 1 / 3);
   const toHex = v => Math.round(Math.max(0, Math.min(255, v * 255))).toString(16).padStart(2, "0");
   return `#${toHex(rr)}${toHex(gg)}${toHex(bb)}`;
 }

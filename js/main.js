@@ -2,7 +2,7 @@ import {
   state, library, NOTE_SHARP, NOTE_FLAT, BLACK_PCS,
   getScaleMeta, getChordMeta, getArpMeta, getPieceMeta, getTheoryDrillMeta,
   getActiveRelPcs, getKeyboardBounds, getKeyboardKeyGeometry,
-  getPitchColor, deriveCompanionHex, scaleDegreeToMidi, showToast
+  getPitchColor, computePressedKeyColor, deriveCompanionHex, scaleDegreeToMidi, showToast
 } from "./state.js";
 import {
   generateScaleFingerings, getChordFingerings, getArpFingeringsForKey, findRoliFirmwareMatch
@@ -919,6 +919,7 @@ function buildPianoDOM() {
   const applyKeyStyle = (el, pc) => {
     const glow = getPitchColor(pc);
     el.style.setProperty("--key-glow", glow);
+    el.style.setProperty("--key-press", computePressedKeyColor(glow));
     if (pc === state.root) {
       el.classList.add("in-scale", "is-root");
     } else if (scaleSetA.has(pc)) {
@@ -1782,9 +1783,12 @@ const PALETTE_STORAGE_KEY = "dhwani_palette_v1";
 const LEGACY_PALETTE_STORAGE_KEY = "semitone_circle_palette_v1";
 
 function getPaletteById(id) {
-  return library.palettes.find(p => p.id === id) || library.palettes[0] || {
-    id: "roli_neon", name: "Dhwani Neon", root: "#ff3b5c", scale: "#00c2ff", play: "#ffffff"
-  };
+  return library.palettes.find(p => p.id === id)
+    || library.palettes.find(p => p.id === "emerald_ember")
+    || library.palettes[0]
+    || {
+      id: "emerald_ember", name: "Emerald Ember", root: "#ff6b2b", scale: "#2ed573", scaleAlt: "#22c488", play: "#ffffff"
+    };
 }
 
 function savePalettePreference() {

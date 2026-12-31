@@ -1,6 +1,6 @@
 import {
   state, NOTE_SHARP, ROLI_RAINBOW,
-  getChordMeta, getActiveRelPcs, getKeyboardBounds, getPitchColor, scaleHexLuminosity, showToast
+  getChordMeta, getActiveRelPcs, getKeyboardBounds, getPitchColor, computePressedKeyColor, scaleHexLuminosity, showToast
 } from "./state.js";
 import { findRoliFirmwareMatch, getChordVoicingNotes } from "./fingering.js";
 import { setChannelBend, releaseVoiceIds } from "./audio.js";
@@ -391,10 +391,11 @@ function getHardwareBaseMidi(count, useHwOctave = true) {
 /**
  * Compute per-key hex colors across all physical keys (all octaves).
  * Priority:
- *  1. Pressed / Demo / Loop / Wait-Mode Target -> state.playColor (white by default)
- *  2. Diatonic Chord Hover Preview             -> vivid violet (#8b5cf6)
- *  3. Active Scale / Chord / Arpeggio keys     -> active theme color (Scale palette / Rainbow / Ebony)
- *  4. Inactive keys                            -> #000000 (dark)
+ *  1. Currently pressed / sounding key         -> lighter, vividly saturated version of the key's color
+ *  2. About-to-be-played Wait-Mode Target      -> state.playColor (crisp white #ffffff)
+ *  3. Diatonic Chord Hover Preview             -> vivid violet (#8b5cf6)
+ *  4. Active Scale / Chord / Arpeggio keys     -> active theme color (Scale palette / Rainbow / Ebony)
+ *  5. Inactive keys                            -> #000000 (dark)
  */
 export function computeHardwareKeyColors({ clearOnly = false, applyLuminosity = false, useHwOctave = true } = {}) {
   const { count } = getKeyboardBounds();
@@ -412,7 +413,9 @@ export function computeHardwareKeyColors({ clearOnly = false, applyLuminosity = 
     }
     const midi = start + i;
     const pc = ((midi % 12) + 12) % 12;
-    if (state.playingMidiNotes.has(midi) || activeHwTargets.has(midi)) {
+    if (state.playingMidiNotes.has(midi)) {
+      colors[i] = fmt(computePressedKeyColor(getPitchColor(pc)));
+    } else if (activeHwTargets.has(midi)) {
       colors[i] = fmt(state.playColor);
     } else if (hoverSet && hoverSet.has(midi)) {
       colors[i] = fmt("#8b5cf6");

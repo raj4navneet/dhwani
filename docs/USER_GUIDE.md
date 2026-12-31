@@ -13,7 +13,7 @@ This guide walks through every workspace, visual tool, shortcut, and hardware op
 3. [Practice Control Bar, Auto Lesson Switch & Lesson Lock](#3-practice-control-bar-auto-lesson-switch--lesson-lock)
 4. [Playing Views: Cascade, Grand Staff & Step Cards](#4-playing-views-cascade-grand-staff--step-cards)
 5. [Harmonic Geometry: 12-Tone Octave Circle & 3D Tonnetz Cylinder](#5-harmonic-geometry-12-tone-octave-circle--3d-tonnetz-cylinder)
-6. [Key Lights Themes, Hydrangea & Light/Dark Studio Modes](#6-key-lights-themes-hydrangea--lightdark-studio-modes)
+6. [Key Lights Themes, Warm Parchment & Light/Dark Studio Modes](#6-key-lights-themes-warm-parchment--lightdark-studio-modes)
 7. [Lesson Guide, Wikipedia History & Browse Library](#7-lesson-guide-wikipedia-history--browse-library)
 8. [Progress Tracking, Collectible Mastery Badges & Disk Auto-Save](#8-progress-tracking-collectible-mastery-badges--disk-auto-save)
 9. [ROLI Piano / LUMI Hardware & REAPER MIDI-FX Bridge](#9-roli-piano--lumi-hardware--reaper-midi-fx-bridge)
@@ -36,17 +36,15 @@ Dhwani's **Learn** workspace is organized into four focused zones:
 
 ## 2. Interactive Hover Help Inspector (`?`)
 
-![Interactive Hover Help Inspector Active](./images/dhwani_hover_help.png)
+![Unified Interactive Hover Help Inspector Active](./images/dhwani_hover_help.png)
 
 Whenever you wonder what a specific control, indicator, dial, or diagram element does:
 
 1. Click the **`?`** button in the top-right bar (or press **`?`** on your keyboard).
-2. The top-bar button glows cyan and a subtle status pill appears at the bottom (`Hover Help ON — Hover any control to inspect · Esc to exit`).
-3. Move your cursor over **any** UI element—buttons, sliders, piano keys, Tonnetz triangles, compass dial, badge pills, KPI counters, or settings controls.
-4. A **cyan spotlight ring** outlines the target control and a **floating frosted Help Card** appears beside it with its category, title, clear explanation, and pro tip.
-5. Press **`Esc`** (or click **`?`** / **`Exit`**) to resume normal interaction.
-
-> **Tip:** Hover Help is non-destructive—clicking anywhere inside the workspace while Help Mode is active won't accidentally change your scale, trigger notes, or alter settings; only the `?` button and `Exit` button toggle Help Mode off.
+2. The top-bar button glows cyan and a subtle status pill appears at the bottom (`Hover Help ON — Move over any UI item to see what it does · Esc · Exit`).
+3. Move your cursor over **any** UI element—buttons, sliders, piano keys, Tonnetz triangles, compass dial, badge cards, KPI counters, or settings controls.
+4. A **cyan spotlight ring** outlines the target control and **one unified frosted Help Card** appears beside it, combining live item-specific status (such as a badge's exact reps/accuracy or a button's live state), its general explanation, and pro tips. Native browser tooltips are automatically suppressed while Help Mode is active so nothing ever overlaps.
+5. Press **`Esc`** (or click **`?`** / **`Esc · Exit`**) to resume normal interaction.
 
 ---
 
@@ -80,36 +78,37 @@ Right next to the Root selector sits the **Lesson Lock** toggle button:
 Switch playing views anytime using the segmented toggle at the top of the **Guided Practice** panel:
 
 ### Optical Cascade View (Default)
-![Ivory Light Mode with Hydrangea Blush Cascade](./images/dhwani_hydrangea_light.png)
+![Warm Parchment Light Mode with Emerald Ember Cascade](./images/dhwani_warm_parchment_light.png)
 
-* **Sequence-Graduated Glow Beams:** Straight vertical guide lines extend from the center of each illuminated piano key directly into its upcoming **"to be played"** note pills.
-  * **Immediate next notes** glow brightest **white-hot** so your eyes lock onto the exact next attack instantly.
-  * **Farther upcoming notes** taper smoothly in brightness according to their sequence distance.
-  * **Inactive lanes** stay calmly dimmed to keep the stage clutter-free.
-* **1:1 Key Alignment:** Every descending pill aligns precisely with the virtual piano key below and displays its verified finger number (`1–5`).
-* **Rainbow Progress Scrubber:** Drag or click anywhere along the horizontal rainbow bar beneath the keyboard to jump forward or backward to any step or measure in a scale, arpeggio, or song.
+* **Sequence-Graduated Glow Beams:** Straight vertical guide lines extend from the center of each illuminated piano key directly into its upcoming **"to be played"** note pills—glowing brightest **white-hot** for immediate next notes, progressively dimmer for farther notes, and dimmed for inactive lanes.
+* **Distinct Target vs. Pressed Key Colors:** The next **"about to be played"** key glows **crisp pure white**, while any **"currently pressed"** key illuminates in a **lighter, vividly saturated tint of that key's current color** (both on-screen and on physical ROLI Piano LEDs), making it effortless to tell held notes apart from the next target.
+* **1:1 Key Alignment & Rainbow Scrubber:** Every descending pill aligns precisely with the virtual piano key below and displays its verified finger number (`1–5`). Drag or click anywhere along the horizontal rainbow bar beneath the keyboard to jump forward or backward to any step or measure.
+* **Live Sight-Reading Micro-HUD:** Right beneath the scrubber bar, Dhwani displays the active note's staff position, scale degree, interval, solfège, and traditional sight-reading mnemonics (e.g., *All Cows Eat Grass* for Bass Clef spaces `A–C–E–G`, *Good Boys Do Fine Always* for Bass lines, *F–A–C–E* for Treble spaces, and *Every Good Boy Does Fine* for Treble lines).
 
-### Grand Staff View & Music Theory Drills
+### Non-Sliding Sheet-Paper Grand Staff & Music Theory Drills
 ![Grand Staff Treble Landmark Theory Drill](./images/dhwani_staff_theory.png)
 
-* Displays live **Treble + Bass Clef** sheet music notation synchronized with your upcoming targets and live played MIDI notes.
-* In **Theory Mode**, use the **Hints** checkbox in the practice bar to toggle note-name labels and reading mnemonics (such as *"Middle C ledger line"*, *"Treble G Line 2"*, or *"Every Good Boy Does Fine"*) off once you are ready to test true sight-reading.
+* **Never Slides Horizontally:** Just like real printed sheet music, notes stay anchored in place on the staff:
+  * **Palindromic Scales** print once on a single static staff and bounce the active highlight left → right (`↑ Ascending`) and back right → left (`↓ Descending`) across the same notes with updated descending fingerings.
+  * **Songs, Arpeggios, Chords & Theory Drills** stack into fixed multi-line vertical Grand Staff systems (`8` notes per line) that scroll cleanly down the page like real sheet paper.
+* **Live Pitch-Colored Noteheads:** Played notes appear as subtle pitch-colored sheet-music notehead ovals aligned to the active column.
+* In **Theory Mode**, toggle **Hints** in the practice bar to hide note-name labels and reading mnemonics once you are ready to test true sight-reading.
 
 ### Step Cards View
-* A clean, scrollbar-free horizontal strip of root-to-root note cards showing both ascending and descending fingerings with live checkmarks as you complete each step.
+* A clean, scrollbar-free horizontal strip of root-to-root note cards showing both ascending and descending fingerings with live checkmarks—and illuminating brightly in real time during **Demo**, **Loop**, and live keyboard playing.
 
 ---
 
 ## 5. Harmonic Geometry: 12-Tone Octave Circle & 3D Tonnetz Cylinder
 
 <p align="center">
-  <img src="./images/dhwani_tonnetz_closeup.png" alt="Unified Octave Circle and 3D Vertical Tonnetz Cylinder" width="380" />
+  <img src="./images/dhwani_tonnetz_closeup.png" alt="Unified Octave Circle and 3D Vertical Tonnetz Cylinder in Rainbow Mode" width="380" />
 </p>
 
 Both left-sidebar views share a unified header layout and can be **independently minimized or expanded** into compact tabs by clicking their header chevron (`⌄` / `›`). Collapse states are remembered automatically across sessions.
 
 ### 12-Tone Octave Circle
-* **Concentric Octave Rings (`C-1`–`C5+`):** Every note you play lights up both on the outer 12-tone chromatic clock and on its exact octave ring (dynamically expanding dashed outer rings for `C6+`).
+* **Concentric Octave Rings (`C-1`–`C5+`):** Every note you play lights up both on the outer 12-tone chromatic clock (with large, high-legibility pitch-class badges) and on its exact octave ring (dynamically expanding dashed outer rings for `C6+`).
 * **Animated Rigid-Body Mode Rotation (`⟲` / `⟳`):** Clicking **Rotate Left (CCW)** or **Rotate Right (CW)** smoothly animates the entire scale polygon—complete with a fading ghost of the origin polygon, vertex pips, and a directional sweep arc—demonstrating visually that church modes (`Ionian → Dorian → Phrygian → …`) are literally rotations of the exact same geometric shape.
 * **Compare Overlay (`⇄ Compare`):** Overlays a second dashed amber polygon (`Scale B`) so you can compare shared vs. altered tones between two scales at a glance.
 * **Spider Mode (`🕸 Spider`):** Curves the concentric rings and polygon edges into an inward spider-web projection.
@@ -131,20 +130,21 @@ The **Tonnetz** (*tone network*) maps harmonic proximity rather than linear pitc
   * When **unlocked (cyan)**, the cylinder smoothly glides to keep the chords and notes you play centered in front of you.
   * When **locked (amber)**, the cylinder stays anchored at your chosen viewing angle.
 * **Bottom-Center 360° Viewing Compass:**
-  * Shows a top-down radar of the cylinder with your exact heading (e.g., `315° NW`), the **red Home Tonic (`0°`)** marker, and the highlighted **160° FOV wedge** showing the exact degree window currently visible (e.g., `235°–35°`).
+  * Shows a top-down radar of the cylinder with your exact heading (e.g., `30° NE`), the **red Home Tonic (`0°`)** marker, and the highlighted **160° FOV wedge** showing the exact degree window currently visible (e.g., `310°–110°`).
   * **Drag or click directly on the compass dial** to aim the cylinder anywhere around 360°, or **click the degree readout** to snap back to **`0° Front`**.
 
 ---
 
-## 6. Key Lights Themes, Hydrangea & Light/Dark Studio Modes
+## 6. Key Lights Themes, Warm Parchment & Light/Dark Studio Modes
 
-* **Dark / Light Mode Toggle (`☀` / `☾`):** Switch instantly between **Ebony & Ivory (Dark)** and **Ivory Studio (Light)** from the top bar, or visit **Settings → Themes & Background** to customize fluid background intensity and import/export custom theme JSON files.
+* **Dark / Light Mode Toggle (`☀` / `☾`):** Switch instantly between dark and light workspaces from the top bar, or visit **Settings → Themes & Background** to select **Ebony & Ivory** (default dark), **Warm Parchment** (warm sunlit paper light mode), **Ivory Studio**, **Graphite Studio**, **Midnight Blue**, **Nordic Daylight**, or import/export custom theme JSON files.
 * **Key Lights Theme Dropdown & Shuffle (`🔀`):** Pick directly from **18 curated palettes** in the top bar (or click **Shuffle** to cycle randomly):
+  * **Default Studio Palette:** **Emerald Ember** (ember-orange root `#ff6b2b` + lush emerald scale tones `#2ed573` / `#22c488`).
   * **Botanical Themes:** **Hydrangea** (leaf-green root + soft sky-to-periwinkle petals) and **Hydrangea Blush** (blossom-pink root + soft sky-to-periwinkle petals, no green).
-  * **Studio & Neon Themes:** Dhwani Neon, Cyberpunk, Sunset Coral, Aurora Mint, Oceanic Gold, Tokyo Night, Sakura Dusk, Solar Flare, Nordic Frost, Amethyst Pulse, Miami Vice, Emerald Ember, Electric Lime, Midnight Tangerine, Velvet Rose, and Cobalt Amber.
+  * **Studio & Neon Themes:** Dhwani Neon, Cyberpunk, Sunset Coral, Aurora Mint, Oceanic Gold, Tokyo Night, Sakura Dusk, Solar Flare, Nordic Frost, Amethyst Pulse, Miami Vice, Electric Lime, Midnight Tangerine, Velvet Rose, and Cobalt Amber.
 * **Key Illumination Modes** (below the piano):
+  * **Scale & Root (Default):** Uses your active Key Lights palette to separate the Root tone cleanly from Scale tones.
   * **Rainbow:** Each of the 12 pitch classes uses its signature ROLI spectrum color.
-  * **Scale & Root:** Uses your active Key Lights palette to separate the Root tone cleanly from Scale tones.
   * **Ebony & Ivory:** Clean acoustic monochrome keyboard appearance.
 
 ---

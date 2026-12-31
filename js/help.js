@@ -416,29 +416,58 @@ export const HELP_BY_SELECTOR = [
   }
 ];
 
+function readNativeTitle(node) {
+  if (!node) return "";
+  const direct = typeof node.getAttribute === "function" ? node.getAttribute("title") : "";
+  const stashed = node.dataset?.helpNativeTitle || "";
+  return String(direct || stashed || "").trim();
+}
+
+function isRedundantDetail(detail, entry) {
+  if (!detail) return true;
+  const norm = s => String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  const nd = norm(detail);
+  if (!nd) return true;
+  if (norm(entry.body).includes(nd) || norm(entry.title) === nd) return true;
+  return false;
+}
+
 /**
  * Pure resolver: given any DOM element (or mock element in tests), find the most specific
- * help card entry { cat, title, body, tip?, target } by walking up the DOM tree.
+ * help card entry { cat, title, body, detail?, tip?, target } by walking up the DOM tree,
+ * combining curated Hover Help knowledge with any item-specific native title detail into ONE card.
  */
 export function resolveHelpEntry(el) {
   let cur = el;
   let fallback = null;
+  let itemDetail = "";
 
   while (cur && cur.nodeType === 1) {
+    const titleHere = readNativeTitle(cur);
+    if (!itemDetail && titleHere) {
+      itemDetail = titleHere;
+    }
+
     // 1. Explicit data-help attributes
     if (cur.dataset && cur.dataset.helpBody) {
-      return {
+      const entry = {
         cat: cur.dataset.helpCat || "Studio Control",
         title: cur.dataset.helpTitle || cur.getAttribute("aria-label") || "UI Control",
         body: cur.dataset.helpBody,
         tip: cur.dataset.helpTip || "",
         target: cur
       };
+      const detail = titleHere || itemDetail;
+      if (detail && !isRedundantDetail(detail, entry)) entry.detail = detail;
+      return entry;
     }
 
     // 2. Exact ID lookup
     if (cur.id && HELP_BY_ID[cur.id]) {
-      return { ...HELP_BY_ID[cur.id], target: cur };
+      const entry = { ...HELP_BY_ID[cur.id], target: cur };
+      const detail = titleHere || itemDetail;
+      if (detail && !isRedundantDetail(detail, entry)) entry.detail = detail;
+      return entry;
     }
 
     // 3. Selector lookup
@@ -446,7 +475,10 @@ export function resolveHelpEntry(el) {
       for (const item of HELP_BY_SELECTOR) {
         try {
           if (cur.matches(item.selector)) {
-            return { ...item.entry, target: cur };
+            const entry = { ...item.entry, target: cur };
+            const detail = titleHere || itemDetail;
+            if (detail && !isRedundantDetail(detail, entry)) entry.detail = detail;
+            return entry;
           }
         } catch {}
       }
@@ -454,16 +486,15 @@ export function resolveHelpEntry(el) {
 
     // 4. Collect nearest meaningful native title / aria-label fallback on interactive elements
     if (!fallback) {
-      const titleAttr = cur.getAttribute?.("title")?.trim();
       const ariaLabel = cur.getAttribute?.("aria-label")?.trim();
       const tag = (cur.tagName || "").toUpperCase();
       const isInteractive = tag === "BUTTON" || tag === "SELECT" || tag === "INPUT" || tag === "A" || cur.getAttribute?.("role") === "button";
-      if (titleAttr && (isInteractive || titleAttr.length >= 12)) {
+      if (titleHere && (isInteractive || titleHere.length >= 12)) {
         const cleanText = (cur.textContent || "").replace(/\s+/g, " ").trim().slice(0, 42);
         fallback = {
           cat: "Studio Control",
           title: ariaLabel || cleanText || "Control",
-          body: titleAttr,
+          body: titleHere,
           tip: "",
           target: cur
         };
@@ -479,10 +510,42 @@ export function resolveHelpEntry(el) {
 let helpActive = false;
 let initialized = false;
 let lastTarget = null;
+let lastDetailKey = "";
 let popoverEl = null;
 let spotlightEl = null;
 let bannerEl = null;
 let toggleBtnEl = null;
+
+function stashElementTitle(node) {
+  if (!node || node.nodeType !== 1 || typeof node.getAttribute !== "function") return;
+  const t = node.getAttribute("title");
+  if (t !== null && t !== "") {
+    if (node.dataset) node.dataset.helpNativeTitle = t;
+    node.removeAttribute("title");
+  }
+}
+
+function stashNativeTitlesInSubtree(root = document) {
+  if (!root || typeof root.querySelectorAll !== "function") return;
+  root.querySelectorAll("[title]").forEach(stashElementTitle);
+}
+
+function stashAncestorTitles(el) {
+  let cur = el;
+  while (cur && cur.nodeType === 1) {
+    stashElementTitle(cur);
+    cur = cur.parentElement;
+  }
+}
+
+function restoreNativeTitles() {
+  if (typeof document === "undefined") return;
+  document.querySelectorAll("[data-help-native-title]").forEach(node => {
+    const saved = node.dataset?.helpNativeTitle;
+    if (saved) node.setAttribute("title", saved);
+    delete node.dataset.helpNativeTitle;
+  });
+}
 
 function ensureHelpOverlayDom() {
   if (typeof document === "undefined") return false;
@@ -515,6 +578,7 @@ function ensureHelpOverlayDom() {
 
 function hideHelpHighlight() {
   lastTarget = null;
+  lastDetailKey = "";
   if (spotlightEl) spotlightEl.classList.remove("visible");
   if (popoverEl) {
     popoverEl.classList.remove("visible");
@@ -528,20 +592,17 @@ function positionHelpCard(targetRect, clientX, clientY) {
   const vh = window.innerHeight;
   const pad = 12;
 
-  // Measure rendered popover dimensions
-  const pw = Math.min(316, popoverEl.offsetWidth || 290);
-  const ph = popoverEl.offsetHeight || 120;
+  const pw = Math.min(340, popoverEl.offsetWidth || 308);
+  const ph = popoverEl.offsetHeight || 130;
 
   let left = (Number.isFinite(clientX) ? clientX : targetRect.right) + 16;
   let top = (Number.isFinite(clientY) ? clientY : targetRect.bottom) + 16;
 
-  // Flip horizontally if near right viewport edge
   if (left + pw + pad > vw) {
     left = (Number.isFinite(clientX) ? clientX : targetRect.left) - pw - 16;
   }
   if (left < pad) left = Math.max(pad, Math.min(vw - pw - pad, targetRect.left));
 
-  // Flip vertically if near bottom viewport edge (keep clear of bottom banner too)
   const bottomLimit = vh - 58;
   if (top + ph + pad > bottomLimit) {
     top = (Number.isFinite(clientY) ? clientY : targetRect.top) - ph - 16;
@@ -566,6 +627,9 @@ function renderHelpForElement(rawEl, clientX, clientY) {
     hideHelpHighlight();
     return;
   }
+  // Ensure newly rendered DOM nodes never trigger a duplicate native browser tooltip
+  stashAncestorTitles(rawEl);
+
   const info = resolveHelpEntry(rawEl);
   if (!info || !info.target) {
     hideHelpHighlight();
@@ -587,11 +651,14 @@ function renderHelpForElement(rawEl, clientX, clientY) {
     spotlightEl.classList.add("visible");
   }
 
-  if (popoverEl && target !== lastTarget) {
+  const detailKey = `${info.title}|${info.detail || ""}`;
+  if (popoverEl && (target !== lastTarget || detailKey !== lastDetailKey)) {
     lastTarget = target;
+    lastDetailKey = detailKey;
     popoverEl.innerHTML = `
       <div class="help-pop-cat">${escapeHtml(info.cat)}</div>
       <div class="help-pop-title">${escapeHtml(info.title)}</div>
+      ${info.detail ? `<div class="help-pop-detail">${escapeHtml(info.detail)}</div>` : ""}
       <div class="help-pop-body">${escapeHtml(info.body)}</div>
       ${info.tip ? `<div class="help-pop-tip"><strong>Tip:</strong> ${escapeHtml(info.tip)}</div>` : ""}
     `;
@@ -609,6 +676,11 @@ export function setHoverHelpActive(active) {
   if (!ensureHelpOverlayDom()) return;
   helpActive = Boolean(active);
   document.body.classList.toggle("help-mode-active", helpActive);
+  if (helpActive) {
+    stashNativeTitlesInSubtree(document);
+  } else {
+    restoreNativeTitles();
+  }
   if (toggleBtnEl) {
     toggleBtnEl.classList.toggle("is-active", helpActive);
     toggleBtnEl.setAttribute("aria-pressed", helpActive ? "true" : "false");
