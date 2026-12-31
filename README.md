@@ -1,49 +1,86 @@
-<img width="2666" height="1416" alt="Dhwani" src="https://github.com/user-attachments/assets/b969a61d-354e-42ff-9c7b-807a102988c8" />
-
 # Dhwani
 
-**Dhwani** (*ध्वनि* — sound, tone, resonance) is an interactive **piano practice workspace**, **12-tone pitch-class circle**, and **RAM-only per-key RGB MIDI hardware controller** built with zero-build native ES Modules and JSON datasets for instant static hosting and GitHub Pages deployment.
+![Dhwani Interactive Piano & Practice Studio](docs/images/dhwani_hero_dark.png)
 
-Dhwani connects music theory geometry directly to your physical keyboard—letting you explore scales, chords, and arpeggios visually, hear them with built-in Web Audio synths, and practice with always-on recording, verified fingerings, live Wikipedia history, key-specific popular song references, and real-time per-key LED feedback.
+**Dhwani** (*ध्वनि* — sound, tone, resonance) is an interactive **piano practice studio**, **harmonic geometry lab** (**12-Tone Octave Circle** + **3D Vertical Tonnetz Cylinder**), and **RAM-only per-key RGB MIDI hardware controller** built with zero-build native ES Modules and JSON datasets for instant local use or static GitHub Pages deployment.
+
+Dhwani bridges music theory geometry, sight-reading, and muscle memory directly to your physical keyboard—letting you explore scales, chords, arpeggios, classical pieces, and theory drills visually, hear them with humanized Web Audio synthesis or native REAPER DAW routing, and practice with real-time LED key lighting, live chord/scale auto-detection, and collectible conservatory mastery badges.
+
+> **New to Dhwani?** Open the full illustrated **[User Guide & Studio Handbook (`docs/USER_GUIDE.md`)](docs/USER_GUIDE.md)** for visual walkthroughs, shortcuts, geometry tips, and hardware setup—or click the **`?`** button in the top bar (or press **`?`**) to inspect any control live inside the app.
 
 ---
 
-## Features
+## Visual Tour
 
-### 1. Focused Obsidian Interface
-* **Ebony & Ivory Theme:** Deep matte obsidian surfaces with warm ivory controls so color is reserved strictly for notes and keys (with an optional **Midnight Blue** theme in **Settings**).
-* **Cascade & Compact Step Cards Views:** Switch between vertical approaching note pills (**Cascade**) and scrollbar-free root-to-root **Step Cards** that traverse up to the octave and bounce back down across the same cards with ascending and descending fingerings.
-* **Illuminated Virtual Piano:** 49-key (`C2–C6`) or 24-key (`C3–B4`) illuminated keyboard supporting **Rainbow**, **Scale & Root**, and **Ebony & Ivory** illumination modes, plus 16 curated color palettes with one-click **Shuffle** and a **hardware-only Luminosity slider** for late-night playing.
-* **Live Chord Detector:** Identifies chords and slash inversions in real time as you play on your MIDI keyboard or computer keys.
+### Ivory Studio Light Mode & Hydrangea Themes
+Switch between **Ebony Dark** and **Ivory Studio Light** with a single click, and choose from **18 curated Key Lights palettes**—including the botanical **Hydrangea** (leaf-green root) and **Hydrangea Blush** (blossom-pink root) themes with low-contrast sky-to-periwinkle shimmer.
 
-### 2. 12-Tone Concentric Octave Circle
-* Plots **C-1 through C5** as concentric inner rings around the 12-tone chromatic clock, dynamically revealing dashed outer rings (**C6, C7+**) whenever higher notes are played.
-* Toggle custom notes directly on the perimeter, rotate through modes (`⟲ / ⟳`), switch to curved **Spider Mode** (`🕸 Spider`), overlay **Scale B** for polygon comparison, and preview diatonic triad triangles.
+![Dhwani Ivory Light Mode with Hydrangea Blush Cascade](docs/images/dhwani_hydrangea_light.png)
 
-### 3. Always-Listening Practice Recorder, Dynamic Octaves & Verified Fingerings
-* **Always-On Recording:** Just play—noodling while idle never penalizes accuracy, and hitting the starting note/chord begins tracking automatically, highlights each upcoming target key in crisp white on screen and hardware, and logs completed reps with optional **Auto-BPM Step-Up** on $\ge 90\%$ accuracy.
-* **LH / RH / Both with Dynamic Edge ↔ Middle Octave Switching:** Select Left Hand, Right Hand, or Both Hands; on 49-key keyboards, pressing an edge-octave root (`C2` for LH, `C5` for RH) dynamically shifts finger numbers and targets to the edge octave, and pressing a middle-octave root (`C3` / `C4`) shifts right back.
-* **3-Tier Fingering Engine:**
-  1. **Tier 1 (`✓ ABRSM / Alfred Standard`):** Verified 12-key RH/LH tables for Major, Natural Minor, Harmonic Minor, Melodic Minor, Chromatic, and RCM/Alfred chord inversions & black-key arpeggios.
-  2. **Tier 2 (`↻ Parent-Scale Rotation`):** Church modes, Melodic Minor modes, and Harmonic Minor modes (including *Maqam Hijaz*) rotated from their verified parent scale to keep thumbs off black keys.
-  3. **Tier 3 (`⚙ Ergonomic Solver`):** Dynamic-programming solver for pentatonics, world scales, symmetrical scales, and custom-clicked circles.
+### Interactive Hover Help Inspector (`?`)
+Unsure what any button, dial, triangle, or metric does? Click **`?`** in the top bar (or press **`?`** on your keyboard) and hover over any element in the studio to highlight it with a cyan spotlight ring and read a floating explanation card with pro tips. Press **`Esc`** to exit anytime.
 
-### 4. Categorized Library, Wikipedia History, Popular Songs & Citations
-* **59 Scales** (*Diatonic & Church Modes*, *Minor & Jazz Modes*, *Pentatonic & Blues*, *World, Maqam & Raga*, *Symmetrical & Bebop*).
-* **36 Chords** (*Triads & Suspended*, *Sixth & Seventh*, *Extended 9/11/13*, *Altered & Jazz Voicings*) with Root, 1st, 2nd, and 3rd inversions.
-* **14 Arpeggio & Technique Drills** (*Triad Sweeps*, *Alberti Bass*, *Ballad Spread*, *Waltz*, *Seventh & 9th Sweeps*, *Broken 3rds*, *Quartal 4ths*, *Hanon Wave*, etc.).
-* **Live Wikipedia History:** Fetches concise multi-sentence introductory paragraphs directly from Wikipedia with local fallback and an external article link.
-* **Key-Specific Popular Songs & Pieces:** Curated bulleted song & classical piece examples that update per key across all 12 Major and 12 Minor keys (plus modes, blues, chords, and arpeggios)—clicking any entry opens a Google Search for quick listening and study.
-* **Verified Citations:** Direct learning backlinks (**Pianote**, **Walk That Bass**, **Open Music Theory**, **Ian Ring's *A Study of Scales***, and **MaqamWorld**).
+![Interactive Hover Help Inspector active on the Octave Circle](docs/images/dhwani_hover_help.png)
 
-### 5. RAM-Only Per-Key RGB MIDI Controller (ROLI Piano / LUMI Keys)
-* **Bi-directional USB MIDI & Web Bluetooth MIDI** with **MPE multi-channel pitch bend** and sustain pedal (`CC64`) support.
-* **RAM-Only LittleFoot Per-Key RGB565 (Zero Firmware Flashing):** Uploads a compact 130-byte RAM-only LittleFoot LED renderer over standard Web MIDI `0x77` SysEx (preserving native MPE/MIDI key sensing), enabling arbitrary per-key RGB colors across all 49 keys (or 24 keys on LUMI Keys) for every built-in scale, custom scale, chord, hover preview, and white active/target flash. Cleanly restores stock firmware on tab close via `END_API_MODE` and controls hardware PWM brightness live (`ID 36`) via the Luminosity slider.
-* **Graceful Fallbacks & Additional Protocols:** Automatically falls back to stock `0x77` `setConfig` + Note-On if a device does not echo the LittleFoot VM challenge, and also supports **`blocksd` Local WebSocket** (`ws://127.0.0.1:8765`) and **MIDI Note-On Mirror**.
+### Harmonic Geometry: 12-Tone Octave Circle & 3D Tonnetz Cylinder
+Both geometry views live in unified, independently **collapsible** left-hand cards (`⌄` / `›`):
+* **12-Tone Octave Circle:** Concentric rings (`C-1`–`C5+`) with smooth **rigid-body polygon rotation animations** (`⟲` / `⟳`) showing visually that modes are rotations of the exact same shape, **Scale B Compare**, and **Spider Mode**.
+* **3D Vertical Tonnetz Cylinder:** A 90°-rotated neo-Riemannian harmonic cylinder with **true isosceles Major (`▷`) and Minor (`◁`) triangles**, **persistent latched notes & chords** (`✕ Clear`), smooth **Auto-Move Follow + Lock**, and an interactive **bottom-center 360° Viewing Direction & 160° FOV Compass**.
 
-### 6. Progress Tracking & Local File Storage
-* Tracks practice counts per scale/chord/arpeggio and key, per-hand reps (`LH / RH / Both`), best BPM, accuracy, mastery stars, daily streaks, and session history.
-* **User-Chosen Save Location:** On Chromium desktop browsers, link any local `.json` file (`dhwani-progress.json`) via the **File System Access API** for automatic disk saving; includes `localStorage` and **Export / Load JSON** fallback for all other browsers.
+<p align="center">
+  <img src="docs/images/dhwani_tonnetz_closeup.png" alt="Octave Circle and 3D Cylindrical Tonnetz Close-Up" width="380" />
+</p>
+
+### Interactive Grand Staff & Sight-Reading Theory Drills
+Switch instantly between **Cascade**, **Staff Notes**, and **Step Cards** views. **Theory Mode** offers 9 guided treble/bass clef landmark, note-reading, and interval drills with optional hint toggles.
+
+![Grand Staff Treble Landmark Theory Drill](docs/images/dhwani_staff_theory.png)
+
+### Categorized Library (140 Built-In Exercises)
+Search, filter, and audition **59 Scales**, **36 Chords**, **14 Arpeggios**, **22 Songs & Pieces**, and **9 Music Theory Drills**—each paired with verified fingerings, live Wikipedia history, interval steps, clickable diatonic chords, and key-specific popular song references.
+
+![Dhwani Browse Library](docs/images/dhwani_browse_library.png)
+
+### Conservatory Progress & Collectible Mastery Badges
+Track daily streaks, per-hand reps (`LH` / `RH` / `Both`), accuracy, and personal best BPM across all 140 exercises—earning unique geometric badges at conservatory milestones (**5× Bronze**, **10× Silver**, **21× Gold**, **50× Prism Holo**), with automatic disk sync to a user-chosen `.json` file (such as inside an Obsidian vault).
+
+![Practice Progress and Collectible Mastery Badge Case](docs/images/dhwani_badges_progress.png)
+
+### Hardware Key-Light Controller & REAPER DAW Bridge
+Connect a **ROLI Piano (49-key)** or **LUMI Keys (24-key)** over USB-C or Web BLE MIDI for **RAM-only per-key RGB565 lighting**, remembered MIDI port selection (prioritizing ROLI Piano over Seaboard when both are plugged in), multi-tab LED leadership arbitration, and live SysEx telemetry.
+
+![Hardware and Key Lights Settings](docs/images/dhwani_settings_hardware.png)
+
+---
+
+## Key Capabilities
+
+### Guided Practice & Smart Auto-Detection
+* **Optical Cascade with Sequence-Graduated Beams:** Straight vertical glow lines originate from the center of each key to its upcoming note pills—shining brightest white-hot for immediate next notes, progressively dimmer for farther notes, and dimmed for inactive lanes.
+* **Auto Lesson Switch & 🔒 Lesson Lock:** When unlocked, playing any 3+ note chord (e.g., `Cmaj7`, `Dm9`) or playing a melodic scale automatically detects and switches Dhwani straight to that lesson. Click the **🔒 Lock** button beside the lesson selector to stay anchored on your current drill.
+* **Always-Listening Practice Recorder:** Noodling never penalizes accuracy; hitting the starting note/chord starts tracking automatically, supports **Auto-Detect Hand** (`LH` / `RH` / `Both`) with dynamic edge-octave switching (`C2 ↔ C3`, `C4 ↔ C5`), and includes optional **Auto-BPM Step-Up** at $\ge 90\%$ accuracy.
+* **3-Tier Verified Fingering Engine:**
+  1. **Tier 1 (`✓ ABRSM / Alfred Standard`):** Verified 12-key RH/LH tables for Major, Minor variants, Chromatic, and RCM/Alfred inversions & black-key arpeggios.
+  2. **Tier 2 (`↻ Parent-Scale Rotation`):** Church, Melodic Minor, and Harmonic Minor modes rotated from verified parent scales.
+  3. **Tier 3 (`⚙ Ergonomic Solver`):** Dynamic-programming fingering solver for pentatonics, world scales, symmetrical scales, and custom polygons.
+* **Full Session Persistence:** Automatically remembers your last mode, scale/chord/song/drill, root key, hand mode, Cascade/Staff view, Key Lights theme, Light/Dark theme, Lesson Lock, Tonnetz Auto-Move Lock, collapsed panel tabs, and preferred MIDI Input/Output ports across reloads.
+
+### Hardware & DAW Integration
+* **RAM-Only LittleFoot Per-Key RGB565 (Zero Firmware Flashing):** Uploads a compact 130-byte RAM-only LED renderer over Web MIDI `0x77` SysEx (preserving native MPE/MIDI key sensing) to illuminate arbitrary per-key colors on all 49 or 24 keys. Cleanly restores stock firmware via `END_API_MODE` when the tab closes.
+* **Live Hardware Luminosity Slider:** Scales physical ROLI LED PWM brightness (`10%–100%`) without dimming the browser UI.
+* **Native REAPER MIDI-FX Bridge (`dhwani-bridge/`):** Rust CLAP/VST3 plugin + local WebSocket bridge syncing live REAPER project BPM and forwarding MIDI between Dhwani and your DAW tracks (automatically muting browser audio when DAW routing is active).
+
+---
+
+## Keyboard Shortcuts
+
+| Key | Action |
+| :--- | :--- |
+| **`?`** | Toggle **Interactive Hover Help Inspector** ON / OFF |
+| **`Esc`** | Exit Hover Help, or stop active Demo / Loop / Library audition playback |
+| **`A W S E D F T G Y H U J K`** | Play **C4 – C5** (`MIDI 60–72`) directly from your computer keyboard |
+| **Drag Tonnetz Cylinder / Compass** | Smoothly spin the 3D Tonnetz cylinder across all 360° |
+| **Click / Drag Rainbow Scrubber** | Jump to any step or measure in the active scale, arpeggio, or song |
 
 ---
 
@@ -51,37 +88,55 @@ Dhwani connects music theory geometry directly to your physical keyboard—letti
 
 ```text
 dhwani/
-├── index.html               # Application shell (loads ./js/main.js)
-├── README.md                # Project documentation
-├── .github/workflows/
-│   └── pages.yml            # GitHub Pages deployment workflow (Node 24-native actions)
+├── index.html                  # Application shell (loads ./js/main.js)
+├── README.md                   # Project overview & visual tour
+├── docs/
+│   ├── USER_GUIDE.md           # Full illustrated studio handbook & reference
+│   └── images/                 # Curated high-DPI documentation screenshots
 ├── css/
-│   └── styles.css           # Dhwani Ebony & Ivory UI, keyboard, sidebar & settings drawer
+│   └── styles.css              # Ebony/Ivory UI, Cascade, Tonnetz, Hover Help & Themes
 ├── data/
-│   ├── scales.json          # 59 scales + 19 native ROLI firmware scale mappings
-│   ├── chords.json          # 36 chords & voicings
-│   ├── arpeggios.json       # 14 arpeggio & technique patterns
-│   ├── history.json         # 109-entry History & Origin fallback encyclopedia
-│   ├── wikipedia.json       # Verified Wikipedia article slugs for every item
-│   ├── songs.json           # Key-specific & mode-specific Popular Songs & Pieces
-│   ├── palettes.json        # 16 curated LED & keyboard color palettes
-│   └── citations.json       # Verified YouTube, theory & math backlinks
-└── js/
-    ├── main.js              # Boot, JSON loader, inspector, library & progress views
-    ├── state.js             # Central state, dynamic octaves & pitch helpers
-    ├── fingering.js         # 3-tier ABRSM/Alfred + parent-mode + DP ergonomic solver
-    ├── audio.js             # Web Audio synths (Piano, Oboe, Rhodes, Pluck, Organ, Mute)
-    ├── roli-littlefoot.js   # RAM-only 49/24-key LittleFoot RGB565 assembler & 0x77 codec
-    ├── midi-roli.js         # Web MIDI, BLE-MIDI, Per-Key RGB session & fallback controller
-    ├── circle.js            # Concentric octave circle (C-1–C5+) & Spider Mode SVG renderer
-    ├── tutor.js             # Always-on recorder, dynamic octaves, Cascade & Step Cards
-    ├── wikipedia.js         # Live MediaWiki extracts fetcher with caching & fallback
-    └── storage.js           # localStorage + File System Access API persistence
+│   ├── scales.json             # 59 scales + 19 native ROLI firmware scale mappings
+│   ├── chords.json             # 36 chords & jazz voicings
+│   ├── arpeggios.json          # 14 arpeggio & technique patterns
+│   ├── pieces.json             # 22 beat-timed two-hand classical etudes & songs
+│   ├── theory.json             # 9 interactive Grand Staff & sight-reading drills
+│   ├── history.json            # Fallback history & origin encyclopedia
+│   ├── wikipedia.json          # Verified Wikipedia article slugs
+│   ├── songs.json              # Key- & mode-specific Popular Songs & Pieces
+│   ├── palettes.json           # 18 curated LED & keyboard palettes (incl. Hydrangea)
+│   └── citations.json          # Verified theory, pedagogy & math backlinks
+├── js/
+│   ├── main.js                 # Boot, session state, Auto Lesson Switch, views & wiring
+│   ├── state.js                # Central state, dynamic octaves & pitch helpers
+│   ├── help.js                 # Interactive Hover Help Inspector (?) registry & overlay
+│   ├── cascade.js              # 60fps Optical Cascade waterfall & graduated glow beams
+│   ├── notation.js             # Live Grand Staff (Treble + Bass clef) SVG renderer
+│   ├── circle.js               # 12-Tone Octave Circle, polygon rotation & Spider Mode
+│   ├── tonnetz.js              # 3D Vertical Tonnetz Cylinder, latch trail & 360° Compass
+│   ├── tutor.js                # Always-on recorder, chord/scale detectors & Step Cards
+│   ├── hand-detector.js        # Auto LH / RH / Both hand zone classification
+│   ├── fingering.js            # 3-tier ABRSM/Alfred + parent-mode + DP ergonomic solver
+│   ├── badges.js               # 140 collectible geometric SVG badges & mastery tiers
+│   ├── audio.js                # Web Audio synths (Piano, Rhodes, Organ, Oboe, Pluck, Mute)
+│   ├── humanize.js             # Expressive velocity & micro-timing humanization
+│   ├── roli-littlefoot.js      # RAM-only 49/24-key LittleFoot RGB565 assembler & codec
+│   ├── midi-roli.js            # Web MIDI, BLE-MIDI, port priority & Per-Key RGB controller
+│   ├── bridge.js               # Local REAPER MIDI-FX Bridge WebSocket & BPM sync
+│   ├── themes.js               # Dark/Light themes, custom CSS tokens & JSON import/export
+│   ├── fluid-bg.js             # GPU-friendly ambient fluid prism background canvas
+│   ├── wikipedia.js            # Live MediaWiki extracts fetcher with caching & fallback
+│   └── storage.js              # localStorage + File System Access API disk sync
+├── dhwani-bridge/              # Native Rust CLAP/VST3 MIDI-FX plugin for REAPER DAW
+├── tests/
+│   └── webapp_regression.mjs   # Zero-dependency static integrity & logic regression suite
+└── .github/workflows/
+    └── pages.yml               # GitHub Pages static deployment workflow
 ```
 
 ---
 
-## Running Locally
+## Running Locally & Testing
 
 Because Dhwani uses native ES Modules (`<script type="module">`), `fetch()`, Web MIDI, and Web Bluetooth, serve it over `http://localhost` or `https://` rather than opening `index.html` directly via `file://`.
 
@@ -93,32 +148,37 @@ python3 -m http.server 8080
 
 Open **`http://localhost:8080`** in **Chrome, Chromium, Brave, or Edge**.
 
+### Running the Regression Suite
+Verify syntax across all 20 ES modules, HTML/JS DOM ID integrity, CSS brace balance, Tonnetz/Compass geometry, Octave Circle rotation math, Scale/Chord auto-detection, MIDI port priority, and Hover Help resolution:
+
+```bash
+node tests/webapp_regression.mjs
+```
+
 ---
 
 ## Connecting a ROLI Piano / LUMI Keys
 
-1. Open **⚙ Settings** (top right) or click the hardware status pill.
-2. **USB-C:** Plug in your ROLI Piano and click **🔌 Connect MIDI** (allow SysEx when prompted). Ensure both **MIDI Input** and **MIDI Output** are selected for RAM-only Per-Key RGB.
-   * *Windows note:* If the port won't open, close ROLI Connect or stop the **ROLI Hardware Driver** service so the browser can access the MIDI port.
-3. **Bluetooth MIDI (Desktop):** Put the keyboard into pairing mode and click **ᛒ Web BLE MIDI**.
-4. **iPadOS:** Standard iPad browsers block Web MIDI/BLE. Open your hosted URL in **[MIDIWeb Browser](https://apps.apple.com/au/app/midiweb-browser/id6757226617)**, pair via `••• → Bluetooth MIDI`, then tap **🔌 Connect MIDI**.
+1. Open **Settings → Hardware & Key Lights** (or click the **No Hardware** pill in the top right).
+2. **USB-C:** Plug in your ROLI Piano and click **Connect USB MIDI** (allow SysEx when prompted). Dhwani remembers your chosen Input/Output ports and automatically prioritizes **ROLI Piano / LUMI Keys** over **Seaboard** when both are connected.
+   * *Windows note:* If the port won't open, close ROLI Connect or stop the **ROLI Hardware Driver** service so the browser can access the MIDI port exclusively.
+3. **Bluetooth MIDI (Desktop):** Put the keyboard into pairing mode and click **Connect Web BLE MIDI**.
+4. **iPadOS:** Open your hosted URL in **[MIDIWeb Browser](https://apps.apple.com/au/app/midiweb-browser/id6757226617)**, pair via `••• → Bluetooth MIDI`, then tap **Connect USB/BLE MIDI**.
 
-> **RAM-Only Safety:** Dhwani's Per-Key RGB mode runs strictly in volatile RAM and never calls `saveProgramAsDefault` or writes firmware flash. Closing or reloading the tab sends `END_API_MODE` to restore stock keyboard lighting immediately.
+> **RAM-Only Safety:** Dhwani's Per-Key RGB mode runs strictly in volatile RAM and never calls `saveProgramAsDefault` or writes to firmware flash. Closing or reloading the tab sends `END_API_MODE` to restore stock keyboard lighting immediately.
 
 ---
 
 ## Deploying to GitHub Pages
 
-Dhwani includes a zero-build GitHub Actions Pages workflow at `.github/workflows/pages.yml`:
+Dhwani includes a zero-build GitHub Actions Pages workflow at [`.github/workflows/pages.yml`](.github/workflows/pages.yml):
 
 1. Push to the `main` branch.
 2. In your repository **Settings → Pages**, set **Source** to **GitHub Actions**.
-3. Once the workflow completes, open your GitHub Pages URL.
-
-<img width="2666" height="1416" alt="Dhwani Interface" src="https://github.com/user-attachments/assets/eb6a63b1-34f9-4e49-a14e-3fb47ef9baf6" />
+3. Once the workflow finishes, open your GitHub Pages URL.
 
 ---
 
 ## License
 
-MIT License — feel free to fork, customize, and expand the scale, chord, song, and pattern JSON libraries.
+MIT License — feel free to fork, customize, and expand the scale, chord, piece, theory, and palette JSON libraries.

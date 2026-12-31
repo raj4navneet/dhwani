@@ -3308,3 +3308,166 @@ html[data-color-mode="light"] .pc-bar.root { background: var(--ivory); }
     max-width: 100%;
   }
 }
+
+/* ================= INTERACTIVE HOVER HELP INSPECTOR (?) ================= */
+.help-mode-btn {
+  width: 32px;
+  height: 32px;
+  padding: 0 !important;
+  font-size: 0.84rem !important;
+  font-weight: 800 !important;
+  border-radius: 50% !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.help-mode-btn.is-active {
+  border-color: rgba(0, 194, 255, 0.85) !important;
+  background: rgba(0, 194, 255, 0.20) !important;
+  color: var(--cyan) !important;
+  box-shadow: 0 0 14px rgba(0, 194, 255, 0.34);
+}
+body.help-mode-active,
+body.help-mode-active * {
+  cursor: help !important;
+}
+.help-spotlight {
+  position: fixed;
+  z-index: 9998;
+  pointer-events: none;
+  border-radius: 10px;
+  border: 2px solid var(--cyan);
+  background: rgba(0, 194, 255, 0.08);
+  box-shadow: 0 0 0 3px rgba(0, 194, 255, 0.16), 0 0 18px rgba(0, 194, 255, 0.32);
+  opacity: 0;
+  transition: left 0.08s ease, top 0.08s ease, width 0.08s ease, height 0.08s ease, opacity 0.12s ease;
+}
+.help-spotlight.visible {
+  opacity: 1;
+}
+.help-popover {
+  position: fixed;
+  z-index: 9999;
+  pointer-events: none;
+  width: 304px;
+  max-width: calc(100vw - 24px);
+  padding: 11px 13px 12px;
+  border-radius: 13px;
+  background: rgba(13, 16, 26, 0.94);
+  border: 1px solid rgba(0, 194, 255, 0.45);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.56), 0 0 0 1px rgba(255, 255, 255, 0.06) inset;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: #f4f4f6;
+  opacity: 0;
+  transform: translateY(4px);
+  transition: opacity 0.12s ease, transform 0.12s ease;
+}
+html[data-color-mode="light"] .help-popover {
+  background: rgba(255, 255, 255, 0.96);
+  border-color: rgba(2, 132, 199, 0.48);
+  box-shadow: 0 14px 32px rgba(15, 23, 42, 0.18), 0 0 0 1px rgba(15, 23, 42, 0.06) inset;
+  color: #18181b;
+}
+.help-popover.visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+.help-pop-cat {
+  display: inline-block;
+  font-family: var(--mono);
+  font-size: 0.60rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  color: var(--cyan);
+  margin-bottom: 4px;
+}
+html[data-color-mode="light"] .help-pop-cat {
+  color: #0284c7;
+}
+.help-pop-title {
+  font-size: 0.86rem;
+  font-weight: 800;
+  line-height: 1.25;
+  margin-bottom: 5px;
+  color: inherit;
+}
+.help-pop-body {
+  font-size: 0.76rem;
+  line-height: 1.48;
+  color: rgba(240, 242, 248, 0.86);
+}
+html[data-color-mode="light"] .help-pop-body {
+  color: #3f3f46;
+}
+.help-pop-tip {
+  margin-top: 7px;
+  padding-top: 6px;
+  border-top: 1px dashed rgba(255, 255, 255, 0.14);
+  font-size: 0.71rem;
+  line-height: 1.42;
+  color: var(--amber);
+}
+html[data-color-mode="light"] .help-pop-tip {
+  border-top-color: rgba(15, 23, 42, 0.12);
+  color: #b45309;
+}
+.help-mode-banner {
+  position: fixed;
+  left: 50%;
+  bottom: 14px;
+  transform: translate(-50%, 16px);
+  z-index: 9997;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 10px 7px 12px;
+  border-radius: 999px;
+  background: rgba(11, 15, 26, 0.92);
+  border: 1px solid rgba(0, 194, 255, 0.55);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: #f4f4f6;
+  font-size: 0.76rem;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.16s ease, transform 0.16s ease;
+}
+html[data-color-mode="light"] .help-mode-banner {
+  background: rgba(255, 255, 255, 0.96);
+  border-color: rgba(2, 132, 199, 0.52);
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.16);
+  color: #18181b;
+}
+.help-mode-banner.visible {
+  opacity: 1;
+  transform: translate(-50%, 0);
+  pointer-events: auto;
+}
+.help-banner-dot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: rgba(0, 194, 255, 0.22);
+  border: 1px solid rgba(0, 194, 255, 0.75);
+  color: var(--cyan);
+  font-weight: 800;
+  font-size: 0.74rem;
+}
+html[data-color-mode="light"] .help-banner-dot {
+  color: #0284c7;
+  border-color: #0284c7;
+}
+.help-banner-exit {
+  padding: 3px 9px !important;
+  font-size: 0.70rem !important;
+  font-weight: 700 !important;
+  border-radius: 999px !important;
+  cursor: pointer !important;
+}
+

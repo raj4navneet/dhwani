@@ -1,0 +1,665 @@
+/**
+ * Interactive Hover Help Inspector (?) for Dhwani.
+ * Toggle via top-bar `?` button or keyboard `?` key; hover any UI element to highlight it
+ * and view a concise floating card explaining what it is, what it does, and helpful tips.
+ */
+
+export const HELP_BY_ID = {
+  // Top Bar
+  selTopTimbre: {
+    cat: "Top Bar",
+    title: "Instrument Sound",
+    body: "Switch Dhwani's built-in Web Audio synthesizer timbre (Grand Piano, Rhodes, Organ, Pluck, Oboe, etc.) or choose Mute when routing MIDI to an external DAW.",
+    tip: "Automatically switches to Mute when REAPER Bridge or DAW MIDI Output is active (configurable in Settings)."
+  },
+  selTopPalette: {
+    cat: "Top Bar",
+    title: "Key Lights Color Theme",
+    body: "Choose from 18 curated LED & keyboard color palettes (including Hydrangea, Hydrangea Blush, Dhwani Neon, Aurora Mint, and more).",
+    tip: "Selecting a palette switches keyboard illumination to Scale & Root mode and syncs live to your physical ROLI LEDs."
+  },
+  btnShufflePalette: {
+    cat: "Top Bar",
+    title: "Shuffle Key Lights Theme",
+    body: "Randomly cycles to a new curated Key Lights color palette with a single click.",
+    tip: "Great for keeping long practice sessions visually fresh."
+  },
+  rngLuminosity: {
+    cat: "Top Bar",
+    title: "Hardware LED Luminosity",
+    body: "Dims or brightens your physical ROLI Piano / LUMI Keys LEDs (10%–100%) for late-night practice without dimming the on-screen interface.",
+    tip: "Adjusts hardware PWM brightness live over SysEx."
+  },
+  btnQuickThemeMode: {
+    cat: "Top Bar",
+    title: "Dark / Light Mode Toggle",
+    body: "Instantly switches the studio workspace between Ebony Dark mode and Ivory Light mode.",
+    tip: "Visit Settings → Appearance to pick custom themes or import/export theme JSON files."
+  },
+  btnHoverHelp: {
+    cat: "Top Bar",
+    title: "Hover Help Inspector",
+    body: "Turns Interactive Hover Help ON or OFF. While active, hover over any button, dial, chart, or key to see exactly what it is and does.",
+    tip: "Press '?' anytime to toggle Help Mode, or press Esc to exit."
+  },
+  bridgeStatus: {
+    cat: "Top Bar",
+    title: "REAPER MIDI-FX Bridge",
+    body: "Shows the live connection status and synced project BPM from the local Dhwani REAPER Bridge plugin.",
+    tip: "Click to jump straight to Settings → REAPER Bridge."
+  },
+  hwStatus: {
+    cat: "Top Bar",
+    title: "Hardware MIDI Status",
+    body: "Displays your currently connected MIDI keyboard or BLE-MIDI device and indicates whether this browser tab is the active LED controller.",
+    tip: "Click to open Hardware & Key-Light Settings, or reclaim LED control if another tab is open."
+  },
+
+  // Practice Control Bar
+  selScaleA: {
+    cat: "Practice Bar",
+    title: "Scale Selector",
+    body: "Pick from 59 categorized scales (Major/Minor, Church modes, Jazz & Melodic Minor modes, Pentatonic, Blues, Maqam, Raga, and Symmetrical scales).",
+    tip: "You can also just play a scale melodically on your keyboard to auto-switch straight to it!"
+  },
+  selChordA: {
+    cat: "Practice Bar",
+    title: "Chord Selector",
+    body: "Choose from 36 chord types (Triads, Suspended, 6th, 7th, 9th/11th/13th, Altered & Jazz voicings) with verified fingerings.",
+    tip: "Play any 3+ note chord on your keyboard and Dhwani can auto-detect and switch to it."
+  },
+  selArpPattern: {
+    cat: "Practice Bar",
+    title: "Arpeggio Pattern",
+    body: "Select from 14 classical and modern arpeggio drills (Triad Sweeps, Alberti Bass, Ballad Spread, Waltz, Hanon Wave, Broken 3rds, etc.)."
+  },
+  selPiece: {
+    cat: "Practice Bar",
+    title: "Practice Piece / Song",
+    body: "Choose from 22 curated classical etudes, progressions, and melodies with full two-hand beat-timed Cascade playback."
+  },
+  selTheoryDrill: {
+    cat: "Practice Bar",
+    title: "Music Theory & Sight-Reading Drill",
+    body: "Practice reading treble & bass clef staff notes, intervals, key signatures, and chord identification interactively on your keyboard."
+  },
+  selRoot: {
+    cat: "Practice Bar",
+    title: "Root / Tonic Pitch",
+    body: "Transposes the active scale, chord, or arpeggio to any of the 12 chromatic keys (C through B).",
+    tip: "Updates fingerings, Grand Staff notation, 12-Tone Circle, Tonnetz Cylinder, and hardware LEDs simultaneously."
+  },
+  selInversion: {
+    cat: "Practice Bar",
+    title: "Chord Inversion",
+    body: "Switch between Root Position, 1st, 2nd, and 3rd inversions with updated bass note, staff voicing, and verified fingerings."
+  },
+  lblTheoryHints: {
+    cat: "Practice Bar",
+    title: "Theory Hints Toggle",
+    body: "Shows or hides note name labels and mnemonic reading hints on the Grand Staff during Music Theory drills."
+  },
+  btnBarLessonLock: {
+    cat: "Practice Bar",
+    title: "Lesson Lock / Auto Lesson Switch",
+    body: "When unlocked (cyan), playing any chord (e.g. Cmaj7) or melodic scale (e.g. D Major) automatically switches Dhwani to that lesson. Click to lock (amber) and stay on your current exercise.",
+    tip: "Your lock preference is remembered across browser reloads."
+  },
+  btnDemo: {
+    cat: "Practice Bar",
+    title: "Demo Playback",
+    body: "Plays a humanized audio + visual demonstration of the current scale, chord, arpeggio, or song with live Cascade scrolling and key lights.",
+    tip: "Click again anytime to stop playback."
+  },
+  btnMelodyLoop: {
+    cat: "Practice Bar",
+    title: "Continuous Loop",
+    body: "Loops Demo playback continuously so you can listen, shadow-play, or practice timing along with the Cascade waterfall."
+  },
+  btnMetro: {
+    cat: "Practice Bar",
+    title: "Metronome",
+    body: "Starts or stops a crisp audio click track synced to the current BPM tempo with accented downbeats."
+  },
+  inpBpm: {
+    cat: "Practice Bar",
+    title: "Tempo (BPM)",
+    body: "Sets the playback, metronome, and practice tempo in beats per minute (20–300 BPM).",
+    tip: "Syncs automatically with your REAPER DAW tempo when REAPER Bridge is connected."
+  },
+  btnToggleCircle: {
+    cat: "Practice Bar",
+    title: "Show / Hide Left Geometry Sidebar",
+    body: "Toggles the entire left column (Octave Circle & Tonnetz Cylinder) to give the Cascade & Illuminated Keyboard extra widescreen room."
+  },
+
+  // Left Column: Octave Circle
+  vizPanelCircle: {
+    cat: "Octave Circle",
+    title: "12-Tone Octave Circle Panel",
+    body: "Visualizes your scale or chord as a geometric polygon on a 12-tone chromatic clock with concentric octave rings (C-1 through C5+)."
+  },
+  btnCollapseCircleView: {
+    cat: "Octave Circle",
+    title: "Minimize / Expand Octave Circle",
+    body: "Collapses the Octave Circle into a compact tab bar or expands it back out. Saved automatically across reloads."
+  },
+  selLabelMode: {
+    cat: "Octave Circle",
+    title: "Circle & Tonnetz Label Style",
+    body: "Switch node labels across both the Octave Circle and Tonnetz Cylinder between Note names (C, D♭), Solfège (Do, Re), Scale Degrees (1, ♭3), or Semitones (0–11)."
+  },
+  btnRotL: {
+    cat: "Octave Circle",
+    title: "Rotate Mode Left (Counter-Clockwise)",
+    body: "Smoothly rotates the rigid scale polygon counter-clockwise to the next mode (e.g. Major → Dorian → Phrygian), showing visually that all modes share the exact same polygon shape."
+  },
+  btnRotR: {
+    cat: "Octave Circle",
+    title: "Rotate Mode Right (Clockwise)",
+    body: "Smoothly rotates the rigid scale polygon clockwise to the previous mode (e.g. Major → Locrian → Aeolian)."
+  },
+  btnCompare: {
+    cat: "Octave Circle",
+    title: "Compare Scale B Overlay",
+    body: "Overlays a second dashed amber scale polygon (Scale B) on the Octave Circle so you can visually compare shared and differing notes between two scales."
+  },
+  btnSpider: {
+    cat: "Octave Circle",
+    title: "Spider Web Mode",
+    body: "Switches the Octave Circle rings and polygon edges into inward-curved spider-web geometry for artistic visual contrast."
+  },
+  circleSvg: {
+    cat: "Octave Circle",
+    title: "Interactive 12-Tone Pitch-Class Clock",
+    body: "Displays the active scale/chord polygon and concentric octave rings. Click outer notes in Scales mode to toggle custom polygon vertices, or click inner octave dots to hear that exact pitch."
+  },
+
+  // Left Column: Tonnetz Cylinder
+  vizPanelTonnetz: {
+    cat: "Tonnetz Cylinder",
+    title: "3D Vertical Tonnetz Cylinder",
+    body: "A 90°-rotated neo-Riemannian harmonic lattice wrapped around a 3D cylinder: moving UP is a Perfect 5th (P5), and wrapping around is Major/Minor 3rds. Right-pointing isosceles triangles (▷) are Major triads; left-pointing (◁) are Minor triads."
+  },
+  btnCollapseTonnetzView: {
+    cat: "Tonnetz Cylinder",
+    title: "Minimize / Expand Tonnetz Cylinder",
+    body: "Collapses the Tonnetz Cylinder into a compact tab bar or expands it back out. Saved automatically across reloads."
+  },
+  btnTonnetzSpinL: {
+    cat: "Tonnetz Cylinder",
+    title: "Spin Cylinder Left (30°)",
+    body: "Rotates the 3D Tonnetz cylinder one exact 30° column to the left."
+  },
+  btnTonnetzSpinR: {
+    cat: "Tonnetz Cylinder",
+    title: "Spin Cylinder Right (30°)",
+    body: "Rotates the 3D Tonnetz cylinder one exact 30° column to the right."
+  },
+  btnTonnetzClear: {
+    cat: "Tonnetz Cylinder",
+    title: "Clear Latched Notes & Chords",
+    body: "Played notes and chords stay persistently highlighted on the Tonnetz cylinder so you can trace harmonic progressions. Click Clear to wipe the latched trail."
+  },
+  btnTonnetzAutoLock: {
+    cat: "Tonnetz Cylinder",
+    title: "Tonnetz Auto-Move Lock",
+    body: "When unlocked (cyan), the cylinder smoothly rotates to follow the notes and chords you play. Click to lock (amber) and keep the cylinder fixed at your chosen viewing angle."
+  },
+  tonnetzSvg: {
+    cat: "Tonnetz Cylinder",
+    title: "Interactive 3D Tonnetz Surface",
+    body: "Drag left or right to spin the 360° cylinder. Click any pitch node to hear and latch it, or click any Major (▷) / Minor (◁) isosceles triangle to play and latch that full triad."
+  },
+  tonnetzCompassWrap: {
+    cat: "Tonnetz Cylinder",
+    title: "Viewing Direction & Degree FOV Compass",
+    body: "Top-down 360° radar of the Tonnetz cylinder. The arrow shows which direction you are facing, the cyan wedge shows the exact 160° slice currently visualized, and the red dot marks your 0° Home Tonic.",
+    tip: "Click or drag directly on the compass dial to aim the cylinder; click the degree readout to snap back to 0° Front."
+  },
+  btnTonnetzCompassReset: {
+    cat: "Tonnetz Cylinder",
+    title: "Reset Cylinder View to 0° Front",
+    body: "Displays your exact heading and visualized degree window (e.g. 160° · 280°–80°). Click to snap the cylinder back to 0° Front Tonic."
+  },
+
+  // Guided Practice Center Stage
+  learnBadgePill: {
+    cat: "Guided Practice",
+    title: "Collectible Polygon Badge Progress",
+    body: "Shows your practice reps toward earning Bronze (5×), Silver (10×), Gold (21×), and Prism Holo (50×) geometric mastery badges for this exercise.",
+    tip: "Click to open your full Collectible Badge Case in the Progress tab."
+  },
+  practiceCountBadge: {
+    cat: "Guided Practice",
+    title: "Completed Practice Reps",
+    body: "Counts how many times you have completed this exact exercise in the current key."
+  },
+  masteryStarsBadge: {
+    cat: "Guided Practice",
+    title: "Mastery Stars",
+    body: "Earns up to 3 stars based on completed practice reps, accuracy, and tempo consistency."
+  },
+  btnRestartRun: {
+    cat: "Guided Practice",
+    title: "Restart Exercise",
+    body: "Resets your progress bar and Cascade/Staff cursor back to Step 1 so you can start a clean run."
+  },
+  btnLogManualRep: {
+    cat: "Guided Practice",
+    title: "Log Manual Practice Rep (+1)",
+    body: "Manually records one completed practice rep if you practiced acoustically or off-MIDI."
+  },
+  cascadeStage: {
+    cat: "Guided Practice",
+    title: "Optical Cascade Note Waterfall",
+    body: "Upcoming 'to be played' notes descend directly into their exact matching piano keys. Straight vertical glow lines shine brightest white-hot for immediate next notes and smoothly dim for farther notes."
+  },
+  staffStage: {
+    cat: "Guided Practice",
+    title: "Interactive Grand Staff",
+    body: "Displays live Treble & Bass clef sheet music notation synchronized with your upcoming target notes and live played MIDI notes."
+  },
+  tutorStage: {
+    cat: "Guided Practice",
+    title: "Step Cards View",
+    body: "Compact root-to-root note & fingering cards showing ascending and descending steps with real-time completion ticks."
+  },
+  pianoKeys: {
+    cat: "Illuminated Keyboard",
+    title: "Illuminated Virtual Piano",
+    body: "Click or play on your MIDI keyboard to perform. Shows color-coded scale/root highlights, verified finger numbers, and live played key glow aligned 1:1 with the Cascade above."
+  },
+  progressScrubber: {
+    cat: "Illuminated Keyboard",
+    title: "Rainbow Progress Scrubber",
+    body: "Drag or click anywhere along this rainbow bar to scrub backward or forward to any step in the current scale, arpeggio, or song."
+  },
+  activeNotesReadout: {
+    cat: "Illuminated Keyboard",
+    title: "Live Pressed Keys",
+    body: "Shows the exact pitch names and octaves of all notes currently held down."
+  },
+  liveChordPill: {
+    cat: "Illuminated Keyboard",
+    title: "Live Chord Recognizer",
+    body: "Detects and names any chord or slash inversion you hold down in real time (e.g. Cmaj7, Dm7/F)."
+  },
+  chkShowFingers: {
+    cat: "Illuminated Keyboard",
+    title: "Show Finger Numbers",
+    body: "Toggles 1–5 piano fingering badges on both the virtual keyboard keys and the Cascade note pills."
+  },
+
+  // Right Sidebar: Lesson Guide
+  guideSidebar: {
+    cat: "Lesson Guide",
+    title: "Lesson Guide, History & Verified Technique",
+    body: "Provides music theory context, live Wikipedia history, verified RH/LH fingerings, interval formulas, clickable diatonic chords, key-specific popular songs, and curated learning links."
+  },
+  wikiBox: {
+    cat: "Lesson Guide",
+    title: "Live Wikipedia Encyclopedia",
+    body: "Fetches concise historical background directly from Wikipedia for the active scale, chord, piece, or drill with a direct article link."
+  },
+  diatonicChords: {
+    cat: "Lesson Guide",
+    title: "Diatonic Chords Palette",
+    body: "Every triad built from the current scale. Hover any chord chip to preview its notes on the keyboard, Octave Circle, and Tonnetz; click to hear it!"
+  }
+};
+
+export const HELP_BY_SELECTOR = [
+  {
+    selector: '.nav-tab[data-view="practice"]',
+    entry: { cat: "Navigation", title: "Learn Workspace", body: "Your main interactive piano practice studio with Cascade/Staff views, Octave Circle, 3D Tonnetz Cylinder, Illuminated Keyboard, and Lesson Guide." }
+  },
+  {
+    selector: '.nav-tab[data-view="library"]',
+    entry: { cat: "Navigation", title: "Browse Library", body: "Explore and audition all 59 scales, 36 chords, 14 arpeggios, 22 classical pieces/songs, and 9 music theory drills." }
+  },
+  {
+    selector: '.nav-tab[data-view="progress"]',
+    entry: { cat: "Navigation", title: "Progress & Collectible Badges", body: "Review your practice streaks, accuracy, best BPM, session logs, and unlockable Bronze/Silver/Gold/Prism Holo geometric polygon badges." }
+  },
+  {
+    selector: '.nav-tab[data-view="settings"]',
+    entry: { cat: "Navigation", title: "Studio Settings", body: "Configure ROLI Piano USB/BLE hardware, REAPER MIDI-FX Bridge, Auto Lesson Switch, custom UI themes, fluid background, and local JSON progress sync." }
+  },
+  {
+    selector: '#modeSeg .seg-btn[data-mode="scale"]',
+    entry: { cat: "Exercise Mode", title: "Scales Mode", body: "Practice 59 world & Western scales with always-on recording, verified 3-tier fingerings, and dynamic L1/L2 × R1/R2 octave switching." }
+  },
+  {
+    selector: '#modeSeg .seg-btn[data-mode="chord"]',
+    entry: { cat: "Exercise Mode", title: "Chords Mode", body: "Practice 36 chord types and inversions with live simultaneous chord detection and harmonic Tonnetz triad illumination." }
+  },
+  {
+    selector: '#modeSeg .seg-btn[data-mode="arpeggio"]',
+    entry: { cat: "Exercise Mode", title: "Arpeggios Mode", body: "Practice 14 classic left- and right-hand broken-chord technique patterns across any key." }
+  },
+  {
+    selector: '#modeSeg .seg-btn[data-mode="song"]',
+    entry: { cat: "Exercise Mode", title: "Songs & Pieces Mode", body: "Learn 22 curated classical etudes and songs with continuous beat-timed two-hand Cascade waterfall scrolling and Rainbow bar scrubbing." }
+  },
+  {
+    selector: '#modeSeg .seg-btn[data-mode="theory"]',
+    entry: { cat: "Exercise Mode", title: "Music Theory & Sight-Reading", body: "Learn treble & bass clef staff notes, intervals, and musical landmarks interactively by playing answers on your keyboard." }
+  },
+  {
+    selector: '#handSeg .seg-btn[data-hand="auto"]',
+    entry: { cat: "Hand Mode", title: "Auto-Detect Hand", body: "Automatically detects Left Hand (C2–B3), Right Hand (C4–C6), or Both Hands based on where you play on your keyboard." }
+  },
+  {
+    selector: '#handSeg .seg-btn[data-hand="lh"]',
+    entry: { cat: "Hand Mode", title: "Left Hand Only (LH)", body: "Locks practice targets and verified fingerings to the Left Hand (supports dynamic L1 C2 ↔ L2 C3 switching)." }
+  },
+  {
+    selector: '#handSeg .seg-btn[data-hand="rh"]',
+    entry: { cat: "Hand Mode", title: "Right Hand Only (RH)", body: "Locks practice targets and verified fingerings to the Right Hand (supports dynamic R1 C4 ↔ R2 C5 switching)." }
+  },
+  {
+    selector: '#handSeg .seg-btn[data-hand="both"]',
+    entry: { cat: "Hand Mode", title: "Both Hands (LH + RH)", body: "Practices both hands simultaneously with independent LH (L1/L2) and RH (R1/R2) octave tracking." }
+  },
+  {
+    selector: '#viewModeSeg .seg-btn[data-nview="cascade"]',
+    entry: { cat: "Playing View", title: "Cascade View", body: "60fps Keylight-inspired vertical waterfall where upcoming notes descend into their exact piano keys with sequence-graduated glow beams." }
+  },
+  {
+    selector: '#viewModeSeg .seg-btn[data-nview="staff"]',
+    entry: { cat: "Playing View", title: "Staff Notes View", body: "Switches the stage to a live Grand Staff (Treble + Bass clef) so you can learn standard sheet music notation as you play." }
+  },
+  {
+    selector: '#viewModeSeg .seg-btn[data-nview="steps"]',
+    entry: { cat: "Playing View", title: "Step Cards View", body: "Compact note-by-note cards showing ascending and descending fingerings and completion progress." }
+  },
+  {
+    selector: '#keyThemeSeg .seg-btn[data-ktheme="rainbow"]',
+    entry: { cat: "Key Illumination", title: "Rainbow Key Lights", body: "Illuminates each of the 12 pitch classes in its unique ROLI rainbow spectrum color across screen and hardware LEDs." }
+  },
+  {
+    selector: '#keyThemeSeg .seg-btn[data-ktheme="scale"]',
+    entry: { cat: "Key Illumination", title: "Scale & Root Key Lights", body: "Uses your selected Key Lights Theme palette (e.g. Hydrangea, Dhwani Neon) to highlight Root vs Scale tones cleanly." }
+  },
+  {
+    selector: '#keyThemeSeg .seg-btn[data-ktheme="ebony"]',
+    entry: { cat: "Key Illumination", title: "Ebony & Ivory Mode", body: "Classic acoustic monochrome piano look — natural ivory white keys and matte ebony black keys." }
+  },
+  {
+    selector: ".key-white, .key-black",
+    entry: { cat: "Illuminated Keyboard", title: "Interactive Piano Key", body: "Click to audition this note (or press it on your MIDI keyboard). Shows live illumination, scale membership, and verified finger number." }
+  },
+  {
+    selector: ".tonnetz-tri",
+    entry: { cat: "Tonnetz Cylinder", title: "Triad Triangle (▷ Major / ◁ Minor)", body: "Right-pointing isosceles triangles represent Major triads; left-pointing represent Minor triads. Click to play and latch this chord on the cylinder." }
+  },
+  {
+    selector: ".tonnetz-node",
+    entry: { cat: "Tonnetz Cylinder", title: "Tonnetz Pitch Node", body: "Represents a pitch class in harmonic space (Perfect 5ths vertically, 3rds around the cylinder). Click to play and latch this note." }
+  },
+  {
+    selector: ".chord-chip",
+    entry: { cat: "Lesson Guide", title: "Diatonic Chord Chip", body: "Hover to preview this chord's notes on the keyboard, Octave Circle, and Tonnetz; click to hear it played." }
+  },
+  {
+    selector: ".kpi",
+    entry: { cat: "Guided Practice", title: "Live Practice Metric", body: "Tracks your real-time step progress, accuracy percentage, current tempo, and personal best BPM for this lesson." }
+  },
+  {
+    selector: ".badge-card",
+    entry: { cat: "Collectible Badges", title: "Geometric Mastery Badge", body: "Unique polygon/crest badge earned by completing practice reps (5× Bronze, 10× Silver, 21× Gold, 50× Prism Holo)." }
+  },
+  {
+    selector: ".settings-nav-btn",
+    entry: { cat: "Settings", title: "Settings Category", body: "Switch between Hardware & LEDs, REAPER DAW Bridge, Audio & Humanize, Appearance & Themes, Practice Behavior, and Data Backup." }
+  }
+];
+
+/**
+ * Pure resolver: given any DOM element (or mock element in tests), find the most specific
+ * help card entry { cat, title, body, tip?, target } by walking up the DOM tree.
+ */
+export function resolveHelpEntry(el) {
+  let cur = el;
+  let fallback = null;
+
+  while (cur && cur.nodeType === 1) {
+    // 1. Explicit data-help attributes
+    if (cur.dataset && cur.dataset.helpBody) {
+      return {
+        cat: cur.dataset.helpCat || "Studio Control",
+        title: cur.dataset.helpTitle || cur.getAttribute("aria-label") || "UI Control",
+        body: cur.dataset.helpBody,
+        tip: cur.dataset.helpTip || "",
+        target: cur
+      };
+    }
+
+    // 2. Exact ID lookup
+    if (cur.id && HELP_BY_ID[cur.id]) {
+      return { ...HELP_BY_ID[cur.id], target: cur };
+    }
+
+    // 3. Selector lookup
+    if (typeof cur.matches === "function") {
+      for (const item of HELP_BY_SELECTOR) {
+        try {
+          if (cur.matches(item.selector)) {
+            return { ...item.entry, target: cur };
+          }
+        } catch {}
+      }
+    }
+
+    // 4. Collect nearest meaningful native title / aria-label fallback on interactive elements
+    if (!fallback) {
+      const titleAttr = cur.getAttribute?.("title")?.trim();
+      const ariaLabel = cur.getAttribute?.("aria-label")?.trim();
+      const tag = (cur.tagName || "").toUpperCase();
+      const isInteractive = tag === "BUTTON" || tag === "SELECT" || tag === "INPUT" || tag === "A" || cur.getAttribute?.("role") === "button";
+      if (titleAttr && (isInteractive || titleAttr.length >= 12)) {
+        const cleanText = (cur.textContent || "").replace(/\s+/g, " ").trim().slice(0, 42);
+        fallback = {
+          cat: "Studio Control",
+          title: ariaLabel || cleanText || "Control",
+          body: titleAttr,
+          tip: "",
+          target: cur
+        };
+      }
+    }
+
+    cur = cur.parentElement;
+  }
+
+  return fallback;
+}
+
+let helpActive = false;
+let initialized = false;
+let lastTarget = null;
+let popoverEl = null;
+let spotlightEl = null;
+let bannerEl = null;
+let toggleBtnEl = null;
+
+function ensureHelpOverlayDom() {
+  if (typeof document === "undefined") return false;
+  if (!spotlightEl) {
+    spotlightEl = document.createElement("div");
+    spotlightEl.id = "helpSpotlight";
+    spotlightEl.className = "help-spotlight";
+    spotlightEl.setAttribute("aria-hidden", "true");
+    document.body.appendChild(spotlightEl);
+  }
+  if (!popoverEl) {
+    popoverEl = document.createElement("div");
+    popoverEl.id = "helpPopover";
+    popoverEl.className = "help-popover";
+    popoverEl.setAttribute("role", "tooltip");
+    popoverEl.setAttribute("aria-hidden", "true");
+    document.body.appendChild(popoverEl);
+  }
+  if (!bannerEl) {
+    bannerEl = document.createElement("div");
+    bannerEl.id = "helpModeBanner";
+    bannerEl.className = "help-mode-banner";
+    bannerEl.setAttribute("role", "status");
+    bannerEl.innerHTML = `<span class="help-banner-dot">?</span><span><strong>Hover Help ON</strong> — Move over any UI item to see what it does</span><button type="button" id="btnExitHoverHelp" class="help-banner-exit">Esc · Exit</button>`;
+    document.body.appendChild(bannerEl);
+    bannerEl.querySelector("#btnExitHoverHelp")?.addEventListener("click", () => setHoverHelpActive(false));
+  }
+  return true;
+}
+
+function hideHelpHighlight() {
+  lastTarget = null;
+  if (spotlightEl) spotlightEl.classList.remove("visible");
+  if (popoverEl) {
+    popoverEl.classList.remove("visible");
+    popoverEl.setAttribute("aria-hidden", "true");
+  }
+}
+
+function positionHelpCard(targetRect, clientX, clientY) {
+  if (!popoverEl || typeof window === "undefined") return;
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  const pad = 12;
+
+  // Measure rendered popover dimensions
+  const pw = Math.min(316, popoverEl.offsetWidth || 290);
+  const ph = popoverEl.offsetHeight || 120;
+
+  let left = (Number.isFinite(clientX) ? clientX : targetRect.right) + 16;
+  let top = (Number.isFinite(clientY) ? clientY : targetRect.bottom) + 16;
+
+  // Flip horizontally if near right viewport edge
+  if (left + pw + pad > vw) {
+    left = (Number.isFinite(clientX) ? clientX : targetRect.left) - pw - 16;
+  }
+  if (left < pad) left = Math.max(pad, Math.min(vw - pw - pad, targetRect.left));
+
+  // Flip vertically if near bottom viewport edge (keep clear of bottom banner too)
+  const bottomLimit = vh - 58;
+  if (top + ph + pad > bottomLimit) {
+    top = (Number.isFinite(clientY) ? clientY : targetRect.top) - ph - 16;
+  }
+  if (top < pad) top = pad;
+
+  popoverEl.style.left = `${Math.round(left)}px`;
+  popoverEl.style.top = `${Math.round(top)}px`;
+}
+
+function escapeHtml(str) {
+  return String(str ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function renderHelpForElement(rawEl, clientX, clientY) {
+  if (!helpActive) return;
+  if (!rawEl || rawEl.closest?.("#helpModeBanner") || rawEl.id === "helpPopover" || rawEl.id === "helpSpotlight") {
+    hideHelpHighlight();
+    return;
+  }
+  const info = resolveHelpEntry(rawEl);
+  if (!info || !info.target) {
+    hideHelpHighlight();
+    return;
+  }
+
+  const target = info.target;
+  const rect = target.getBoundingClientRect();
+  if (!rect || (rect.width === 0 && rect.height === 0)) {
+    hideHelpHighlight();
+    return;
+  }
+
+  if (spotlightEl) {
+    spotlightEl.style.left = `${Math.round(rect.left - 3)}px`;
+    spotlightEl.style.top = `${Math.round(rect.top - 3)}px`;
+    spotlightEl.style.width = `${Math.round(rect.width + 6)}px`;
+    spotlightEl.style.height = `${Math.round(rect.height + 6)}px`;
+    spotlightEl.classList.add("visible");
+  }
+
+  if (popoverEl && target !== lastTarget) {
+    lastTarget = target;
+    popoverEl.innerHTML = `
+      <div class="help-pop-cat">${escapeHtml(info.cat)}</div>
+      <div class="help-pop-title">${escapeHtml(info.title)}</div>
+      <div class="help-pop-body">${escapeHtml(info.body)}</div>
+      ${info.tip ? `<div class="help-pop-tip"><strong>Tip:</strong> ${escapeHtml(info.tip)}</div>` : ""}
+    `;
+    popoverEl.classList.add("visible");
+    popoverEl.setAttribute("aria-hidden", "false");
+  }
+  positionHelpCard(rect, clientX, clientY);
+}
+
+export function isHoverHelpActive() {
+  return helpActive;
+}
+
+export function setHoverHelpActive(active) {
+  if (!ensureHelpOverlayDom()) return;
+  helpActive = Boolean(active);
+  document.body.classList.toggle("help-mode-active", helpActive);
+  if (toggleBtnEl) {
+    toggleBtnEl.classList.toggle("is-active", helpActive);
+    toggleBtnEl.setAttribute("aria-pressed", helpActive ? "true" : "false");
+  }
+  if (bannerEl) bannerEl.classList.toggle("visible", helpActive);
+  if (!helpActive) hideHelpHighlight();
+}
+
+export function initHoverHelp() {
+  if (initialized || typeof document === "undefined") return;
+  initialized = true;
+  ensureHelpOverlayDom();
+
+  toggleBtnEl = document.getElementById("btnHoverHelp");
+  toggleBtnEl?.addEventListener("click", () => setHoverHelpActive(!helpActive));
+
+  document.addEventListener("pointermove", ev => {
+    if (!helpActive) return;
+    const el = document.elementFromPoint(ev.clientX, ev.clientY);
+    renderHelpForElement(el, ev.clientX, ev.clientY);
+  }, { passive: true });
+
+  document.addEventListener("focusin", ev => {
+    if (!helpActive) return;
+    const el = ev.target;
+    if (!el || el.nodeType !== 1) return;
+    const r = el.getBoundingClientRect();
+    renderHelpForElement(el, r.right, r.bottom);
+  });
+
+  document.addEventListener("keydown", ev => {
+    const tag = (ev.target?.tagName || "").toUpperCase();
+    const typing = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || ev.target?.isContentEditable;
+    if (ev.key === "Escape" && helpActive) {
+      ev.preventDefault();
+      setHoverHelpActive(false);
+    } else if (!typing && ev.key === "?" && !ev.ctrlKey && !ev.metaKey && !ev.altKey) {
+      ev.preventDefault();
+      setHoverHelpActive(!helpActive);
+    }
+  });
+
+  window.addEventListener("scroll", () => {
+    if (helpActive && lastTarget) {
+      const r = lastTarget.getBoundingClientRect();
+      if (spotlightEl) {
+        spotlightEl.style.left = `${Math.round(r.left - 3)}px`;
+        spotlightEl.style.top = `${Math.round(r.top - 3)}px`;
+        spotlightEl.style.width = `${Math.round(r.width + 6)}px`;
+        spotlightEl.style.height = `${Math.round(r.height + 6)}px`;
+      }
+    }
+  }, true);
+}

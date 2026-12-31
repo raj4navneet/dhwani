@@ -57,6 +57,7 @@ import {
 import {
   initFluidBackground, setFluidBgIntensity, pulseFluidBg, setFluidBgActiveNotes, refreshFluidBgTheme, loadFluidBgPreference
 } from "./fluid-bg.js";
+import { initHoverHelp } from "./help.js";
 
 /* ================= AUTO LESSON SWITCH & LESSON LOCK ================= */
 const LESSON_LOCK_STORAGE_KEY = "dhwani_lesson_lock_v1";
@@ -2816,6 +2817,7 @@ async function boot() {
   loadLessonLockPreference();
   loadTonnetzAutoMoveLock();
   loadVizPanelCollapse();
+  initHoverHelp();
   loadPalettePreference();
   loadHwMidiPreference();
   loadDawMidiPreference();

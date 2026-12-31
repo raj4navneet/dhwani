@@ -1126,7 +1126,18 @@ async function testV3Modules() {
   assert.equal(pickBestPortId(dualPorts, "", { id: "old-id", name: "Seaboard RISE 2" }), "midi-seaboard", "Saved user selection (Seaboard) must be remembered even when ROLI Piano is also connected");
   assert.equal(pickBestPortId(dualPorts, "midi-seaboard", { id: "old-piano-id", name: "ROLI Piano" }), "midi-piano", "Remembered ROLI Piano must reclaim selection on hot-plug reconnect after temporary Seaboard fallback");
 
-  console.log(`✓ Dhwani v3 module tests passed (${theoryDrills.length} theory drills, Grand Staff notation, 5 geometric badge types & pedagogy tiers, 1:1 Cascade-Key geometry, Both-Hands L1/L2 x R1/R2 octave switching, Live Chord & Scale Auto-Switch detection, Session State Persistence, Keylight Optical Cascade, 3D Cylindrical Tonnetz + Isosceles/Compass, 12-Tone Circle Polygon Rotation Animation, Hydrangea Palettes & MIDI Port Persistence)`);
+  // 13. Interactive Hover Help Inspector (resolveHelpEntry)
+  const { resolveHelpEntry, HELP_BY_ID } = await import("../js/help.js");
+  assert.ok(Object.keys(HELP_BY_ID).length >= 40, "Help registry must cover >=40 core UI controls");
+  const mockParentBtn = { nodeType: 1, id: "btnTonnetzAutoLock", tagName: "BUTTON", parentElement: null, getAttribute: () => null, matches: () => false };
+  const mockChildSvg = { nodeType: 1, id: "", tagName: "SVG", parentElement: mockParentBtn, getAttribute: () => null, matches: () => false };
+  const resolvedLock = resolveHelpEntry(mockChildSvg);
+  assert.ok(resolvedLock && resolvedLock.title.includes("Tonnetz Auto-Move Lock") && resolvedLock.target === mockParentBtn, "Child SVG inside button must resolve parent ID help entry");
+  const mockFallbackBtn = { nodeType: 1, id: "", tagName: "BUTTON", textContent: "Custom Action", parentElement: null, getAttribute: k => (k === "title" ? "Performs a custom studio action" : null), matches: () => false };
+  const resolvedFallback = resolveHelpEntry(mockFallbackBtn);
+  assert.ok(resolvedFallback && resolvedFallback.body === "Performs a custom studio action", "Fallback must resolve native title attribute for any control");
+
+  console.log(`✓ Dhwani v3 module tests passed (${theoryDrills.length} theory drills, Grand Staff notation, 5 geometric badge types & pedagogy tiers, 1:1 Cascade-Key geometry, Both-Hands L1/L2 x R1/R2 octave switching, Live Chord & Scale Auto-Switch detection, Session State Persistence, Keylight Optical Cascade, 3D Cylindrical Tonnetz + Isosceles/Compass, 12-Tone Circle Polygon Rotation Animation, Hydrangea Palettes & MIDI Port Persistence, Interactive Hover Help Inspector)`);
 }
 
 testSyntaxAndStaticIntegrity();
