@@ -2590,12 +2590,69 @@ html[data-color-mode="light"] .lib-source-chip.src-openscore { color: #6d28d9; }
 html[data-color-mode="light"] .lib-source-chip.src-musescore { color: #b45309; }
 html[data-color-mode="light"] .lib-source-chip.src-imports { color: #047857; }
 html[data-color-mode="light"] .lib-source-chip.src-bitmidi { color: #be185d; }
+html[data-color-mode="light"] .lib-source-chip.src-freemidi { color: #c2410c; }
 html[data-color-mode="light"] .lib-source-chip.src-inbox { color: #0f766e; }
 html[data-color-mode="light"] .lib-discovery-links a,
 html[data-color-mode="light"] .song-attribution-box a { color: #0369a1; }
 
 .lib-source-chip.src-bitmidi { color: #f472b6; border-color: rgba(244, 114, 182, 0.45); background: rgba(244, 114, 182, 0.1); }
+.lib-source-chip.src-freemidi { color: #fb923c; border-color: rgba(251, 146, 60, 0.48); background: rgba(251, 146, 60, 0.12); }
 .lib-source-chip.src-inbox { color: #2dd4bf; border-color: rgba(45, 212, 191, 0.45); background: rgba(45, 212, 191, 0.12); }
+
+.freemidi-import-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-top: 2px;
+}
+.freemidi-url-input {
+  flex: 1 1 280px;
+  min-width: 220px;
+  height: 32px;
+  padding: 0 11px;
+  border-radius: 9px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-2);
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.freemidi-url-input:focus {
+  border-color: rgba(46, 213, 115, 0.65);
+  box-shadow: 0 0 0 2px rgba(46, 213, 115, 0.16);
+}
+.freemidi-bm-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(251, 146, 60, 0.45);
+  background: rgba(251, 146, 60, 0.12);
+  color: #fb923c;
+  font-size: 0.73rem;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: grab;
+  white-space: nowrap;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.freemidi-bm-link:hover {
+  background: rgba(251, 146, 60, 0.22);
+  border-color: rgba(251, 146, 60, 0.7);
+}
+html[data-color-mode="light"] .freemidi-bm-link {
+  color: #c2410c;
+  border-color: rgba(194, 65, 12, 0.4);
+  background: rgba(251, 146, 60, 0.14);
+}
+.freemidi-bm-link:active {
+  cursor: grabbing;
+}
 
 button.song-online-toggle {
   border-radius: 999px;

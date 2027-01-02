@@ -275,8 +275,10 @@ export function findExistingLibraryPiece(result, pieces) {
     if (p.id === result.id) return p;
     if (rUrl && p.sourceUrl && normUrl(p.sourceUrl) === rUrl) return p;
     if (result.viaInbox && p.inboxFileName && p.inboxFileName === result.fileName) return p;
+    // Distinct URLs from community archives (e.g. multiple arrangements of the same song on FreeMidi/BitMidi) stay separate
+    if (rUrl && p.sourceUrl && normUrl(p.sourceUrl) !== rUrl) continue;
     if (rName && p.name && p.name.trim().toLowerCase() === rName) {
-      if (!rComp || rComp === "bitmidi community" || rComp === "downloads inbox" || (p.composer || "").trim().toLowerCase() === rComp) {
+      if (!rComp || rComp === "bitmidi community" || rComp === "freemidi archive" || rComp === "downloads inbox" || (p.composer || "").trim().toLowerCase() === rComp) {
         return p;
       }
     }
@@ -285,12 +287,50 @@ export function findExistingLibraryPiece(result, pieces) {
 }
 
 /**
- * Build pre-filled deep search links for external & account-gated portals (MuseScore, Musopen, etc.).
+ * Detect whether a user-entered search string or pasted URL targets a freemidi.org song, getter, or artist page.
+ */
+export function isFreeMidiUrl(text) {
+  const s = String(text || "").trim();
+  if (!s) return false;
+  return /^(?:https?:\/\/)?(?:www\.)?freemidi\.org\/(?:download3?-\d+|getter-\d+|artist-\d+)/i.test(s);
+}
+
+/**
+ * Resolve a freemidi.org song or artist URL via the local Dhwani Studio Router.
+ */
+export async function resolveFreeMidiUrl(rawUrl, { signal, routerConnected = getCachedRouterInfo().connected } = {}) {
+  const clean = String(rawUrl || "").trim();
+  if (!isFreeMidiUrl(clean)) {
+    throw new Error("Paste a valid freemidi.org song (download3-...) or artist (artist-...) URL.");
+  }
+  if (!routerConnected) {
+    throw new Error("Start Dhwani's local router ('node scripts/dhwani_server.mjs') to import directly from freemidi.org (freemidi.org blocks direct browser CORS and requires a session handshake).");
+  }
+  const normalized = /^https?:\/\//i.test(clean) ? clean : `https://${clean}`;
+  const res = await fetch(`./api/online/resolve?url=${encodeURIComponent(normalized)}`, { signal, cache: "no-store" });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data?.ok) {
+    throw new Error(data?.error || `FreeMidi resolve failed (HTTP ${res.status})`);
+  }
+  return {
+    type: data.type || "song",
+    artist: data.artist || "",
+    items: Array.isArray(data.items) ? data.items : []
+  };
+}
+
+/**
+ * Build pre-filled deep search links for external & account-gated portals (FreeMidi, MuseScore, Musopen, etc.).
  */
 export function buildPortalSearchLinks(query) {
   const q = String(query || "").trim();
   const enc = encodeURIComponent(q);
   return [
+    {
+      label: q ? `Search "${q}" on FreeMidi.org` : "FreeMidi.org Archive",
+      url: q ? `https://freemidi.org/search?q=${enc}` : "https://freemidi.org/",
+      note: "100k+ Pop, Rock, Classical & Anime MIDIs — copy any song URL to import straight into Dhwani"
+    },
     {
       label: q ? `Search "${q}" on MuseScore` : "MuseScore Piano",
       url: q
@@ -472,7 +512,7 @@ async function getAsapCatalog(signal) {
  * Search across all enabled open music libraries in parallel.
  */
 export async function searchOnlineLibraries(query, {
-  enabledSources = { openscore: true, asap: true, mutopia: true, bitmidi: true },
+  enabledSources = { openscore: true, asap: true, mutopia: true, freemidi: true, bitmidi: true },
   signal,
   routerConnected = getCachedRouterInfo().connected
 } = {}) {
@@ -481,7 +521,41 @@ export async function searchOnlineLibraries(query, {
     return { query: q, groups: [], totalCount: 0, errors: [], routerConnected };
   }
 
+  // Direct freemidi.org URL pasted into the search box
+  if (isFreeMidiUrl(q)) {
+    try {
+      const resolved = await resolveFreeMidiUrl(q, { signal, routerConnected });
+      const title = resolved.type === "artist"
+        ? `FreeMidi.org Artist — ${resolved.artist || "Catalog"}`
+        : "FreeMidi.org Direct Song Link";
+      const groups = resolved.items.length > 0 ? [{ key: "freemidi", title, items: resolved.items }] : [];
+      return { query: q, groups, totalCount: resolved.items.length, errors: [], routerConnected };
+    } catch (err) {
+      if (err?.name === "AbortError") throw err;
+      return {
+        query: q,
+        groups: [],
+        totalCount: 0,
+        errors: [{ key: "freemidi", title: "FreeMidi.org Direct Link", message: err?.message || "Resolve failed" }],
+        routerConnected
+      };
+    }
+  }
+
   const tasks = [];
+
+  if (enabledSources.freemidi !== false && routerConnected) {
+    tasks.push({
+      key: "freemidi",
+      title: "FreeMidi.org (Pop, Rock & Community MIDIs)",
+      run: async () => {
+        const res = await fetch(`./api/online/search?source=freemidi&q=${encodeURIComponent(q)}&limit=14`, { signal });
+        if (!res.ok) throw new Error(`FreeMidi router HTTP ${res.status}`);
+        const data = await res.json();
+        return Array.isArray(data?.results) ? data.results : [];
+      }
+    });
+  }
 
   if (enabledSources.openscore !== false) {
     tasks.push({
@@ -551,7 +625,14 @@ async function fetchScoreBytes(url, { viaRouter = false, routerConnected = false
   if (viaRouter && !url.startsWith("./api/")) {
     const proxied = `./api/online/fetch?url=${encodeURIComponent(url)}`;
     const r = await fetch(proxied);
-    if (!r.ok) throw new Error(`Router fetch failed (HTTP ${r.status})`);
+    if (!r.ok) {
+      let detail = `Router fetch failed (HTTP ${r.status})`;
+      try {
+        const j = await r.json();
+        if (j?.error) detail = j.error;
+      } catch {}
+      throw new Error(detail);
+    }
     return r.arrayBuffer();
   }
   try {

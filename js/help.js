@@ -404,8 +404,20 @@ export const HELP_BY_SELECTOR = [
     entry: { cat: "Song Importer", title: "Import MIDI / MusicXML Score", body: "Load any .mid, .midi, .musicxml, .xml, or compressed .mxl piano score right in your browser (zero uploads, saved locally). Automatically separates RH/LH hands, quantizes rhythm, detects key/tempo, and assigns fingerings." }
   },
   {
+    selector: "#inpFreeMidiUrl",
+    entry: { cat: "FreeMidi.org Import", title: "Direct FreeMidi.org URL Importer", body: "Paste any freemidi.org song URL (download3-…) or artist page URL (artist-…) to import MIDI files straight from freemidi.org into Dhwani via the local studio router." }
+  },
+  {
+    selector: "#btnImportFreeMidiUrl",
+    entry: { cat: "FreeMidi.org Import", title: "Import Straight from FreeMidi.org", body: "Resolves the pasted freemidi.org URL, performs the session MIDI download via the local router, parses RH/LH piano notes & tempo, saves to disk, and opens the song for practice." }
+  },
+  {
+    selector: "#btnFreeMidiBookmarklet",
+    entry: { cat: "FreeMidi.org Import", title: "Send to Dhwani Bookmarklet", body: "Drag this button to your browser's Bookmarks Bar once. Whenever you browse a song or artist page on freemidi.org, click the bookmark to send it straight into Dhwani's library in one click." }
+  },
+  {
     selector: "#libDiscoveryLinks",
-    entry: { cat: "Song Importer", title: "Open Score Library Links", body: "Direct links to browse free Public Domain & CC0 sheet music on Mutopia Project, OpenScore, Musopen, and MuseScore Public Domain." }
+    entry: { cat: "Song Importer", title: "Open Score Library Links", body: "Direct links to browse free MIDIs & sheet music on FreeMidi.org, Mutopia Project, OpenScore, Musopen, and MuseScore Public Domain." }
   },
   {
     selector: "#songAttributionBox",
@@ -417,7 +429,7 @@ export const HELP_BY_SELECTOR = [
   },
   {
     selector: ".lib-source-chip",
-    entry: { cat: "Song Metadata", title: "Library Source Badge", body: "Shows which open archive or import slot this score comes from (Mutopia, OpenScore CC0, MuseScore PD, ROLI Classics, or My Imports)." }
+    entry: { cat: "Song Metadata", title: "Library Source Badge", body: "Shows which open archive or import slot this score comes from (FreeMidi, Mutopia, OpenScore CC0, MuseScore PD, BitMidi, ROLI Classics, or My Imports)." }
   },
   {
     selector: ".lib-range-chip",
@@ -425,11 +437,11 @@ export const HELP_BY_SELECTOR = [
   },
   {
     selector: "#btnLibOnlineToggle",
-    entry: { cat: "Online Search", title: "Live Open-Library Search Toggle", body: "When enabled, typing 2+ characters in the Browse search bar searches OpenScore CC0 (1,356 scores), ASAP / MuseScore PD, BitMidi (113k+ MIDIs), and Mutopia Live (when local router is active)." }
+    entry: { cat: "Online Search", title: "Live Open-Library Search Toggle", body: "When enabled, typing 2+ characters (or pasting a freemidi.org URL) in the Browse search bar searches FreeMidi.org, OpenScore CC0, ASAP / MuseScore PD, BitMidi, and Mutopia Live." }
   },
   {
     selector: "#onlineRouterStatus",
-    entry: { cat: "Local Routing", title: "Dhwani Studio Router Status", body: "Shows whether you are running in Direct CORS Mode (GitHub Pages / static server) or connected to the local Dhwani Studio Server ('node scripts/dhwani_server.mjs'), which unlocks Mutopia Live Search, Downloads Inbox routing, and disk storage." }
+    entry: { cat: "Local Routing", title: "Dhwani Studio Router Status", body: "Shows whether you are running in Direct CORS Mode (GitHub Pages / static server) or connected to the local Dhwani Studio Server ('node scripts/dhwani_server.mjs'), which unlocks FreeMidi.org Live Search & Direct URL Import, Mutopia Live Search, Downloads Inbox routing, and disk storage." }
   },
   {
     selector: ".btn-add-library",

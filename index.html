@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Dhwani — Interactive Piano &amp; Music Studio</title>
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
-  <link rel="stylesheet" href="./css/styles.css?v=151" />
+  <link rel="stylesheet" href="./css/styles.css?v=152" />
 </head>
 <body>
   <!-- Gemini Nano Banana 3–inspired Moving Fluid Chromatic-Aberration Background -->
@@ -528,13 +528,20 @@
                 </div>
               </div>
               <button type="button" id="btnLibFits49" class="btn-sm song-range-toggle" aria-pressed="false" title="Show only pieces whose entire pitch range fits on a 49-key ROLI Piano (C2–C6)">49-Key Ready</button>
-              <button type="button" id="btnLibOnlineToggle" class="btn-sm song-online-toggle active" aria-pressed="true" title="Automatically search online open-source music libraries (OpenScore, ASAP, BitMidi, and Mutopia via local router) as you type">Online Search</button>
-              <span id="onlineRouterStatus" class="online-router-pill" title="Direct CORS mode searches OpenScore, ASAP & BitMidi right in your browser. Run 'node scripts/dhwani_server.mjs' locally to also unlock Mutopia Live Search, Downloads Inbox routing for login-gated sites, and disk storage.">Direct Mode</span>
-              <button type="button" id="btnImportScore" class="btn-sm btn-ivory song-import-btn" title="Import any .mid, .midi, .musicxml, .xml, or .mxl piano score from Mutopia, OpenScore, Musopen, or MuseScore">+ Import MIDI / MusicXML</button>
+              <button type="button" id="btnLibOnlineToggle" class="btn-sm song-online-toggle active" aria-pressed="true" title="Automatically search online open-source music libraries (OpenScore, ASAP, BitMidi, plus FreeMidi &amp; Mutopia via local router) as you type">Online Search</button>
+              <span id="onlineRouterStatus" class="online-router-pill" title="Direct CORS mode searches OpenScore, ASAP &amp; BitMidi right in your browser. Run 'node scripts/dhwani_server.mjs' locally to also unlock FreeMidi.org Live Search &amp; URL Import, Mutopia Live Search, Downloads Inbox routing, and disk storage.">Direct Mode</span>
+              <button type="button" id="btnImportScore" class="btn-sm btn-ivory song-import-btn" title="Import any .mid, .midi, .musicxml, .xml, or .mxl piano score from FreeMidi, Mutopia, OpenScore, Musopen, or MuseScore">+ Import MIDI / MusicXML</button>
               <input id="inpImportScore" type="file" accept=".mid,.midi,.musicxml,.xml,.mxl" multiple style="display:none;" />
+            </div>
+            <div class="freemidi-import-bar" id="freeMidiImportBar">
+              <span class="song-filter-lbl">FreeMidi.org Direct Import:</span>
+              <input id="inpFreeMidiUrl" class="freemidi-url-input" type="url" placeholder="Paste any freemidi.org song or artist URL (e.g. https://freemidi.org/download3-25205-blank-space-taylor-swift)…" autocomplete="off" />
+              <button type="button" id="btnImportFreeMidiUrl" class="btn-sm btn-emerald">⬇ Import from FreeMidi</button>
+              <a id="btnFreeMidiBookmarklet" class="btn-sm btn-subtle freemidi-bm-link" href="#" draggable="true" title="Drag this button to your browser Bookmarks Bar! Whenever you're on any freemidi.org song page, click the bookmark to import it straight into Dhwani.">★ Send to Dhwani</a>
             </div>
             <div class="lib-discovery-links" id="libDiscoveryLinks">
               <span class="song-filter-lbl">Open Score Libraries:</span>
+              <a href="https://freemidi.org/" target="_blank" rel="noopener noreferrer">FreeMidi.org ↗</a>
               <a href="https://www.mutopiaproject.org/browse.html" target="_blank" rel="noopener noreferrer">Mutopia Project ↗</a>
               <a href="https://fourscoreandmore.org/openscore/" target="_blank" rel="noopener noreferrer">OpenScore (CC0) ↗</a>
               <a href="https://musopen.org/music/" target="_blank" rel="noopener noreferrer">Musopen ↗</a>
@@ -989,6 +996,6 @@
 
   <div id="badgeUnlockBanner" class="badge-unlock-banner" role="status" aria-live="polite"></div>
   <div id="toast" class="toast"></div>
-  <script type="module" src="./js/main.js?v=154"></script>
+  <script type="module" src="./js/main.js?v=155"></script>
 </body>
 </html>

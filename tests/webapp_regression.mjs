@@ -1712,7 +1712,93 @@ async function testV3Modules() {
   const mockRightCol = { nodeType: 1, id: "btnCollapseRightSidebar", tagName: "BUTTON", parentElement: null, getAttribute: () => null, matches: () => false };
   assert.ok(resolveHelpEntry(mockRightCol)?.title.includes("Right Lesson Info"), "#btnCollapseRightSidebar must have Hover Help");
 
-  console.log(`✓ Dhwani v3 module tests passed (${theoryDrills.length} theory drills, ${allPieces.length} multi-library songs [Mutopia=${srcCounts["Mutopia"]}, OpenScore=${srcCounts["OpenScore"]}, MuseScore PD=${srcCounts["MuseScore PD"]}, ROLI=${srcCounts["ROLI Classics"]}], zero-dep MIDI/MusicXML parsers, Live Online Open-Library Search & Local Studio Router [OpenScore/ASAP/BitMidi/Mutopia/Inbox/Disk Store], Hardware-Clock Web Audio Song Demo Lookahead & 1/24-Beat Triplet Fidelity, Music Play Bar + Collapsible Left/Right Rails & Info Sub-Sections + Clean Staff Highlight, Grand Staff sheet-paper notation, 5 geometric badge types & per-key mastery tiers, 1:1 Cascade-Key geometry, Both-Hands L1/L2 x R1/R2 octave switching, Live Chord & Scale Auto-Switch detection, Session State Persistence, Keylight Optical Cascade, 3D Cylindrical Tonnetz + Isosceles/Compass, 12-Tone Pitch Class Circle Rotation Animation, Sargam + Solfège, Hydrangea Palettes & MIDI Port Persistence, Unified Hover Help Inspector, Step Cards Demo/Loop Live Sync, Pressed vs Target Key Colors)`);
+  // 21. FreeMidi.org Live Search, Direct URL Import & Router Session Proxy (#153)
+  const {
+    parseFreeMidiUrl, parseFreeMidiSearchHtml, parseFreeMidiArtistHtml, parseFreeMidiSongPageHtml,
+    isAllowedRemoteUrl: isAllowedUrl153, createDhwaniServer: createServer153
+  } = await import("../scripts/dhwani_server.mjs");
+  const { isFreeMidiUrl, buildPortalSearchLinks: buildPortals153 } = await import("../js/online-search.js");
+
+  // URL validator & SSRF security
+  assert.equal(isAllowedUrl153("https://freemidi.org/download3-25205-blank-space-taylor-swift"), true);
+  assert.equal(isAllowedUrl153("https://www.freemidi.org/getter-25205"), true);
+  assert.equal(isAllowedUrl153("http://freemidi.org/download3-25205-blank-space-taylor-swift"), false);
+  assert.equal(isAllowedUrl153("https://evil.com/freemidi.org/download3-25205"), false);
+
+  const parsedSong = parseFreeMidiUrl("https://freemidi.org/download3-25205-blank-space-taylor-swift");
+  assert.equal(parsedSong?.type, "song");
+  assert.equal(parsedSong?.id, "25205");
+  assert.equal(parsedSong?.getterUrl, "https://freemidi.org/getter-25205");
+  assert.equal(parseFreeMidiUrl("freemidi.org/getter-25205")?.type, "song");
+  assert.equal(parseFreeMidiUrl("https://freemidi.org/artist-1599-taylor-swift")?.type, "artist");
+  assert.equal(parseFreeMidiUrl("https://evil.org/download3-25205-x"), null);
+  assert.equal(isFreeMidiUrl("https://freemidi.org/download3-25205-blank-space-taylor-swift"), true);
+  assert.equal(isFreeMidiUrl("https://freemidi.org/artist-1599-taylor-swift"), true);
+  assert.equal(isFreeMidiUrl("blank space"), false);
+
+  // FreeMidi HTML parsers (handles mod_pagespeed unquoted attributes)
+  const sampleFmSearchHtml = `
+    <div class=card-body><h5 class=card-title><a href="/artist-1599-taylor-swift">Taylor Swift</a></h5></div>
+    <h2>Songs</h2>
+    <div class=card-body>
+      <h5 class=card-title><a href=download3-25205-blank-space-taylor-swift title="Blank Space">Blank Space</a></h5>
+      <div class=card-text><a href="/artist-1599-taylor-swift">Taylor Swift</a></div>
+    </div>`;
+  const parsedFmSearch = parseFreeMidiSearchHtml(sampleFmSearchHtml, 10);
+  assert.equal(parsedFmSearch.songs.length, 1);
+  assert.equal(parsedFmSearch.songs[0].id, "fm_25205");
+  assert.equal(parsedFmSearch.songs[0].name, "Blank Space");
+  assert.equal(parsedFmSearch.songs[0].composer, "Taylor Swift");
+  assert.equal(parsedFmSearch.songs[0].source, "FreeMidi");
+  assert.equal(parsedFmSearch.songs[0].viaRouter, true);
+  assert.equal(parsedFmSearch.artists.length, 1);
+  assert.equal(parsedFmSearch.artists[0].name, "Taylor Swift");
+
+  const sampleFmArtistHtml = `
+    <h1>Taylor Swift Midi Files</h1>
+    <div class="artist-song-cell"><span itemprop=name><a href=download3-13362-22-taylor-swift itemprop=url> 22 </a></span></div>
+    <div class="artist-song-cell"><span itemprop=name><a href=download3-28814-bad-blood-taylor-swift itemprop=url> Bad Blood </a></span></div>`;
+  const parsedFmArtist = parseFreeMidiArtistHtml(sampleFmArtistHtml, "", 10);
+  assert.equal(parsedFmArtist.artist, "Taylor Swift");
+  assert.equal(parsedFmArtist.songs.length, 2);
+  assert.equal(parsedFmArtist.songs[1].name, "Bad Blood");
+  assert.equal(parsedFmArtist.songs[1].composer, "Taylor Swift");
+
+  const sampleFmPageHtml = `
+    <title>Taylor Swift Blank Space Free midi download</title>
+    <h1>Blank Space Midi</h1>
+    <a href="/artist-1599-taylor-swift">Taylor Swift</a>
+    <a href="getter-25205">Download MIDI</a>`;
+  const parsedFmPage = parseFreeMidiSongPageHtml(sampleFmPageHtml, parsedSong);
+  assert.equal(parsedFmPage.id, "fm_25205");
+  assert.equal(parsedFmPage.name, "Blank Space");
+  assert.equal(parsedFmPage.composer, "Taylor Swift");
+
+  // Portal quick links include FreeMidi.org
+  const portals153 = buildPortals153("blank space");
+  assert.ok(portals153.some(p => p.url.includes("freemidi.org/search?q=blank%20space")), "Portal links must include FreeMidi.org search");
+
+  // Router /api/health capability & /api/online/resolve SSRF guard
+  const { tmpdir } = await import("node:os");
+  const srv153 = createServer153({ rootDir: ROOT, inboxDir: tmpdir(), userSongsDir: path.join(tmpdir(), "dhwani-153-u") });
+  await new Promise(resolve => srv153.listen(0, "127.0.0.1", resolve));
+  const p153 = srv153.address().port;
+  try {
+    const h153 = await (await fetch(`http://127.0.0.1:${p153}/api/health`)).json();
+    assert.ok(h153.capabilities.includes("freemidi"), "/api/health must advertise freemidi capability");
+    const badResolve = await fetch(`http://127.0.0.1:${p153}/api/online/resolve?url=${encodeURIComponent("https://example.com/song.mid")}`);
+    assert.equal(badResolve.status, 400, "/api/online/resolve must reject non-freemidi URLs with 400");
+  } finally {
+    await new Promise(resolve => srv153.close(resolve));
+  }
+
+  // Hover Help entries for FreeMidi direct import bar & bookmarklet
+  const mockFmInp = { nodeType: 1, id: "inpFreeMidiUrl", tagName: "INPUT", parentElement: null, getAttribute: () => null, matches: sel => sel === "#inpFreeMidiUrl" };
+  assert.ok(resolveHelpEntry(mockFmInp)?.title.includes("FreeMidi.org"), "#inpFreeMidiUrl must have Hover Help");
+  const mockFmBm = { nodeType: 1, id: "btnFreeMidiBookmarklet", tagName: "A", parentElement: null, getAttribute: () => null, matches: sel => sel === "#btnFreeMidiBookmarklet" };
+  assert.ok(resolveHelpEntry(mockFmBm)?.title.includes("Bookmarklet"), "#btnFreeMidiBookmarklet must have Hover Help");
+
+  console.log(`✓ Dhwani v3 module tests passed (${theoryDrills.length} theory drills, ${allPieces.length} multi-library songs [Mutopia=${srcCounts["Mutopia"]}, OpenScore=${srcCounts["OpenScore"]}, MuseScore PD=${srcCounts["MuseScore PD"]}, ROLI=${srcCounts["ROLI Classics"]}], zero-dep MIDI/MusicXML parsers, Live Online Open-Library Search & Local Studio Router [FreeMidi.org/OpenScore/ASAP/BitMidi/Mutopia/Inbox/Disk Store], Hardware-Clock Web Audio Song Demo Lookahead & 1/24-Beat Triplet Fidelity, Music Play Bar + Collapsible Left/Right Rails & Info Sub-Sections + Clean Staff Highlight, Grand Staff sheet-paper notation, 5 geometric badge types & per-key mastery tiers, 1:1 Cascade-Key geometry, Both-Hands L1/L2 x R1/R2 octave switching, Live Chord & Scale Auto-Switch detection, Session State Persistence, Keylight Optical Cascade, 3D Cylindrical Tonnetz + Isosceles/Compass, 12-Tone Pitch Class Circle Rotation Animation, Sargam + Solfège, Hydrangea Palettes & MIDI Port Persistence, Unified Hover Help Inspector, Step Cards Demo/Loop Live Sync, Pressed vs Target Key Colors)`);
 }
 
 testSyntaxAndStaticIntegrity();

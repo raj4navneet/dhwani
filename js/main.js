@@ -11,7 +11,7 @@ import {
 import {
   detectLocalRouter, loadRouterUserSongs, saveRouterUserSong, deleteRouterUserSong,
   fetchDownloadsInbox, searchOnlineLibraries, downloadAndParseOnlineScore,
-  findExistingLibraryPiece, buildPortalSearchLinks
+  findExistingLibraryPiece, buildPortalSearchLinks, isFreeMidiUrl, resolveFreeMidiUrl
 } from "./online-search.js";
 import {
   generateScaleFingerings, getChordFingerings, getArpFingeringsForKey, findRoliFirmwareMatch
@@ -1351,6 +1351,7 @@ function getSourceChipClass(src, imported) {
   if (src === "Mutopia") return "src-mutopia";
   if (src === "OpenScore") return "src-openscore";
   if (src === "MuseScore PD") return "src-musescore";
+  if (src === "FreeMidi") return "src-freemidi";
   if (src === "BitMidi") return "src-bitmidi";
   if (src === "Downloads Inbox") return "src-inbox";
   return "";
@@ -1699,17 +1700,108 @@ let onlineSearchTimer = null;
 let onlineSearchAbort = null;
 let onlineSearchSeq = 0;
 
+function updateFreeMidiBookmarklet() {
+  const link = document.getElementById("btnFreeMidiBookmarklet");
+  if (!link) return;
+  const base = `${window.location.origin}${window.location.pathname}`;
+  const js = `javascript:(function(){var u=location.href;if(!/freemidi\\.org\\/(download3?-\\d+|getter-\\d+|artist-\\d+)/i.test(u)){alert('Open a freemidi.org song or artist page first!');return;}window.open(${JSON.stringify(base + "?importUrl=")}+encodeURIComponent(u),'_blank');})();`;
+  link.setAttribute("href", js);
+}
+
 function updateRouterStatusUI() {
   const pill = document.getElementById("onlineRouterStatus");
   if (!pill) return;
   if (state.localRouterConnected) {
     pill.textContent = "Router: Connected";
     pill.classList.add("connected");
-    pill.title = `Connected to local Dhwani Studio Server. Mutopia Live Search, Downloads Inbox (${state.localRouterInboxDir || "~/Downloads"}), and local disk song storage are active.`;
+    pill.title = `Connected to local Dhwani Studio Server. FreeMidi.org Live Search & Direct URL Import, Mutopia Live Search, Downloads Inbox (${state.localRouterInboxDir || "~/Downloads"}), and local disk song storage are active.`;
   } else {
     pill.textContent = "Direct Mode";
     pill.classList.remove("connected");
-    pill.title = "Direct CORS mode searches OpenScore, ASAP & BitMidi right in your browser. Run 'node scripts/dhwani_server.mjs' locally to unlock Mutopia Live Search, Downloads Inbox routing for login-gated sites, and disk storage.";
+    pill.title = "Direct CORS mode searches OpenScore, ASAP & BitMidi right in your browser. Run 'node scripts/dhwani_server.mjs' locally to unlock FreeMidi.org Live Search & Direct URL Import, Mutopia Live Search, Downloads Inbox routing, and disk storage.";
+  }
+  updateFreeMidiBookmarklet();
+}
+
+async function handleFreeMidiUrlImport(rawUrl, { autoOpen = true } = {}) {
+  const clean = String(rawUrl || "").trim();
+  const btn = document.getElementById("btnImportFreeMidiUrl");
+  const inp = document.getElementById("inpFreeMidiUrl");
+  if (!isFreeMidiUrl(clean)) {
+    showToast("Paste a valid freemidi.org song (download3-…) or artist (artist-…) URL.");
+    return;
+  }
+  if (!state.localRouterConnected) {
+    showToast("Run 'node scripts/dhwani_server.mjs' locally to import straight from freemidi.org.");
+    return;
+  }
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = "Importing…";
+  }
+  try {
+    const resolved = await resolveFreeMidiUrl(clean, { routerConnected: state.localRouterConnected });
+    if (!resolved.items || resolved.items.length === 0) {
+      showToast("No downloadable MIDI songs found at that freemidi.org URL.");
+      return;
+    }
+
+    if (resolved.type === "artist") {
+      state.libType = "song";
+      state.libCat = "All";
+      state.libOnlineEnabled = true;
+      state.libQuery = clean;
+      const libSearch = document.getElementById("inpLibSearch");
+      if (libSearch) libSearch.value = clean;
+      document.querySelectorAll("#libTypeSeg .seg-btn").forEach(x => x.classList.toggle("active", x.dataset.lib === "song"));
+      syncSongFilterButtons();
+      switchView("library");
+      onlineSearchState.query = clean;
+      onlineSearchState.loading = false;
+      onlineSearchState.groups = [{
+        key: "freemidi",
+        title: `FreeMidi.org Artist — ${resolved.artist || "Catalog"}`,
+        items: resolved.items
+      }];
+      onlineSearchState.totalCount = resolved.items.length;
+      onlineSearchState.errors = [];
+      renderLibrary({ skipOnlineRefresh: true });
+      renderOnlineSearchPanel();
+      if (inp) inp.value = "";
+      showToast(`Found ${resolved.items.length} songs by ${resolved.artist || "artist"} on FreeMidi.org — click + Add to Library!`);
+      return;
+    }
+
+    const item = resolved.items[0];
+    let targetPiece = findExistingLibraryPiece(item, library.pieces);
+    if (!targetPiece) {
+      targetPiece = await downloadAndParseOnlineScore(item, { routerConnected: state.localRouterConnected });
+      const saveRes = await persistUserImportedPiece(targetPiece);
+      populateSelectors();
+      renderLibrary({ skipOnlineRefresh: true });
+      renderBadgeCase();
+      if (saveRes.savedToDisk) {
+        showToast(`Imported "${targetPiece.name}" straight from FreeMidi.org (saved to disk)!`);
+      } else {
+        showToast(`Imported "${targetPiece.name}" from FreeMidi.org!`);
+      }
+    } else {
+      showToast(`"${targetPiece.name}" is already in your library — opening!`);
+    }
+    if (inp) inp.value = "";
+    if (autoOpen && targetPiece) {
+      stopLibraryAudition();
+      openPracticeForCatalogItem("song", targetPiece.id);
+      switchView("practice");
+    }
+  } catch (err) {
+    console.warn("FreeMidi URL import failed:", clean, err);
+    showToast(`FreeMidi import failed: ${err.message}`);
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = "⬇ Import from FreeMidi";
+    }
   }
 }
 
@@ -1901,6 +1993,7 @@ function renderOnlineSearchPanel() {
 
   const togglesWrap = head.querySelector("#onlineSourceToggles");
   const sourceDefs = [
+    { key: "freemidi", label: state.localRouterConnected ? "FreeMidi Live" : "FreeMidi (Router)", needsRouter: !state.localRouterConnected },
     { key: "openscore", label: "OpenScore CC0 (1,356)" },
     { key: "asap", label: "ASAP / MuseScore PD" },
     { key: "mutopia", label: state.localRouterConnected ? "Mutopia Live" : "Mutopia (Router)", needsRouter: !state.localRouterConnected },
@@ -1915,7 +2008,7 @@ function renderOnlineSearchPanel() {
     btn.textContent = def.label;
     btn.addEventListener("click", () => {
       if (def.needsRouter) {
-        showToast("Start local router ('node scripts/dhwani_server.mjs') to enable Mutopia Live Search.");
+        showToast(`Start local router ('node scripts/dhwani_server.mjs') to enable ${def.key === "freemidi" ? "FreeMidi.org Live Search & Direct URL Import" : "Mutopia Live Search"}.`);
         return;
       }
       state.libOnlineSources[def.key] = !state.libOnlineSources[def.key];
@@ -1934,8 +2027,8 @@ function renderOnlineSearchPanel() {
       `<a class="portal-route-btn" href="${escapeHtml(l.url)}" target="_blank" rel="noopener noreferrer" title="${escapeHtml(l.note)}">${escapeHtml(l.label)} ↗</a>`
     ).join("");
     const hintHtml = state.localRouterConnected
-      ? `Need a login-gated or commercial score (e.g., MuseScore Pro+ / Musopen)? Sign in via a link above and download the <code>.mid</code> / <code>.mxl</code> / <code>.musicxml</code> — Dhwani automatically spots it in your <strong>Downloads Inbox</strong> below for 1-click <strong>+ Add to Library</strong>.`
-      : `Need a login-gated score (MuseScore / Musopen) or live Mutopia search? Run <code>node scripts/dhwani_server.mjs</code> locally to unlock Mutopia Live Search, automatic <strong>Downloads Inbox</strong> routing, and unlimited disk storage — or use <strong>+ Import MIDI / MusicXML</strong> above.`;
+      ? `Found a song on <strong>freemidi.org</strong>? Paste its URL above (or click your <strong>★ Send to Dhwani</strong> bookmarklet on freemidi.org) to import straight into Dhwani! For login-gated sites (MuseScore Pro+ / Musopen), download the <code>.mid</code> / <code>.mxl</code> / <code>.musicxml</code> — Dhwani spots it in your <strong>Downloads Inbox</strong> below.`
+      : `Need <strong>FreeMidi.org</strong> live search &amp; direct URL import, live Mutopia search, or login-gated <strong>Downloads Inbox</strong> routing? Run <code>node scripts/dhwani_server.mjs</code> locally — or use <strong>+ Import MIDI / MusicXML</strong> above.`;
     portalBox.innerHTML = `
       <span class="song-filter-lbl">Account-Gated &amp; External Portal Quick-Routes</span>
       <div class="portal-route-links">${linksHtml}</div>
@@ -1988,7 +2081,9 @@ function renderOnlineSearchPanel() {
     if (onlineSearchState.loading && onlineSearchState.groups.length === 0) {
       const loadingEl = document.createElement("div");
       loadingEl.className = "portal-route-hint";
-      loadingEl.textContent = "Querying OpenScore CC0, ASAP / MuseScore PD, BitMidi" + (state.localRouterConnected ? ", and Mutopia Live…" : "…");
+      loadingEl.textContent = isFreeMidiUrl(q)
+        ? "Resolving freemidi.org link via local studio router…"
+        : "Querying " + (state.localRouterConnected ? "FreeMidi.org, " : "") + "OpenScore CC0, ASAP / MuseScore PD, BitMidi" + (state.localRouterConnected ? ", and Mutopia Live…" : "…");
       wrap.appendChild(loadingEl);
     } else {
       for (const grp of onlineSearchState.groups) {
@@ -3088,7 +3183,30 @@ function wireEvents() {
     document.querySelectorAll("#libTypeSeg .seg-btn").forEach(x => x.classList.toggle("active", x.dataset.lib === state.libType));
     renderLibrary();
   }));
-  document.getElementById("inpLibSearch").addEventListener("input", e => { state.libQuery = e.target.value; renderLibrary(); });
+  document.getElementById("inpLibSearch").addEventListener("input", e => {
+    state.libQuery = e.target.value;
+    if (isFreeMidiUrl(state.libQuery) && state.libType !== "song") {
+      state.libType = "song";
+      state.libCat = "All";
+      document.querySelectorAll("#libTypeSeg .seg-btn").forEach(x => x.classList.toggle("active", x.dataset.lib === "song"));
+    }
+    renderLibrary();
+  });
+
+  const inpFreeMidiUrl = document.getElementById("inpFreeMidiUrl");
+  document.getElementById("btnImportFreeMidiUrl")?.addEventListener("click", () => {
+    handleFreeMidiUrlImport(inpFreeMidiUrl?.value || "", { autoOpen: true });
+  });
+  inpFreeMidiUrl?.addEventListener("keydown", e => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      handleFreeMidiUrlImport(inpFreeMidiUrl.value, { autoOpen: true });
+    }
+  });
+  document.getElementById("btnFreeMidiBookmarklet")?.addEventListener("click", e => {
+    e.preventDefault();
+    showToast("Drag '★ Send to Dhwani' to your browser Bookmarks Bar, then click it on any freemidi.org song page!");
+  });
 
   document.querySelectorAll("#libLevelSeg .seg-btn").forEach(b => b.addEventListener("click", () => {
     state.libLevel = b.dataset.level || "All";
@@ -3631,6 +3749,21 @@ async function boot() {
   renderProgressView();
   if (navigator.requestMIDIAccess) connectUsbMidi(true);
   startBridgeAutoConnect();
+
+  // Direct website handoff (?importUrl=https://freemidi.org/download3-...) from the 'Send to Dhwani' bookmarklet
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const pendingImport = params.get("importUrl");
+    if (pendingImport && isFreeMidiUrl(pendingImport)) {
+      params.delete("importUrl");
+      const qs = params.toString();
+      const cleanUrl = `${window.location.pathname}${qs ? `?${qs}` : ""}${window.location.hash}`;
+      window.history.replaceState({}, "", cleanUrl);
+      await handleFreeMidiUrlImport(pendingImport, { autoOpen: true });
+    }
+  } catch (err) {
+    console.warn("Deep-link importUrl error:", err);
+  }
 }
 
 boot().catch(err => {
