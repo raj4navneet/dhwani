@@ -9,6 +9,11 @@ import {
   loadImportedPieces, upsertImportedPiece, deleteImportedPiece
 } from "./score-importer.js";
 import {
+  detectLocalRouter, loadRouterUserSongs, saveRouterUserSong, deleteRouterUserSong,
+  fetchDownloadsInbox, searchOnlineLibraries, downloadAndParseOnlineScore,
+  findExistingLibraryPiece, buildPortalSearchLinks
+} from "./online-search.js";
+import {
   generateScaleFingerings, getChordFingerings, getArpFingeringsForKey, findRoliFirmwareMatch
 } from "./fingering.js";
 import { INSTRUMENTS, normalizeTimbreId, startVoice, stopVoice, setChannelBend, releaseVoiceIds } from "./audio.js";
@@ -1235,6 +1240,8 @@ function getSourceChipClass(src, imported) {
   if (src === "Mutopia") return "src-mutopia";
   if (src === "OpenScore") return "src-openscore";
   if (src === "MuseScore PD") return "src-musescore";
+  if (src === "BitMidi") return "src-bitmidi";
+  if (src === "Downloads Inbox") return "src-inbox";
   return "";
 }
 
@@ -1249,7 +1256,7 @@ function matchesLevelFilter(itemLevel, filterLevel) {
   return lv === fl;
 }
 
-function renderLibrary() {
+function renderLibrary({ skipOnlineRefresh = false } = {}) {
   stopLibraryAudition();
   document.getElementById("cntScales").textContent = library.scales.length;
   document.getElementById("cntChords").textContent = library.chords.length;
@@ -1299,7 +1306,7 @@ function renderLibrary() {
     b.setAttribute("role", "tab");
     b.setAttribute("aria-selected", c === state.libCat ? "true" : "false");
     b.textContent = c;
-    b.addEventListener("click", () => { state.libCat = c; renderLibrary(); });
+    b.addEventListener("click", () => { state.libCat = c; renderLibrary({ skipOnlineRefresh: true }); });
     catWrap.appendChild(b);
   });
 
@@ -1333,11 +1340,32 @@ function renderLibrary() {
   if (filtered.length === 0) {
     const empty = document.createElement("div");
     empty.className = "lib-empty";
+    const trimmedQ = state.libQuery.trim();
+    const onlineJumpBtn = (state.libType !== "song" && trimmedQ.length >= 2)
+      ? `<button type="button" class="btn-ivory btn-sm" id="btnJumpOnlineSongs">Search Online Songs for "${escapeHtml(trimmedQ)}" →</button>`
+      : "";
     empty.innerHTML = `
-      <p>No ${typeNoun} match the current filter${state.libQuery.trim() ? ` "${escapeHtml(state.libQuery.trim())}"` : ""}.</p>
-      <button type="button" class="btn-subtle btn-sm" id="btnClearLibFilter">Clear filters</button>
+      <p>No local ${typeNoun} match the current filter${trimmedQ ? ` "${escapeHtml(trimmedQ)}"` : ""}.</p>
+      <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
+        ${onlineJumpBtn}
+        <button type="button" class="btn-subtle btn-sm" id="btnClearLibFilter">Clear filters</button>
+      </div>
     `;
     dir.appendChild(empty);
+    const jumpBtn = empty.querySelector("#btnJumpOnlineSongs");
+    if (jumpBtn) {
+      jumpBtn.addEventListener("click", () => {
+        state.libType = "song";
+        state.libCat = "All";
+        state.libLevel = "All";
+        state.libSource = "All";
+        state.libFits49 = false;
+        state.libOnlineEnabled = true;
+        document.querySelectorAll("#libTypeSeg .seg-btn").forEach(x => x.classList.toggle("active", x.dataset.lib === "song"));
+        syncSongFilterButtons();
+        renderLibrary();
+      });
+    }
     const clearBtn = empty.querySelector("#btnClearLibFilter");
     if (clearBtn) {
       clearBtn.addEventListener("click", () => {
@@ -1352,6 +1380,8 @@ function renderLibrary() {
         renderLibrary();
       });
     }
+    if (!skipOnlineRefresh) scheduleOnlineSearch();
+    else renderOnlineSearchPanel();
     return;
   }
 
@@ -1489,6 +1519,9 @@ function renderLibrary() {
     section.appendChild(list);
     dir.appendChild(section);
   });
+
+  if (!skipOnlineRefresh) scheduleOnlineSearch();
+  else renderOnlineSearchPanel();
 }
 
 function syncSongFilterButtons() {
@@ -1503,19 +1536,376 @@ function syncSongFilterButtons() {
     f49.classList.toggle("active", Boolean(state.libFits49));
     f49.setAttribute("aria-pressed", state.libFits49 ? "true" : "false");
   }
+  const onl = document.getElementById("btnLibOnlineToggle");
+  if (onl) {
+    onl.classList.toggle("active", Boolean(state.libOnlineEnabled));
+    onl.setAttribute("aria-pressed", state.libOnlineEnabled ? "true" : "false");
+  }
+}
+
+async function persistUserImportedPiece(piece) {
+  const existingBaseIds = new Set(library.pieces.filter(p => !p.imported).map(p => p.id));
+  if (existingBaseIds.has(piece.id)) piece.id = `${piece.id}_${Date.now()}`;
+  const lsRes = upsertImportedPiece(piece);
+  let diskRes = { ok: false, skipped: true };
+  if (state.localRouterConnected) {
+    diskRes = await saveRouterUserSong(piece);
+    if (diskRes.ok) piece.diskPersisted = true;
+  }
+  library.pieces = [...library.pieces.filter(p => p.id !== piece.id), piece];
+  return { ok: lsRes.ok || diskRes.ok, savedToDisk: diskRes.ok, savedToBrowser: lsRes.ok };
 }
 
 function removeUserImportedSong(id, name = "Imported song") {
   deleteImportedPiece(id);
+  if (state.localRouterConnected) {
+    deleteRouterUserSong(id).catch(() => {});
+  }
   library.pieces = library.pieces.filter(p => p.id !== id);
   if (state.pieceId === id && library.pieces[0]) {
     state.pieceId = library.pieces[0].id;
   }
   populateSelectors();
-  renderLibrary();
+  renderLibrary({ skipOnlineRefresh: true });
   renderBadgeCase();
   if (state.practiceMode === "song") renderAll(false);
   showToast(`Deleted: ${name}`);
+}
+
+/* ==================== LIVE ONLINE OPEN-LIBRARY SEARCH & DOWNLOADS INBOX ==================== */
+
+const onlineSearchState = {
+  query: "",
+  loading: false,
+  groups: [],
+  totalCount: 0,
+  errors: [],
+  inboxItems: [],
+  inboxLoading: false,
+  addingIds: new Set()
+};
+let onlineSearchTimer = null;
+let onlineSearchAbort = null;
+let onlineSearchSeq = 0;
+
+function updateRouterStatusUI() {
+  const pill = document.getElementById("onlineRouterStatus");
+  if (!pill) return;
+  if (state.localRouterConnected) {
+    pill.textContent = "Router: Connected";
+    pill.classList.add("connected");
+    pill.title = `Connected to local Dhwani Studio Server. Mutopia Live Search, Downloads Inbox (${state.localRouterInboxDir || "~/Downloads"}), and local disk song storage are active.`;
+  } else {
+    pill.textContent = "Direct Mode";
+    pill.classList.remove("connected");
+    pill.title = "Direct CORS mode searches OpenScore, ASAP & BitMidi right in your browser. Run 'node scripts/dhwani_server.mjs' locally to unlock Mutopia Live Search, Downloads Inbox routing for login-gated sites, and disk storage.";
+  }
+}
+
+async function refreshDownloadsInbox({ render = true } = {}) {
+  if (!state.localRouterConnected) return;
+  onlineSearchState.inboxLoading = true;
+  if (render) renderOnlineSearchPanel();
+  try {
+    const res = await fetchDownloadsInbox();
+    onlineSearchState.inboxItems = res.items || [];
+    if (res.inboxDir) state.localRouterInboxDir = res.inboxDir;
+  } finally {
+    onlineSearchState.inboxLoading = false;
+    if (render) renderOnlineSearchPanel();
+  }
+}
+
+function scheduleOnlineSearch({ immediate = false } = {}) {
+  clearTimeout(onlineSearchTimer);
+  const q = state.libQuery.trim();
+  if (state.libType !== "song" || !state.libOnlineEnabled) {
+    if (onlineSearchAbort) { onlineSearchAbort.abort(); onlineSearchAbort = null; }
+    onlineSearchState.loading = false;
+    renderOnlineSearchPanel();
+    return;
+  }
+  if (q.length < 2) {
+    if (onlineSearchAbort) { onlineSearchAbort.abort(); onlineSearchAbort = null; }
+    onlineSearchState.query = "";
+    onlineSearchState.loading = false;
+    onlineSearchState.groups = [];
+    onlineSearchState.totalCount = 0;
+    onlineSearchState.errors = [];
+    renderOnlineSearchPanel();
+    return;
+  }
+
+  onlineSearchState.query = q;
+  onlineSearchState.loading = true;
+  renderOnlineSearchPanel();
+
+  const run = async () => {
+    if (onlineSearchAbort) onlineSearchAbort.abort();
+    const ctrl = new AbortController();
+    onlineSearchAbort = ctrl;
+    const mySeq = ++onlineSearchSeq;
+    try {
+      const res = await searchOnlineLibraries(q, {
+        enabledSources: state.libOnlineSources,
+        signal: ctrl.signal,
+        routerConnected: state.localRouterConnected
+      });
+      if (mySeq !== onlineSearchSeq) return;
+      onlineSearchState.loading = false;
+      onlineSearchState.groups = res.groups || [];
+      onlineSearchState.totalCount = res.totalCount || 0;
+      onlineSearchState.errors = res.errors || [];
+      renderOnlineSearchPanel();
+    } catch (err) {
+      if (err?.name === "AbortError" || mySeq !== onlineSearchSeq) return;
+      onlineSearchState.loading = false;
+      onlineSearchState.errors = [{ key: "search", title: "Online Search", message: err?.message || "Search failed" }];
+      renderOnlineSearchPanel();
+    }
+  };
+
+  if (immediate) run();
+  else onlineSearchTimer = setTimeout(run, 320);
+}
+
+async function handleAddOnlineScore(item, btnEl) {
+  if (!item || onlineSearchState.addingIds.has(item.id)) return;
+  onlineSearchState.addingIds.add(item.id);
+  if (btnEl) {
+    btnEl.disabled = true;
+    btnEl.textContent = "Adding…";
+  }
+  try {
+    const piece = await downloadAndParseOnlineScore(item, {
+      routerConnected: state.localRouterConnected
+    });
+    const saveRes = await persistUserImportedPiece(piece);
+    populateSelectors();
+    renderLibrary({ skipOnlineRefresh: true });
+    renderBadgeCase();
+    if (saveRes.savedToDisk) {
+      showToast(`Added "${piece.name}" to your library (saved to disk)!`);
+    } else if (saveRes.savedToBrowser) {
+      showToast(`Added "${piece.name}" to My Imports!`);
+    } else {
+      showToast(`Loaded "${piece.name}" (browser storage full — session only)`);
+    }
+  } catch (err) {
+    console.warn("Online score add failed:", item.name, err);
+    showToast(`Could not import "${item.name}": ${err.message}`);
+  } finally {
+    onlineSearchState.addingIds.delete(item.id);
+    renderOnlineSearchPanel();
+  }
+}
+
+function buildOnlineResultRowEl(item) {
+  const row = document.createElement("div");
+  row.className = "online-result-row";
+  row.dataset.onlineId = item.id;
+
+  const existing = findExistingLibraryPiece(item, library.pieces);
+  const isAdding = onlineSearchState.addingIds.has(item.id);
+  const srcCls = getSourceChipClass(item.source, false);
+  const fmt = String(item.format || "mid").toUpperCase();
+  const metaParts = [item.composer, item.license, item.set].filter(Boolean);
+
+  const extLinkHtml = item.sourceUrl
+    ? `<a class="online-ext-link" href="${escapeHtml(item.sourceUrl)}" target="_blank" rel="noopener noreferrer">Source ↗</a>`
+    : "";
+
+  const btnText = isAdding
+    ? "Adding…"
+    : existing
+      ? "✓ In Library — Practice ▸"
+      : "+ Add to Library";
+
+  row.innerHTML = `
+    <div class="online-result-main">
+      <div class="online-result-top">
+        <span class="online-result-name">${escapeHtml(item.name)}</span>
+        <span class="lib-source-chip ${srcCls}">${escapeHtml(item.source)}</span>
+        <span class="online-format-pill">${escapeHtml(fmt)}</span>
+      </div>
+      <div class="online-result-meta">${escapeHtml(metaParts.join(" · "))}</div>
+    </div>
+    <div class="online-result-actions">
+      ${extLinkHtml}
+      <button type="button" class="btn-add-library${existing ? " is-added" : ""}" ${isAdding ? "disabled" : ""}>${btnText}</button>
+    </div>
+  `;
+
+  const addBtn = row.querySelector(".btn-add-library");
+  if (addBtn) {
+    addBtn.addEventListener("click", () => {
+      if (existing) {
+        stopLibraryAudition();
+        openPracticeForCatalogItem("song", existing.id);
+        switchView("practice");
+        showToast(`Loaded: ${existing.name}`);
+      } else {
+        handleAddOnlineScore(item, addBtn);
+      }
+    });
+  }
+  return row;
+}
+
+function renderOnlineSearchPanel() {
+  const wrap = document.getElementById("onlineResultsWrap");
+  if (!wrap) return;
+
+  const q = state.libQuery.trim();
+  const hasInbox = state.localRouterConnected && onlineSearchState.inboxItems.length > 0;
+  const shouldShow = state.libType === "song" && ((state.libOnlineEnabled && q.length >= 2) || hasInbox);
+
+  if (!shouldShow) {
+    wrap.style.display = "none";
+    wrap.innerHTML = "";
+    return;
+  }
+
+  wrap.style.display = "";
+  wrap.innerHTML = "";
+
+  // 1. Header + Online Source Toggle Pills
+  const head = document.createElement("div");
+  head.className = "online-panel-head";
+
+  const statusText = q.length < 2
+    ? "Type 2+ characters above to search online archives"
+    : onlineSearchState.loading
+      ? `Searching open libraries for "${q}"…`
+      : `${onlineSearchState.totalCount} online result${onlineSearchState.totalCount === 1 ? "" : "s"} for "${q}"`;
+
+  head.innerHTML = `
+    <div class="online-panel-title-wrap">
+      <h3 class="online-panel-title">Online Open Libraries</h3>
+      <span class="online-panel-status">${escapeHtml(statusText)}</span>
+    </div>
+    <div class="online-source-toggles" id="onlineSourceToggles"></div>
+  `;
+  wrap.appendChild(head);
+
+  const togglesWrap = head.querySelector("#onlineSourceToggles");
+  const sourceDefs = [
+    { key: "openscore", label: "OpenScore CC0 (1,356)" },
+    { key: "asap", label: "ASAP / MuseScore PD" },
+    { key: "mutopia", label: state.localRouterConnected ? "Mutopia Live" : "Mutopia (Router)", needsRouter: !state.localRouterConnected },
+    { key: "bitmidi", label: "BitMidi (Community)" }
+  ];
+  for (const def of sourceDefs) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    const isActive = Boolean(state.libOnlineSources[def.key]) && !def.needsRouter;
+    btn.className = "online-src-pill" + (isActive ? " active" : "") + (def.needsRouter ? " needs-router" : "");
+    btn.dataset.onlineSrc = def.key;
+    btn.textContent = def.label;
+    btn.addEventListener("click", () => {
+      if (def.needsRouter) {
+        showToast("Start local router ('node scripts/dhwani_server.mjs') to enable Mutopia Live Search.");
+        return;
+      }
+      state.libOnlineSources[def.key] = !state.libOnlineSources[def.key];
+      scheduleOnlineSearch({ immediate: true });
+    });
+    togglesWrap.appendChild(btn);
+  }
+
+  // 2. Account-Gated & External Portal Quick-Routes (above the fold whenever searching)
+  if (q.length >= 2 && state.libOnlineEnabled) {
+    const portalBox = document.createElement("div");
+    portalBox.className = "portal-route-box";
+    portalBox.id = "portalRouteBox";
+    const links = buildPortalSearchLinks(q);
+    const linksHtml = links.map(l =>
+      `<a class="portal-route-btn" href="${escapeHtml(l.url)}" target="_blank" rel="noopener noreferrer" title="${escapeHtml(l.note)}">${escapeHtml(l.label)} ↗</a>`
+    ).join("");
+    const hintHtml = state.localRouterConnected
+      ? `Need a login-gated or commercial score (e.g., MuseScore Pro+ / Musopen)? Sign in via a link above and download the <code>.mid</code> / <code>.mxl</code> / <code>.musicxml</code> — Dhwani automatically spots it in your <strong>Downloads Inbox</strong> below for 1-click <strong>+ Add to Library</strong>.`
+      : `Need a login-gated score (MuseScore / Musopen) or live Mutopia search? Run <code>node scripts/dhwani_server.mjs</code> locally to unlock Mutopia Live Search, automatic <strong>Downloads Inbox</strong> routing, and unlimited disk storage — or use <strong>+ Import MIDI / MusicXML</strong> above.`;
+    portalBox.innerHTML = `
+      <span class="song-filter-lbl">Account-Gated &amp; External Portal Quick-Routes</span>
+      <div class="portal-route-links">${linksHtml}</div>
+      <div class="portal-route-hint">${hintHtml}</div>
+    `;
+    wrap.appendChild(portalBox);
+  }
+
+  // 3. Downloads Inbox Section (Local Router account-portal handoff)
+  if (state.localRouterConnected && (onlineSearchState.inboxItems.length > 0 || q.length >= 2)) {
+    const ql = q.toLowerCase();
+    const matchingInbox = ql.length >= 2
+      ? onlineSearchState.inboxItems.filter(it => `${it.name} ${it.fileName}`.toLowerCase().includes(ql))
+      : onlineSearchState.inboxItems.slice(0, 8);
+    const inboxDisplay = matchingInbox.length > 0 ? matchingInbox : onlineSearchState.inboxItems.slice(0, 5);
+
+    const inboxSec = document.createElement("section");
+    inboxSec.className = "lib-group";
+    inboxSec.id = "downloadsInboxSection";
+    inboxSec.innerHTML = `
+      <div class="lib-group-head inbox-section-head">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <h3 class="lib-group-title">Downloads Inbox (Account Portal Handoff)</h3>
+          <span class="lib-group-count">${onlineSearchState.inboxItems.length}</span>
+        </div>
+        <button type="button" class="btn-subtle btn-sm" id="btnRefreshInbox">${onlineSearchState.inboxLoading ? "Scanning…" : "↻ Refresh Inbox"}</button>
+      </div>
+    `;
+    const refreshBtn = inboxSec.querySelector("#btnRefreshInbox");
+    if (refreshBtn) {
+      refreshBtn.addEventListener("click", () => refreshDownloadsInbox({ render: true }));
+    }
+
+    if (inboxDisplay.length > 0) {
+      const list = document.createElement("div");
+      list.className = "lib-list";
+      inboxDisplay.forEach(item => list.appendChild(buildOnlineResultRowEl(item)));
+      inboxSec.appendChild(list);
+    } else {
+      const note = document.createElement("div");
+      note.className = "portal-route-hint";
+      note.textContent = `Watching ${state.localRouterInboxDir || "~/Downloads"} for .mid / .musicxml / .mxl downloads from MuseScore, Musopen, or Musicnotes.`;
+      inboxSec.appendChild(note);
+    }
+    wrap.appendChild(inboxSec);
+  }
+
+  // 4. Grouped Live Online Search Results
+  if (q.length >= 2 && state.libOnlineEnabled) {
+    if (onlineSearchState.loading && onlineSearchState.groups.length === 0) {
+      const loadingEl = document.createElement("div");
+      loadingEl.className = "portal-route-hint";
+      loadingEl.textContent = "Querying OpenScore CC0, ASAP / MuseScore PD, BitMidi" + (state.localRouterConnected ? ", and Mutopia Live…" : "…");
+      wrap.appendChild(loadingEl);
+    } else {
+      for (const grp of onlineSearchState.groups) {
+        const sec = document.createElement("section");
+        sec.className = "lib-group";
+        sec.innerHTML = `<div class="lib-group-head"><h3 class="lib-group-title">${escapeHtml(grp.title)}</h3><span class="lib-group-count">${grp.items.length}</span></div>`;
+        const list = document.createElement("div");
+        list.className = "lib-list";
+        grp.items.forEach(item => list.appendChild(buildOnlineResultRowEl(item)));
+        sec.appendChild(list);
+        wrap.appendChild(sec);
+      }
+
+      if (!onlineSearchState.loading && onlineSearchState.groups.length === 0) {
+        const noRes = document.createElement("div");
+        noRes.className = "portal-route-hint";
+        noRes.textContent = `No direct open-library matches for "${q}". Use the Account Portal Quick-Routes above to download a piano .mid / .mxl from MuseScore or Musopen.`;
+        wrap.appendChild(noRes);
+      }
+
+      if (onlineSearchState.errors.length > 0) {
+        const errHint = document.createElement("div");
+        errHint.className = "portal-route-hint";
+        errHint.textContent = `Some sources were unavailable: ${onlineSearchState.errors.map(e => `${e.title} (${e.message})`).join(" · ")}`;
+        wrap.appendChild(errHint);
+      }
+    }
+  }
 }
 
 function openPracticeForCatalogItem(type, id, root = null) {
@@ -2587,17 +2977,27 @@ function wireEvents() {
   document.querySelectorAll("#libLevelSeg .seg-btn").forEach(b => b.addEventListener("click", () => {
     state.libLevel = b.dataset.level || "All";
     syncSongFilterButtons();
-    renderLibrary();
+    renderLibrary({ skipOnlineRefresh: true });
   }));
   document.querySelectorAll("#libSourceSeg .seg-btn").forEach(b => b.addEventListener("click", () => {
     state.libSource = b.dataset.source || "All";
     syncSongFilterButtons();
-    renderLibrary();
+    renderLibrary({ skipOnlineRefresh: true });
   }));
   document.getElementById("btnLibFits49")?.addEventListener("click", () => {
     state.libFits49 = !state.libFits49;
     syncSongFilterButtons();
-    renderLibrary();
+    renderLibrary({ skipOnlineRefresh: true });
+  });
+  document.getElementById("btnLibOnlineToggle")?.addEventListener("click", () => {
+    state.libOnlineEnabled = !state.libOnlineEnabled;
+    syncSongFilterButtons();
+    scheduleOnlineSearch({ immediate: true });
+  });
+  window.addEventListener("focus", () => {
+    if (state.localRouterConnected && state.activeView === "library" && state.libType === "song") {
+      refreshDownloadsInbox({ render: true });
+    }
   });
 
   const inpImportScore = document.getElementById("inpImportScore");
@@ -2618,10 +3018,7 @@ function wireEvents() {
           imported: true,
           maxEvents: 1000
         });
-        const existingIds = new Set(library.pieces.filter(p => !p.imported).map(p => p.id));
-        if (existingIds.has(piece.id)) piece.id = `${piece.id}_${Date.now()}`;
-        const res = upsertImportedPiece(piece);
-        library.pieces = [...library.pieces.filter(p => p.id !== piece.id), piece];
+        const res = await persistUserImportedPiece(piece);
         lastPiece = piece;
         addedCount++;
         if (!res.ok) showToast(`Loaded ${piece.name} (browser storage full — session only)`);
@@ -2639,7 +3036,7 @@ function wireEvents() {
       document.querySelectorAll("#libTypeSeg .seg-btn").forEach(x => x.classList.toggle("active", x.dataset.lib === "song"));
       syncSongFilterButtons();
       populateSelectors();
-      renderLibrary();
+      renderLibrary({ skipOnlineRefresh: true });
       renderBadgeCase();
       if (lastPiece) {
         showToast(`Imported ${addedCount === 1 ? lastPiece.name : `${addedCount} scores`} into My Imports!`);
@@ -2942,7 +3339,7 @@ function wireEvents() {
 async function boot() {
   state.progress = loadBrowserProgress();
 
-  const [scalesRes, chordsRes, arpsRes, piecesRes, theoryRes, histRes, wikiRes, songsRes, palRes, citeRes] = await Promise.all([
+  const [scalesRes, chordsRes, arpsRes, piecesRes, theoryRes, histRes, wikiRes, songsRes, palRes, citeRes, routerInfo] = await Promise.all([
     fetch("./data/scales.json").then(r => r.json()),
     fetch("./data/chords.json").then(r => r.json()),
     fetch("./data/arpeggios.json").then(r => r.json()),
@@ -2952,16 +3349,32 @@ async function boot() {
     fetch("./data/wikipedia.json").then(r => r.json()),
     fetch("./data/songs.json").then(r => r.json()),
     fetch("./data/palettes.json").then(r => r.json()),
-    fetch("./data/citations.json").then(r => r.json())
+    fetch("./data/citations.json").then(r => r.json()),
+    detectLocalRouter()
   ]);
+
+  state.localRouterConnected = Boolean(routerInfo?.connected);
+  state.localRouterInboxDir = routerInfo?.inboxDir || "";
+  updateRouterStatusUI();
 
   library.roliFirmwareScales = scalesRes.roliFirmwareScales;
   library.scales = scalesRes.scales;
   library.chords = chordsRes;
   library.arpeggios = arpsRes;
   const basePieces = Array.isArray(piecesRes) ? piecesRes : [];
-  const userImported = loadImportedPieces().filter(u => !basePieces.some(b => b.id === u.id));
-  library.pieces = [...basePieces, ...userImported];
+  const baseIds = new Set(basePieces.map(b => b.id));
+  const mergedUser = new Map();
+  for (const u of loadImportedPieces()) {
+    if (!baseIds.has(u.id)) mergedUser.set(u.id, u);
+  }
+  if (state.localRouterConnected) {
+    const diskSongs = await loadRouterUserSongs();
+    for (const d of diskSongs) {
+      if (!baseIds.has(d.id)) mergedUser.set(d.id, d);
+    }
+    refreshDownloadsInbox({ render: false }).catch(() => {});
+  }
+  library.pieces = [...basePieces, ...mergedUser.values()];
   library.theoryDrills = Array.isArray(theoryRes) ? theoryRes : [];
   library.history = histRes;
   library.wikipedia = wikiRes;

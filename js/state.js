@@ -100,6 +100,10 @@ export const state = {
   libLevel: "All",         // "All" | "Beginner" | "Intermediate" | "Advanced" | "Virtuoso"
   libSource: "All",        // "All" | "ROLI Classics" | "Mutopia" | "OpenScore" | "MuseScore PD" | "My Imports"
   libFits49: false,        // Filter songs to 49-key playable range (C2–C6, MIDI 36–84)
+  libOnlineEnabled: true,  // Live search across OpenScore, ASAP, BitMidi & Mutopia (via router)
+  libOnlineSources: { openscore: true, asap: true, mutopia: true, bitmidi: true },
+  localRouterConnected: false,
+  localRouterInboxDir: "",
   // Hardware
   midiAccess: null,
   midiIn: null,

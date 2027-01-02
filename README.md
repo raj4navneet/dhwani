@@ -112,6 +112,7 @@ dhwani/
 │   ├── main.js                 # Boot, session state, Auto Lesson Switch, views & wiring
 │   ├── state.js                # Central state, dynamic octaves, lazy score cache & helpers
 │   ├── score-importer.js       # Zero-dep MIDI / MusicXML / .mxl parser & local persistence
+│   ├── online-search.js        # Live multi-library search (OpenScore, ASAP, BitMidi, Mutopia) & 1-click Add
 │   ├── help.js                 # Interactive Hover Help Inspector (?) registry & overlay
 │   ├── cascade.js              # 60fps Optical Cascade waterfall & graduated glow beams
 │   ├── notation.js             # Live Grand Staff (Treble + Bass clef) SVG renderer
@@ -131,6 +132,7 @@ dhwani/
 │   ├── wikipedia.js            # Live MediaWiki extracts fetcher with caching & fallback
 │   └── storage.js              # localStorage + File System Access API disk sync
 ├── scripts/
+│   ├── dhwani_server.mjs       # Optional local Studio Routing Server (Mutopia Live, Downloads Inbox, Disk Store)
 │   └── import_open_scores.mjs  # Open-library score curator (Mutopia, OpenScore, ASAP)
 ├── dhwani-bridge/              # Native Rust CLAP/VST3 MIDI-FX plugin for REAPER DAW
 ├── tests/
@@ -148,13 +150,19 @@ Because Dhwani uses native ES Modules (`<script type="module">`), `fetch()`, Web
 ```bash
 git clone https://github.com/raj4navneet/dhwani.git
 cd dhwani
+
+# Recommended: Dhwani Studio Server (unlocks Mutopia Live Search, Downloads Inbox routing
+# for login-gated sites like MuseScore/Musopen, and unlimited local disk song persistence)
+node scripts/dhwani_server.mjs
+
+# Or simple static server (Direct CORS Mode: OpenScore CC0, ASAP & BitMidi work in browser)
 python3 -m http.server 8080
 ```
 
 Open **`http://localhost:8080`** in **Chrome, Chromium, Brave, or Edge**.
 
 ### Running the Regression Suite
-Verify syntax across all 20 ES modules, HTML/JS DOM ID integrity, CSS brace balance, Tonnetz/Compass geometry, Pitch Class Circle rotation math, Sargam & per-key badges, Scale/Chord auto-detection, MIDI port priority, and Hover Help resolution:
+Verify syntax across all 22 ES modules, HTML/JS DOM ID integrity, CSS brace balance, local routing security guards, live open-library parsers, Tonnetz/Compass geometry, Pitch Class Circle rotation math, Sargam & per-key badges, Scale/Chord auto-detection, MIDI port priority, and Hover Help resolution:
 
 ```bash
 node tests/webapp_regression.mjs

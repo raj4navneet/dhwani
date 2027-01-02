@@ -14,3 +14,7 @@ dhwani-bridge/target/
 .DS_Store
 *.swp
 *~
+
+# Locally imported user scores (saved by scripts/dhwani_server.mjs)
+data/scores/user/
+

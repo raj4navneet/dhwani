@@ -164,6 +164,14 @@ For every scale, chord, arpeggio, piece, or theory drill, the Lesson Guide autom
 
 Open the **Browse** tab to search across all **271 built-in exercises** by name, mood, composer, source library, difficulty level, or `49-Key Ready` range. When browsing **Songs & Pieces**, use **Level**, **Source** (`ROLI Classics`, `Mutopia`, `OpenScore`, `MuseScore PD`, `My Imports`), and **`49-Key Ready`** filters—or click **`+ Import MIDI / MusicXML`** to load any `.mid`, `.midi`, `.musicxml`, `.xml`, or `.mxl` score directly in your browser. Click the **`▶`** play icon on any card to audition it instantly, or click the card to jump straight into **Learn** mode.
 
+#### Live Online Open-Library Search & One-Click `+ Add to Library`
+With **Online Search** enabled in **Browse → Songs**, typing 2+ characters into the search bar queries open music libraries live right below your local matches:
+* **Direct Browser Mode (works on GitHub Pages & localhost):** Searches **OpenScore Lieder** (1,356 CC0-1.0 `.mxl` scores), **ASAP / MuseScore Public Domain** (~222 solo classical piano scores), and **BitMidi** (113,000+ community `.mid` files). Click **`+ Add to Library`** on any result to fetch, parse, assign fingerings, and save it straight into **My Imports**—then click **`✓ In Library — Practice ▸`** to start playing immediately.
+* **Local Studio Routing (`node scripts/dhwani_server.mjs`):** Starting Dhwani with the included zero-dependency local server switches the status pill to **`Router: Connected`**, unlocking:
+  1. **Mutopia Project Live Search** (CORS-free live piano search & `.mid` fetch).
+  2. **Downloads Inbox (Account-Gated Portal Handoff):** For login-required portals like **MuseScore** or **Musopen**, click the pre-filled **`Search "<query>" on MuseScore ↗`** quick-route link, sign in with your own account, and download the `.mid` / `.mxl` / `.musicxml` file—Dhwani automatically spots it in your `~/Downloads` inbox for 1-click **`+ Add to Library`** (zero passwords stored).
+  3. **Hybrid Local Disk Storage:** Persists imported scores into `data/scores/user/` so you aren't constrained by browser `localStorage` quotas.
+
 ---
 
 ## 8. Progress Tracking, Collectible Mastery Badges & Disk Auto-Save

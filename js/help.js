@@ -379,6 +379,30 @@ export const HELP_BY_SELECTOR = [
     entry: { cat: "Song Metadata", title: "Keyboard Range Indicator", body: "Indicates whether the entire piece fits on a 49-key keyboard (C2–C6) or uses the extended 88-key concert range." }
   },
   {
+    selector: "#btnLibOnlineToggle",
+    entry: { cat: "Online Search", title: "Live Open-Library Search Toggle", body: "When enabled, typing 2+ characters in the Browse search bar searches OpenScore CC0 (1,356 scores), ASAP / MuseScore PD, BitMidi (113k+ MIDIs), and Mutopia Live (when local router is active)." }
+  },
+  {
+    selector: "#onlineRouterStatus",
+    entry: { cat: "Local Routing", title: "Dhwani Studio Router Status", body: "Shows whether you are running in Direct CORS Mode (GitHub Pages / static server) or connected to the local Dhwani Studio Server ('node scripts/dhwani_server.mjs'), which unlocks Mutopia Live Search, Downloads Inbox routing, and disk storage." }
+  },
+  {
+    selector: ".btn-add-library",
+    entry: { cat: "Online Search", title: "One-Click Add to Library", body: "Automatically fetches, parses (.mid / .musicxml / .mxl), assigns RH/LH hands and ergonomic fingerings, and adds this score into My Imports. Once added, click again to launch straight into Guided Practice." }
+  },
+  {
+    selector: ".online-src-pill",
+    entry: { cat: "Online Search", title: "Online Archive Source Toggle", body: "Toggle individual online libraries (OpenScore CC0, ASAP / MuseScore PD, Mutopia Live, BitMidi) on or off during live search." }
+  },
+  {
+    selector: "#downloadsInboxSection",
+    entry: { cat: "Account Portal Routing", title: "Downloads Inbox (Login-Gated Handoff)", body: "Watched local Downloads folder served by scripts/dhwani_server.mjs. Sign into MuseScore, Musopen, or any sheet-music portal in your browser, download a .mid / .mxl / .musicxml score, and click '+ Add to Library' here — zero passwords stored." }
+  },
+  {
+    selector: "#portalRouteBox",
+    entry: { cat: "Account Portal Routing", title: "External & Account Portal Quick-Routes", body: "Pre-filled search links for MuseScore, Musopen, Mutopia, and OpenScore using your current query. Download any score from your logged-in account and import it via Downloads Inbox or '+ Import MIDI / MusicXML'." }
+  },
+  {
     selector: '#modeSeg .seg-btn[data-mode="theory"]',
     entry: { cat: "Exercise Mode", title: "Music Theory & Sight-Reading", body: "Learn treble & bass clef staff notes, intervals, and musical landmarks interactively by playing answers on your keyboard." }
   },

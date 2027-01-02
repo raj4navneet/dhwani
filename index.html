@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Dhwani — Interactive Piano &amp; Music Studio</title>
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
-  <link rel="stylesheet" href="./css/styles.css?v=148" />
+  <link rel="stylesheet" href="./css/styles.css?v=150" />
 </head>
 <body>
   <!-- Gemini Nano Banana 3–inspired Moving Fluid Chromatic-Aberration Background -->
@@ -458,6 +458,8 @@
                 </div>
               </div>
               <button type="button" id="btnLibFits49" class="btn-sm song-range-toggle" aria-pressed="false" title="Show only pieces whose entire pitch range fits on a 49-key ROLI Piano (C2–C6)">49-Key Ready</button>
+              <button type="button" id="btnLibOnlineToggle" class="btn-sm song-online-toggle active" aria-pressed="true" title="Automatically search online open-source music libraries (OpenScore, ASAP, BitMidi, and Mutopia via local router) as you type">Online Search</button>
+              <span id="onlineRouterStatus" class="online-router-pill" title="Direct CORS mode searches OpenScore, ASAP & BitMidi right in your browser. Run 'node scripts/dhwani_server.mjs' locally to also unlock Mutopia Live Search, Downloads Inbox routing for login-gated sites, and disk storage.">Direct Mode</span>
               <button type="button" id="btnImportScore" class="btn-sm btn-ivory song-import-btn" title="Import any .mid, .midi, .musicxml, .xml, or .mxl piano score from Mutopia, OpenScore, Musopen, or MuseScore">+ Import MIDI / MusicXML</button>
               <input id="inpImportScore" type="file" accept=".mid,.midi,.musicxml,.xml,.mxl" multiple style="display:none;" />
             </div>
@@ -472,6 +474,7 @@
         </div>
 
         <div id="libGrid" class="lib-directory"></div>
+        <div id="onlineResultsWrap" class="online-results-wrap" style="display:none;" aria-live="polite"></div>
       </div>
     </section>
 
@@ -916,6 +919,6 @@
 
   <div id="badgeUnlockBanner" class="badge-unlock-banner" role="status" aria-live="polite"></div>
   <div id="toast" class="toast"></div>
-  <script type="module" src="./js/main.js?v=151"></script>
+  <script type="module" src="./js/main.js?v=152"></script>
 </body>
 </html>

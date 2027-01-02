@@ -1449,7 +1449,126 @@ async function testV3Modules() {
   const mockFits49Btn = { nodeType: 1, id: "", tagName: "BUTTON", parentElement: null, getAttribute: () => null, matches: s => s === "#btnLibFits49" };
   assert.ok(resolveHelpEntry(mockFits49Btn)?.title.includes("49-Key"), "#btnLibFits49 must have a Hover Help entry");
 
-  console.log(`✓ Dhwani v3 module tests passed (${theoryDrills.length} theory drills, ${allPieces.length} multi-library songs [Mutopia=${srcCounts["Mutopia"]}, OpenScore=${srcCounts["OpenScore"]}, MuseScore PD=${srcCounts["MuseScore PD"]}, ROLI=${srcCounts["ROLI Classics"]}], zero-dep MIDI/MusicXML parsers, Grand Staff sheet-paper notation, 5 geometric badge types & per-key mastery tiers, 1:1 Cascade-Key geometry, Both-Hands L1/L2 x R1/R2 octave switching, Live Chord & Scale Auto-Switch detection, Session State Persistence, Keylight Optical Cascade, 3D Cylindrical Tonnetz + Isosceles/Compass, 12-Tone Pitch Class Circle Rotation Animation, Sargam + Solfège, Hydrangea Palettes & MIDI Port Persistence, Unified Hover Help Inspector, Step Cards Demo/Loop Live Sync, Pressed vs Target Key Colors)`);
+  // 18. Live Open-Library Search (online-search.js) & Local Studio Routing Server (scripts/dhwani_server.mjs) (#150)
+  const {
+    parseOpenScoreCorpusEntries, parseAsapCsvEntries, parseBitMidiResults,
+    matchOnlineCatalog, findExistingLibraryPiece, buildPortalSearchLinks
+  } = await import("../js/online-search.js");
+
+  const osParsed = parseOpenScoreCorpusEntries([
+    { in: "../scores/Schubert,_Franz/Winterreise,_D.911/01_Gute_Nacht/lc1.mscx", out: "../scores/Schubert,_Franz/Winterreise,_D.911/01_Gute_Nacht/lc1.mxl" },
+    { in: "../scores/Abbott,_Jane_Bingham/_/Just_for_Today/lc2.mscx", out: "../scores/Abbott,_Jane_Bingham/_/Just_for_Today/lc2.mxl" }
+  ]);
+  assert.equal(osParsed.length, 2);
+  assert.equal(osParsed[0].composer, "Franz Schubert");
+  assert.ok(osParsed[0].name.includes("Gute Nacht") && osParsed[0].name.includes("Winterreise"));
+  assert.equal(osParsed[0].license, "CC0-1.0");
+  assert.ok(osParsed[0].downloadUrl.startsWith("https://raw.githubusercontent.com/OpenScore/Lieder/main/scores/"));
+
+  const asapParsed = parseAsapCsvEntries([
+    "composer,title,folder,xml_score,midi_score",
+    "Chopin,Ballade_1,Chopin/Ballades/1,Chopin/Ballades/1/xml_score.musicxml,Chopin/Ballades/1/midi_score.mid",
+    "Prokofiev,Toccata,Prokofiev/Toccata,Prokofiev/Toccata/xml_score.musicxml,Prokofiev/Toccata/midi_score.mid"
+  ].join("\n"));
+  assert.equal(asapParsed.length, 1, "Prokofiev must remain excluded from ASAP open-library search");
+  assert.equal(asapParsed[0].composer, "Frédéric Chopin");
+  assert.equal(asapParsed[0].format, "musicxml");
+  assert.ok(asapParsed[0].fallbackDownloadUrl.endsWith("midi_score.mid"));
+
+  const bitParsed = parseBitMidiResults({
+    result: { results: [{ id: 42, name: "Blank_Space_Piano.mid", slug: "blank-space-piano-mid", plays: 1234, url: "/blank-space-piano-mid", downloadUrl: "/uploads/42.mid" }] }
+  });
+  assert.equal(bitParsed.length, 1);
+  assert.equal(bitParsed[0].name, "Blank Space Piano");
+  assert.equal(bitParsed[0].downloadUrl, "https://bitmidi.com/uploads/42.mid");
+
+  const matchedOs = matchOnlineCatalog(osParsed, "schubert nacht");
+  assert.equal(matchedOs.length, 1);
+  assert.equal(matchedOs[0].composer, "Franz Schubert");
+
+  const dupHit = findExistingLibraryPiece({ id: "x", name: "Other", sourceUrl: allPieces.find(p => p.source === "OpenScore").sourceUrl }, allPieces);
+  assert.ok(dupHit, "Already-bundled OpenScore pieces must be detected as In Library by sourceUrl");
+
+  const portalLinks = buildPortalSearchLinks("Taylor Swift Blank Space");
+  assert.ok(portalLinks.some(l => l.url.includes("musescore.com") && l.url.includes("Taylor%20Swift%20Blank%20Space")));
+  assert.ok(portalLinks.some(l => l.url.includes("musopen.org") && l.url.includes("Taylor%20Swift%20Blank%20Space")));
+
+  // Local Studio Routing Server security guards & live ephemeral HTTP routes
+  const osMod = await import("node:os");
+  const {
+    isAllowedRemoteUrl, safeResolveInboxFile, parseMutopiaSearchHtml, createDhwaniServer
+  } = await import("../scripts/dhwani_server.mjs");
+
+  assert.equal(isAllowedRemoteUrl("https://www.mutopiaproject.org/ftp/ChopinFF/O28/Chop-28-4/Chop-28-4.mid"), true);
+  assert.equal(isAllowedRemoteUrl("https://raw.githubusercontent.com/OpenScore/Lieder/main/scores/a.mxl"), true);
+  assert.equal(isAllowedRemoteUrl("https://bitmidi.com/uploads/101867.mid"), true);
+  assert.equal(isAllowedRemoteUrl("http://www.mutopiaproject.org/ftp/a.mid"), false, "Plain HTTP must be rejected");
+  assert.equal(isAllowedRemoteUrl("https://127.0.0.1/secret"), false, "Localhost must be rejected");
+  assert.equal(isAllowedRemoteUrl("https://169.254.169.254/latest/meta-data/"), false, "Cloud metadata IP must be rejected");
+  assert.equal(isAllowedRemoteUrl("https://evil.example.com/score.mid"), false, "Non-allowlisted host must be rejected");
+
+  const mutSampleHtml = `<table class="table-bordered result-table"><tr><td>Nocturne in E-flat</td><td>by F. Chopin (1810-1849)</td><td>Op. 9 No. 2</td><td>Public Domain</td><td><a href="https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=123">Info</a> <a href="https://www.mutopiaproject.org/ftp/ChopinFF/O9/noct9-2/noct9-2.mid">MID</a></td></tr></table>`;
+  const mutRows = parseMutopiaSearchHtml(mutSampleHtml, 10);
+  assert.equal(mutRows.length, 1);
+  assert.equal(mutRows[0].composer, "F. Chopin");
+  assert.equal(mutRows[0].name, "Nocturne in E-flat (Op. 9 No. 2)");
+  assert.equal(mutRows[0].viaRouter, true);
+
+  const tmpBase = fs.mkdtempSync(path.join(osMod.tmpdir(), "dhwani-router-test-"));
+  const tmpInbox = path.join(tmpBase, "inbox");
+  const tmpUserSongs = path.join(tmpBase, "user-songs");
+  fs.mkdirSync(tmpInbox, { recursive: true });
+  fs.writeFileSync(path.join(tmpInbox, "Blank_Space_Test.mid"), smf);
+  fs.writeFileSync(path.join(tmpInbox, "notes.txt"), "not a score");
+
+  assert.ok(safeResolveInboxFile(tmpInbox, "Blank_Space_Test.mid"), "Valid .mid in inbox must resolve");
+  assert.equal(safeResolveInboxFile(tmpInbox, "../etc/passwd"), null, "Path traversal must be blocked");
+  assert.equal(safeResolveInboxFile(tmpInbox, "notes.txt"), null, "Non-score extension must be blocked");
+
+  const testSrv = createDhwaniServer({ rootDir: ROOT, inboxDir: tmpInbox, userSongsDir: tmpUserSongs });
+  await new Promise(resolve => testSrv.listen(0, "127.0.0.1", resolve));
+  try {
+    const port = testSrv.address().port;
+    const base = `http://127.0.0.1:${port}`;
+    const healthRes = await fetch(`${base}/api/health`).then(r => r.json());
+    assert.equal(healthRes.ok, true);
+    assert.equal(healthRes.server, "dhwani-studio-router");
+    assert.equal(healthRes.inboxCount, 1);
+
+    const inboxRes = await fetch(`${base}/api/inbox/list`).then(r => r.json());
+    assert.equal(inboxRes.items.length, 1);
+    assert.equal(inboxRes.items[0].fileName, "Blank_Space_Test.mid");
+
+    const traversalStatus = (await fetch(`${base}/api/inbox/file?name=..%2Fnotes.txt`)).status;
+    assert.equal(traversalStatus, 404, "Inbox path traversal over HTTP must return 404");
+
+    const ssrfStatus = (await fetch(`${base}/api/online/fetch?url=${encodeURIComponent("https://169.254.169.254/latest")}`)).status;
+    assert.equal(ssrfStatus, 403, "Disallowed remote fetch host must return 403");
+
+    const saveRes = await fetch(`${base}/api/user-songs`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(midiPiece)
+    });
+    assert.equal(saveRes.status, 200);
+    const listUser = await fetch(`${base}/api/user-songs`).then(r => r.json());
+    assert.equal(listUser.pieces.length, 1);
+    assert.equal(listUser.pieces[0].id, midiPiece.id);
+    const delRes = await fetch(`${base}/api/user-songs?id=${encodeURIComponent(midiPiece.id)}`, { method: "DELETE" });
+    assert.equal(delRes.status, 200);
+    const listAfterDel = await fetch(`${base}/api/user-songs`).then(r => r.json());
+    assert.equal(listAfterDel.pieces.length, 0);
+  } finally {
+    await new Promise(resolve => testSrv.close(resolve));
+    fs.rmSync(tmpBase, { recursive: true, force: true });
+  }
+
+  const mockOnlineToggle = { nodeType: 1, id: "", tagName: "BUTTON", parentElement: null, getAttribute: () => null, matches: s => s === "#btnLibOnlineToggle" };
+  assert.ok(resolveHelpEntry(mockOnlineToggle)?.title.includes("Open-Library Search"), "#btnLibOnlineToggle must have Hover Help");
+  const mockAddBtn = { nodeType: 1, id: "", tagName: "BUTTON", parentElement: null, getAttribute: () => null, matches: s => s === ".btn-add-library" };
+  assert.ok(resolveHelpEntry(mockAddBtn)?.title.includes("Add to Library"), ".btn-add-library must have Hover Help");
+
+  console.log(`✓ Dhwani v3 module tests passed (${theoryDrills.length} theory drills, ${allPieces.length} multi-library songs [Mutopia=${srcCounts["Mutopia"]}, OpenScore=${srcCounts["OpenScore"]}, MuseScore PD=${srcCounts["MuseScore PD"]}, ROLI=${srcCounts["ROLI Classics"]}], zero-dep MIDI/MusicXML parsers, Live Online Open-Library Search & Local Studio Router [OpenScore/ASAP/BitMidi/Mutopia/Inbox/Disk Store], Grand Staff sheet-paper notation, 5 geometric badge types & per-key mastery tiers, 1:1 Cascade-Key geometry, Both-Hands L1/L2 x R1/R2 octave switching, Live Chord & Scale Auto-Switch detection, Session State Persistence, Keylight Optical Cascade, 3D Cylindrical Tonnetz + Isosceles/Compass, 12-Tone Pitch Class Circle Rotation Animation, Sargam + Solfège, Hydrangea Palettes & MIDI Port Persistence, Unified Hover Help Inspector, Step Cards Demo/Loop Live Sync, Pressed vs Target Key Colors)`);
 }
 
 testSyntaxAndStaticIntegrity();
