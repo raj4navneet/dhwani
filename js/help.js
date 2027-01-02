@@ -127,10 +127,55 @@ export const HELP_BY_ID = {
     body: "Sets the playback, metronome, and practice tempo in beats per minute (20–300 BPM).",
     tip: "Syncs automatically with your REAPER DAW tempo when REAPER Bridge is connected."
   },
-  btnToggleCircle: {
-    cat: "Practice Bar",
-    title: "Show / Hide Left Geometry Sidebar",
-    body: "Toggles the entire left column (Pitch Class Circle & Tonnetz Cylinder) to give the Cascade & Illuminated Keyboard extra widescreen room."
+  musicPlayBar: {
+    cat: "Music Play Bar",
+    title: "Playback Transport Bar",
+    body: "Centered music player bar right beneath the timeline scrubber with Demo playback, continuous Loop, Metronome click, and live Tempo (BPM) control."
+  },
+  btnCollapseLeftSidebar: {
+    cat: "Views Sidebar",
+    title: "Collapse Left Views Sidebar",
+    body: "Folds the entire left geometry column (Pitch Class Circle & Tonnetz Cylinder) into a slim vertical tab rail to widen the Cascade, Grand Staff, and Keyboard."
+  },
+  btnExpandLeftSidebar: {
+    cat: "Views Sidebar",
+    title: "Expand Left Views Sidebar",
+    body: "Re-opens the left geometry column containing the 12-Tone Pitch Class Circle and 3D Tonnetz Cylinder."
+  },
+  btnCollapseRightSidebar: {
+    cat: "Lesson Info Sidebar",
+    title: "Collapse Right Lesson Info Sidebar",
+    body: "Folds the entire right Lesson Info column into a slim vertical tab rail for maximum widescreen practice focus."
+  },
+  btnExpandRightSidebar: {
+    cat: "Lesson Info Sidebar",
+    title: "Expand Right Lesson Info Sidebar",
+    body: "Re-opens the Lesson Info column (Guide, Wikipedia History, Verified Fingerings, Diatonic Chords, Songs & Citations)."
+  },
+  btnCollapseInfoOverview: {
+    cat: "Lesson Info",
+    title: "Minimize / Expand Lesson Guide",
+    body: "Collapses or expands the lesson summary, fingering tier badge, and open-score license attribution."
+  },
+  btnCollapseInfoWiki: {
+    cat: "Lesson Info",
+    title: "Minimize / Expand Wikipedia History",
+    body: "Collapses or expands the live Wikipedia history and composer biography panel."
+  },
+  btnCollapseInfoTechnique: {
+    cat: "Lesson Info",
+    title: "Minimize / Expand Fingerings & Technique",
+    body: "Collapses or expands the Right Hand / Left Hand fingering sequences and practice tip."
+  },
+  btnCollapseInfoHarmony: {
+    cat: "Lesson Info",
+    title: "Minimize / Expand Intervals & Chords",
+    body: "Collapses or expands the interval steps strip and interactive diatonic chords palette."
+  },
+  btnCollapseInfoRefs: {
+    cat: "Lesson Info",
+    title: "Minimize / Expand Songs & Citations",
+    body: "Collapses or expands the Popular Songs & Pieces list and music theory citation links."
   },
 
   // Left Column: Pitch Class Circle

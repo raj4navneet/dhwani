@@ -11,7 +11,7 @@ import { ensureAudio, ensureAudioReady, getAudioClockTime, stopVoicesByPrefix, p
 import { saveBrowserProgress, writeProgressToLinkedFile } from "./storage.js";
 import { humanizeNote } from "./humanize.js";
 import { createAutoHandDetector } from "./hand-detector.js";
-import { renderGrandStaff, describeNoteTheory } from "./notation.js";
+import { renderGrandStaff, describeNoteTheory, getKeySignatureInfo, syncStaffPlayingNotes } from "./notation.js";
 import { getProgressStatsForItem } from "./badges.js";
 import { createCascadeEngine } from "./cascade.js";
 
@@ -633,9 +633,10 @@ export function renderStaffStage() {
   if (!svg) return;
   const sc = getScaleMeta(state.scaleAId);
   const drill = state.practiceMode === "theory" ? getTheoryDrillMeta(state.theoryDrillId) : null;
+  const keySig = getKeySignatureInfo(state.root, state.scaleAId);
   const useFlats = state.practiceMode === "theory"
     ? Boolean(drill?.useFlats)
-    : Boolean(sc?.useFlats);
+    : Boolean(sc?.useFlats || keySig.symbol === "♭");
   const showFingers = document.getElementById("chkShowFingers")?.checked ?? true;
   const showNoteNames = state.practiceMode === "theory" ? Boolean(state.theoryHints) : true;
 
@@ -644,6 +645,7 @@ export function renderStaffStage() {
     currentIdx: state.tutorIdx,
     practiceMode: state.practiceMode,
     playingMidis: state.playingMidiNotes,
+    isAutomatedPlayback: isDemoOrSongLoopActive(),
     root: state.root,
     scaleId: state.scaleAId,
     useFlats,
@@ -659,6 +661,11 @@ export function renderStaffStage() {
       });
     }
   });
+}
+
+export function syncStaffPlayingHighlight() {
+  const svg = typeof document !== "undefined" ? document.getElementById("staffSvg") : null;
+  if (svg) syncStaffPlayingNotes(svg, state.playingMidiNotes);
 }
 
 function renderCascadeStage(el) {

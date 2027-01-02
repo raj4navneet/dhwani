@@ -51,6 +51,7 @@ export const state = {
   theoryHints: true,
   lessonLocked: false,     // false = Auto Lesson Switch active; true = Lock current scale/chord/arpeggio/song/theory
   circleCollapsed: false,
+  infoCollapsed: false,
   badgeFilter: "all",      // "all" | "scale" | "chord" | "arpeggio" | "song" | "theory"
   badgeKeyFilter: "all",   // "all" | 0..11 (specific tonic key)
   compareOpen: false,

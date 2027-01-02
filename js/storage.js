@@ -329,6 +329,7 @@ export function serializeSessionState(currentState = state, domExtras = {}) {
     keyTheme: currentState.keyTheme,
     keyCount: currentState.keyCount,
     circleCollapsed: Boolean(currentState.circleCollapsed),
+    infoCollapsed: Boolean(currentState.infoCollapsed),
     spiderMode: Boolean(currentState.spiderMode),
     compareOpen: Boolean(currentState.compareOpen),
     scaleBId: currentState.scaleBId,
@@ -384,6 +385,7 @@ export function sanitizeSessionState(raw, lib = library) {
   if (VALID_KEY_THEMES.has(raw.keyTheme)) out.keyTheme = raw.keyTheme;
   if (VALID_KEY_COUNTS.has(raw.keyCount)) out.keyCount = raw.keyCount;
   if (typeof raw.circleCollapsed === "boolean") out.circleCollapsed = raw.circleCollapsed;
+  if (typeof raw.infoCollapsed === "boolean") out.infoCollapsed = raw.infoCollapsed;
   if (typeof raw.spiderMode === "boolean") out.spiderMode = raw.spiderMode;
   if (typeof raw.compareOpen === "boolean") out.compareOpen = raw.compareOpen;
   if (typeof raw.scaleBId === "string" && Array.isArray(lib.scales) && lib.scales.some(s => s.id === raw.scaleBId)) {

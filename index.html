@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Dhwani — Interactive Piano &amp; Music Studio</title>
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
-  <link rel="stylesheet" href="./css/styles.css?v=150" />
+  <link rel="stylesheet" href="./css/styles.css?v=151" />
 </head>
 <body>
   <!-- Gemini Nano Banana 3–inspired Moving Fluid Chromatic-Aberration Background -->
@@ -152,20 +152,22 @@
                 <span>Both</span>
               </button>
             </div>
-
-            <button id="btnDemo" class="btn-subtle">♪ Demo</button>
-            <button id="btnMelodyLoop" class="btn-subtle">∞ Loop</button>
-            <button id="btnMetro" class="btn-subtle" title="Toggle Metronome">⏱ Metro</button>
-            <label class="pill bpm-pill" title="Tempo (BPM)">
-              BPM
-              <input id="inpBpm" type="number" min="20" max="300" value="84" />
-            </label>
-            <button id="btnToggleCircle" class="btn-sm btn-active" title="Toggle 12-Tone Circle panel for wider Cascade focus">◎ Circle</button>
           </div>
         </div>
 
-        <!-- COLUMN 1 (LEFT, COLLAPSIBLE): 12-TONE PITCH CLASS CIRCLE + TONNETZ CYLINDER -->
+        <!-- COLUMN 1 (LEFT, COLLAPSIBLE TAB RAIL): 12-TONE PITCH CLASS CIRCLE + TONNETZ CYLINDER -->
         <section id="circleCard" class="card circle-card">
+          <button id="btnExpandLeftSidebar" type="button" class="sidebar-collapsed-tab" title="Expand Views panel (Pitch Class Circle &amp; Tonnetz)" aria-label="Expand Views panel">
+            <span class="sidebar-tab-arrow" aria-hidden="true">›</span>
+            <span class="sidebar-tab-label">Views</span>
+          </button>
+          <div class="sidebar-rail-head">
+            <span class="sidebar-rail-title">Views</span>
+            <button id="btnCollapseLeftSidebar" type="button" class="btn-sm sidebar-rail-toggle" aria-expanded="true" title="Collapse left Views panel for wider play area" aria-label="Collapse left Views panel">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
+            </button>
+          </div>
+          <div class="sidebar-rail-content">
           <div id="vizPanelCircle" class="viz-panel">
             <div class="viz-head">
               <button id="btnCollapseCircleView" type="button" class="viz-collapse-btn" aria-expanded="true" aria-controls="vizBodyCircle" title="Minimize or expand 12-Tone Pitch Class Circle">
@@ -244,6 +246,7 @@
               <div id="tonnetzCaption" class="tonnetz-caption">▷ Major · ◁ Minor • Drag cylinder to spin</div>
             </div>
           </div>
+          </div><!-- /.sidebar-rail-content -->
         </section>
 
         <!-- COLUMN 2 (CENTER): UNIFIED CASCADE / STAFF NOTES / STEP CARDS + FLUSH ILLUMINATED KEYBOARD -->
@@ -332,6 +335,18 @@
               <div id="tutorScrubTooltip" class="progress-tooltip" aria-hidden="true"></div>
             </div>
 
+            <!-- Centered Music Player Transport Bar (Demo · Loop · Metronome · BPM) -->
+            <div id="musicPlayBar" class="music-play-bar" role="group" aria-label="Music playback transport controls">
+              <button id="btnDemo" type="button" class="btn-subtle transport-btn transport-primary" title="Play Demo from current step">♪ Demo</button>
+              <button id="btnMelodyLoop" type="button" class="btn-subtle transport-btn" title="Loop current song or scale melody">∞ Loop</button>
+              <button id="btnMetro" type="button" class="btn-subtle transport-btn" title="Toggle Metronome">⏱ Metro</button>
+              <span class="transport-sep" aria-hidden="true"></span>
+              <label class="pill bpm-pill transport-bpm" title="Tempo (BPM)">
+                BPM
+                <input id="inpBpm" type="number" min="20" max="300" value="84" />
+              </label>
+            </div>
+
             <!-- Learn-As-You-Go Micro-Theory HUD -->
             <div id="theoryHud" class="theory-hud" aria-label="Live Music Theory Helper"></div>
           </div>
@@ -346,66 +361,121 @@
           </div>
         </section>
 
-        <!-- COLUMN 3 (RIGHT): ROOMY LESSON GUIDE, WIKIPEDIA HISTORY, POPULAR SONGS & CITATIONS -->
-        <aside class="card guide-sidebar" aria-label="Lesson Guide, History and Verified Technique">
-          <div class="guide-sidebar-head">
-            <h2 class="card-title">Lesson Guide, History &amp; Verified Technique</h2>
-            <span id="fingeringSourceBadge" class="source-badge verified">✓ ABRSM / Alfred Standard</span>
+        <!-- COLUMN 3 (RIGHT, COLLAPSIBLE TAB RAIL + SUB-COLLAPSIBLE SECTIONS): LESSON GUIDE, HISTORY & TECHNIQUE -->
+        <aside id="guideSidebar" class="card guide-sidebar" aria-label="Lesson Guide, History and Verified Technique">
+          <button id="btnExpandRightSidebar" type="button" class="sidebar-collapsed-tab" title="Expand Lesson Info panel" aria-label="Expand Lesson Info panel">
+            <span class="sidebar-tab-arrow" aria-hidden="true">‹</span>
+            <span class="sidebar-tab-label">Info</span>
+          </button>
+          <div class="sidebar-rail-head">
+            <button id="btnCollapseRightSidebar" type="button" class="btn-sm sidebar-rail-toggle" aria-expanded="true" title="Collapse right Lesson Info panel for wider play area" aria-label="Collapse right Lesson Info panel">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+            </button>
+            <span class="sidebar-rail-title">Lesson Info</span>
           </div>
 
-          <div id="scaleDescription" class="guide-desc"></div>
-
-          <div id="songAttributionBox" class="song-attribution-box" style="display:none;" aria-label="Open Score Source and License Attribution"></div>
-
-          <div class="history-box wiki-box">
-            <div class="history-head">
-              <strong id="wikiTitle">Wikipedia History</strong>
-              <div class="wiki-meta">
-                <span id="wikiStatus" class="wiki-status"></span>
-                <a id="wikiLink" class="wiki-link" href="https://en.wikipedia.org/wiki/Major_scale" target="_blank" rel="noopener noreferrer">Wikipedia ↗</a>
+          <div class="sidebar-rail-content">
+            <!-- Sub-Collapsible 1: Overview & Attribution -->
+            <div id="infoPanelOverview" class="viz-panel info-sub-panel">
+              <div class="viz-head">
+                <button id="btnCollapseInfoOverview" type="button" class="viz-collapse-btn" aria-expanded="true" aria-controls="infoBodyOverview" title="Minimize or expand Lesson Guide overview">
+                  <svg class="viz-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+                  <h2 class="card-title">Lesson Guide</h2>
+                </button>
+              </div>
+              <div id="infoBodyOverview" class="viz-body">
+                <span id="fingeringSourceBadge" class="source-badge verified">✓ ABRSM / Alfred Standard</span>
+                <div id="scaleDescription" class="guide-desc"></div>
+                <div id="songAttributionBox" class="song-attribution-box" style="display:none;" aria-label="Open Score Source and License Attribution"></div>
               </div>
             </div>
-            <div id="historyText" class="wiki-body"></div>
-          </div>
 
-          <div class="tech-grid">
-            <div class="tech-pill">
-              <strong>Right Hand (RH)</strong>
-              <code id="rhFingerSeq">1 – 2 – 3 – 1 – 2 – 3 – 4 – 5</code>
+            <!-- Sub-Collapsible 2: History & Wikipedia -->
+            <div id="infoPanelWiki" class="viz-panel info-sub-panel">
+              <div class="viz-head">
+                <button id="btnCollapseInfoWiki" type="button" class="viz-collapse-btn" aria-expanded="true" aria-controls="infoBodyWiki" title="Minimize or expand Wikipedia History">
+                  <svg class="viz-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+                  <h2 class="card-title" id="wikiTitle">Wikipedia History</h2>
+                </button>
+                <div class="wiki-meta viz-hide-when-collapsed">
+                  <span id="wikiStatus" class="wiki-status"></span>
+                  <a id="wikiLink" class="wiki-link" href="https://en.wikipedia.org/wiki/Major_scale" target="_blank" rel="noopener noreferrer">Wikipedia ↗</a>
+                </div>
+              </div>
+              <div id="infoBodyWiki" class="viz-body">
+                <div id="historyText" class="wiki-body"></div>
+              </div>
             </div>
-            <div class="tech-pill">
-              <strong>Left Hand (LH)</strong>
-              <code id="lhFingerSeq">5 – 4 – 3 – 2 – 1 – 3 – 2 – 1</code>
+
+            <!-- Sub-Collapsible 3: Fingerings & Technique -->
+            <div id="infoPanelTechnique" class="viz-panel info-sub-panel">
+              <div class="viz-head">
+                <button id="btnCollapseInfoTechnique" type="button" class="viz-collapse-btn" aria-expanded="true" aria-controls="infoBodyTechnique" title="Minimize or expand Verified Fingerings &amp; Technique">
+                  <svg class="viz-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+                  <h2 class="card-title">Fingerings &amp; Technique</h2>
+                </button>
+              </div>
+              <div id="infoBodyTechnique" class="viz-body">
+                <div class="tech-grid">
+                  <div class="tech-pill">
+                    <strong>Right Hand (RH)</strong>
+                    <code id="rhFingerSeq">1 – 2 – 3 – 1 – 2 – 3 – 4 – 5</code>
+                  </div>
+                  <div class="tech-pill">
+                    <strong>Left Hand (LH)</strong>
+                    <code id="lhFingerSeq">5 – 4 – 3 – 2 – 1 – 3 – 2 – 1</code>
+                  </div>
+                </div>
+                <div id="techniqueTip" class="small-hint guide-tip"></div>
+              </div>
             </div>
-          </div>
 
-          <div id="techniqueTip" class="small-hint guide-tip"></div>
-
-          <div class="field guide-section-field">
-            <label>Interval Steps</label>
-            <div id="intervalStrip" class="interval-strip"></div>
-          </div>
-
-          <div class="field guide-section-field">
-            <label id="chordRowLabel">Diatonic Chords (Hover to preview • Click to play)</label>
-            <div id="chordRow" class="chord-row"></div>
-          </div>
-
-          <div class="songs-box">
-            <div class="songs-head">
-              <strong>Popular Songs &amp; Pieces</strong>
-              <span id="songsContextHint" class="small-hint">Heard In</span>
+            <!-- Sub-Collapsible 4: Intervals & Diatonic Chords -->
+            <div id="infoPanelHarmony" class="viz-panel info-sub-panel">
+              <div class="viz-head">
+                <button id="btnCollapseInfoHarmony" type="button" class="viz-collapse-btn" aria-expanded="true" aria-controls="infoBodyHarmony" title="Minimize or expand Intervals &amp; Diatonic Chords">
+                  <svg class="viz-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+                  <h2 class="card-title">Intervals &amp; Chords</h2>
+                </button>
+              </div>
+              <div id="infoBodyHarmony" class="viz-body">
+                <div class="field guide-section-field">
+                  <label>Interval Steps</label>
+                  <div id="intervalStrip" class="interval-strip"></div>
+                </div>
+                <div class="field guide-section-field">
+                  <label id="chordRowLabel">Diatonic Chords (Hover to preview • Click to play)</label>
+                  <div id="chordRow" class="chord-row"></div>
+                </div>
+              </div>
             </div>
-            <ul id="popularSongsList" class="songs-list"></ul>
-          </div>
 
-          <div class="citations-footer">
-            <div class="citations-head">
-              <strong>Citations</strong>
-              <span class="small-hint">Videos, Theory &amp; Math</span>
+            <!-- Sub-Collapsible 5: Popular Songs & Citations -->
+            <div id="infoPanelRefs" class="viz-panel info-sub-panel">
+              <div class="viz-head">
+                <button id="btnCollapseInfoRefs" type="button" class="viz-collapse-btn" aria-expanded="true" aria-controls="infoBodyRefs" title="Minimize or expand Popular Songs &amp; Citations">
+                  <svg class="viz-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+                  <h2 class="card-title">Songs &amp; Citations</h2>
+                </button>
+              </div>
+              <div id="infoBodyRefs" class="viz-body">
+                <div class="songs-box">
+                  <div class="songs-head">
+                    <strong>Popular Songs &amp; Pieces</strong>
+                    <span id="songsContextHint" class="small-hint">Heard In</span>
+                  </div>
+                  <ul id="popularSongsList" class="songs-list"></ul>
+                </div>
+                <div class="citations-footer">
+                  <div class="citations-head">
+                    <strong>Citations</strong>
+                    <span class="small-hint">Videos, Theory &amp; Math</span>
+                  </div>
+                  <div id="citationRow" class="citation-row"></div>
+                </div>
+              </div>
             </div>
-            <div id="citationRow" class="citation-row"></div>
-          </div>
+          </div><!-- /.sidebar-rail-content -->
         </aside>
       </div><!-- /.practice-layout -->
     </section>
@@ -919,6 +989,6 @@
 
   <div id="badgeUnlockBanner" class="badge-unlock-banner" role="status" aria-live="polite"></div>
   <div id="toast" class="toast"></div>
-  <script type="module" src="./js/main.js?v=153"></script>
+  <script type="module" src="./js/main.js?v=154"></script>
 </body>
 </html>

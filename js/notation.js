@@ -352,6 +352,7 @@ export function renderGrandStaff(svgEl, {
   currentIdx = 0,
   practiceMode = "scale",
   playingMidis = new Set(),
+  isAutomatedPlayback = false,
   root = 0,
   scaleId = "ionian",
   useFlats = false,
@@ -372,17 +373,22 @@ export function renderGrandStaff(svgEl, {
   const descHalo = isLight ? "rgba(0, 150, 210, 0.11)" : "rgba(0, 194, 255, 0.11)";
   const descStroke = isLight ? "rgba(0, 145, 204, 0.42)" : "rgba(0, 194, 255, 0.42)";
 
-  const layout = computeStaffLayout(steps, currentIdx, practiceMode, STAFF_STEPS_PER_LINE);
+  const stageParent = svgEl.closest?.(".staff-stage");
+  const measuredW = stageParent && stageParent.clientWidth > 0
+    ? Math.max(760, Math.min(1360, Math.round(stageParent.clientWidth - 28)))
+    : 760;
+  const W = measuredW;
+  const stepsPerLine = Math.max(STAFF_STEPS_PER_LINE, Math.round((W - 150) / 76));
+
+  const layout = computeStaffLayout(steps, currentIdx, practiceMode, stepsPerLine);
   const sysCount = Math.max(1, layout.systems.length);
   const isMultiLine = sysCount > 1;
 
-  const W = 760;
   const H = sysCount * SYSTEM_H + (sysCount - 1) * SYSTEM_GAP;
   svgEl.setAttribute("viewBox", `0 0 ${W} ${H}`);
   svgEl.dataset.systems = String(sysCount);
   svgEl.dataset.layoutMode = layout.mode;
 
-  const stageParent = svgEl.closest?.(".staff-stage");
   if (stageParent) {
     stageParent.classList.toggle("is-multiline", isMultiLine);
   }
@@ -399,7 +405,7 @@ export function renderGrandStaff(svgEl, {
     const yOff = sysIdx * (SYSTEM_H + SYSTEM_GAP);
     const isLastSystem = sysIdx === sysCount - 1;
     // Keep column spacing uniform across multi-line sheet systems so notes align cleanly vertically
-    const colSlots = isMultiLine ? STAFF_STEPS_PER_LINE : Math.max(1, lineSlots.length);
+    const colSlots = isMultiLine ? stepsPerLine : Math.max(1, lineSlots.length);
     const colW = availW / colSlots;
 
     html += `<g class="staff-system" data-system="${sysIdx}" transform="translate(0, ${yOff})">`;
@@ -530,6 +536,8 @@ export function renderGrandStaff(svgEl, {
           const color = keyTheme === "ebony"
             ? (isCurrent ? textCol : mutedCol)
             : (keyTheme === "scale" ? getPitchColor(it.pos.pc) : ROLI_RAINBOW[it.pos.pc]);
+          const pressedCol = computePressedKeyColor(color);
+          const hollowBg = isLight ? "#ffffff" : "#11121a";
 
           html += renderLedgerLines(nx, it.pos.diatonicStep, clef, isCurrent ? textCol : lineCol);
 
@@ -539,10 +547,24 @@ export function renderGrandStaff(svgEl, {
           }
 
           if (isCurrent) {
-            html += `<ellipse cx="${nx}" cy="${it.y}" rx="10.5" ry="8" fill="none" stroke="${color}" stroke-width="2" opacity="0.78" />`;
-          }
+            // Consistent with keyboard illumination:
+            // - About to be played: crisp white notehead (or crisp white-stroked hollow notehead)
+            // - Currently pressed: lighter saturated tint of the note's resting color
+            const isPressedNow = Boolean(playingMidis && playingMidis.has(it.fg.midi));
+            const targetFill = isHollow ? hollowBg : (isLight ? "#ffffff" : "#ffffff");
+            const targetStroke = isHollow ? (isLight ? "#181920" : "#ffffff") : color;
+            const targetSw = isHollow ? "2.6" : "1.8";
+            const pressedFill = pressedCol;
+            const pressedStroke = textCol;
+            const pressedSw = "1.6";
+            const curFill = isPressedNow ? pressedFill : targetFill;
+            const curStroke = isPressedNow ? pressedStroke : targetStroke;
+            const curSw = isPressedNow ? pressedSw : targetSw;
 
-          html += `<ellipse cx="${nx}" cy="${it.y}" rx="7.2" ry="5.3" transform="rotate(-18 ${nx} ${it.y})" fill="${isHollow ? (isLight ? "#ffffff" : "#11121a") : color}" stroke="${color}" stroke-width="${isHollow ? 2.4 : 1.2}" />`;
+            html += `<ellipse class="staff-notehead is-current-note${isPressedNow ? " is-pressed" : ""}" data-midi="${it.fg.midi}" data-target-fill="${targetFill}" data-target-stroke="${targetStroke}" data-target-sw="${targetSw}" data-pressed-fill="${pressedFill}" data-pressed-stroke="${pressedStroke}" data-pressed-sw="${pressedSw}" cx="${nx}" cy="${it.y}" rx="7.6" ry="5.6" transform="rotate(-18 ${nx} ${it.y})" fill="${curFill}" stroke="${curStroke}" stroke-width="${curSw}" />`;
+          } else {
+            html += `<ellipse class="staff-notehead" cx="${nx}" cy="${it.y}" rx="7.2" ry="5.3" transform="rotate(-18 ${nx} ${it.y})" fill="${isHollow ? hollowBg : color}" stroke="${color}" stroke-width="${isHollow ? 2.4 : 1.2}" />`;
+          }
 
           const labelY = clef === "treble" ? (it.y - 11) : (it.y + 18);
           if (showFingers && it.fg.f && list.length <= 2) {
@@ -558,28 +580,23 @@ export function renderGrandStaff(svgEl, {
       html += `</g>`;
     });
 
-    // 6. Live played MIDI notes rendered as subtle pitch-colored sheet-music notehead ovals (no neon green circles)
-    if (sysIdx === layout.activeSystemIdx && playingMidis && playingMidis.size > 0) {
+    // 6. During live manual play ONLY (never during automated Demo/Loop), show translucent ghost noteheads
+    //    for non-target pitches pressed by the user so they can see where their fingers landed.
+    if (!isAutomatedPlayback && sysIdx === layout.activeSystemIdx && playingMidis && playingMidis.size > 0) {
       const activeSlot = lineSlots[layout.activeColIdx];
       const targetMidiSet = new Set(activeSlot?.step?.notes || []);
       const liveX = notesStartX + layout.activeColIdx * colW + colW * 0.5;
       playingMidis.forEach(m => {
+        if (targetMidiSet.has(m)) return; // Already highlighted directly on the exact printed notehead!
         const pos = midiToStaffPosition(m, useFlats);
         const y = stepToY(pos.diatonicStep, pos.clef);
         const baseColor = keyTheme === "ebony"
           ? textCol
           : (keyTheme === "scale" ? getPitchColor(pos.pc) : ROLI_RAINBOW[pos.pc]);
         const pressedCol = computePressedKeyColor(baseColor);
-        const isTargetMatch = targetMidiSet.has(m);
 
-        html += renderLedgerLines(liveX, pos.diatonicStep, pos.clef, isTargetMatch ? pressedCol : lineCol);
-        if (isTargetMatch) {
-          // Gently brighten the matching target notehead itself in its lighter saturated tint
-          html += `<ellipse cx="${liveX}" cy="${y}" rx="8.2" ry="6.1" transform="rotate(-18 ${liveX} ${y})" fill="${pressedCol}" stroke="${textCol}" stroke-width="1.3" opacity="0.95" pointer-events="none" />`;
-        } else {
-          // Non-target played pitch appears as a clean translucent ghost notehead oval on the staff
-          html += `<ellipse cx="${liveX}" cy="${y}" rx="7.2" ry="5.3" transform="rotate(-18 ${liveX} ${y})" fill="${pressedCol}" fill-opacity="0.34" stroke="${pressedCol}" stroke-width="1.6" pointer-events="none" />`;
-        }
+        html += renderLedgerLines(liveX, pos.diatonicStep, pos.clef, lineCol);
+        html += `<ellipse class="staff-ghost-note" cx="${liveX}" cy="${y}" rx="7.2" ry="5.3" transform="rotate(-18 ${liveX} ${y})" fill="${pressedCol}" fill-opacity="0.34" stroke="${pressedCol}" stroke-width="1.6" pointer-events="none" />`;
       });
     }
 
@@ -609,4 +626,21 @@ export function renderGrandStaff(svgEl, {
       });
     });
   }
+}
+
+/**
+ * Lightweight 0.05ms in-place Staff notehead highlight sync (no full SVG rebuild).
+ * Keeps active target noteheads synced in real time during Demo, Loop, and live playback.
+ */
+export function syncStaffPlayingNotes(svgEl, playingMidis = new Set()) {
+  if (!svgEl || typeof svgEl.querySelectorAll !== "function") return;
+  const activeNotes = svgEl.querySelectorAll(".staff-notehead.is-current-note");
+  activeNotes.forEach(el => {
+    const midi = parseInt(el.dataset.midi || "", 10);
+    const pressed = Number.isFinite(midi) && playingMidis.has(midi);
+    el.classList.toggle("is-pressed", pressed);
+    el.setAttribute("fill", pressed ? el.dataset.pressedFill : el.dataset.targetFill);
+    el.setAttribute("stroke", pressed ? el.dataset.pressedStroke : el.dataset.targetStroke);
+    el.setAttribute("stroke-width", pressed ? el.dataset.pressedSw : el.dataset.targetSw);
+  });
 }

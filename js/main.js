@@ -48,7 +48,7 @@ import {
 } from "./tonnetz.js";
 import {
   initTutorCallbacks, detectLiveChord, detectChordMatch, detectScaleMatch, getCurrentItemDisplayName,
-  buildTutorSteps, resetTutorRun, renderTutorStage, renderStaffStage, syncStepRibbonPlayingState, updateTheoryHud,
+  buildTutorSteps, resetTutorRun, renderTutorStage, renderStaffStage, syncStaffPlayingHighlight, syncStepRibbonPlayingState, updateTheoryHud,
   renderTutorHeaderStats, applyKeyFingersAndTarget,
   evaluateTutorInput, notifyTutorNoteOff, notifyTutorSustainRelease, completeTutorRun, toggleMetronome, playDemo,
   stopDemoPlayback, toggleMelodyLoop, stopMelodyLoop, isDemoOrSongLoopActive, initProgressScrubber, handDetector,
@@ -130,15 +130,33 @@ function loadLessonLockPreference() {
   setLessonLocked(locked, { persist: false, toast: false });
 }
 
-/* ================= COLLAPSIBLE VISUALIZATION PANELS (CIRCLE / TONNETZ) ================= */
+/* ================= COLLAPSIBLE PANELS & LEFT/RIGHT SIDEBAR RAILS ================= */
 const VIZ_COLLAPSE_STORAGE_KEY = "dhwani_viz_collapse_v1";
-let vizCollapseState = { circle: false, tonnetz: false };
+const COLLAPSIBLE_PANELS = {
+  circle:        { panelId: "vizPanelCircle",     btnId: "btnCollapseCircleView" },
+  tonnetz:       { panelId: "vizPanelTonnetz",    btnId: "btnCollapseTonnetzView" },
+  infoOverview:  { panelId: "infoPanelOverview",  btnId: "btnCollapseInfoOverview" },
+  infoWiki:      { panelId: "infoPanelWiki",      btnId: "btnCollapseInfoWiki" },
+  infoTechnique: { panelId: "infoPanelTechnique", btnId: "btnCollapseInfoTechnique" },
+  infoHarmony:   { panelId: "infoPanelHarmony",   btnId: "btnCollapseInfoHarmony" },
+  infoRefs:      { panelId: "infoPanelRefs",      btnId: "btnCollapseInfoRefs" }
+};
+let vizCollapseState = {
+  circle: false,
+  tonnetz: false,
+  infoOverview: false,
+  infoWiki: false,
+  infoTechnique: false,
+  infoHarmony: false,
+  infoRefs: false
+};
 
 function applyVizPanelCollapse(which, collapsed, { persist = true } = {}) {
-  const isCircle = which === "circle";
-  vizCollapseState[isCircle ? "circle" : "tonnetz"] = Boolean(collapsed);
-  const panel = document.getElementById(isCircle ? "vizPanelCircle" : "vizPanelTonnetz");
-  const btn = document.getElementById(isCircle ? "btnCollapseCircleView" : "btnCollapseTonnetzView");
+  const cfg = COLLAPSIBLE_PANELS[which];
+  if (!cfg) return;
+  vizCollapseState[which] = Boolean(collapsed);
+  const panel = document.getElementById(cfg.panelId);
+  const btn = document.getElementById(cfg.btnId);
   if (panel) panel.classList.toggle("is-collapsed", Boolean(collapsed));
   if (btn) btn.setAttribute("aria-expanded", collapsed ? "false" : "true");
   if (persist) {
@@ -147,25 +165,35 @@ function applyVizPanelCollapse(which, collapsed, { persist = true } = {}) {
 }
 
 function toggleVizPanelCollapsed(which) {
-  const isCircle = which === "circle";
-  const next = !vizCollapseState[isCircle ? "circle" : "tonnetz"];
-  applyVizPanelCollapse(which, next, { persist: true });
+  if (!COLLAPSIBLE_PANELS[which]) return;
+  applyVizPanelCollapse(which, !vizCollapseState[which], { persist: true });
 }
 
 function loadVizPanelCollapse() {
+  let parsed = null;
   try {
     const raw = localStorage.getItem(VIZ_COLLAPSE_STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (parsed && typeof parsed === "object") {
-        applyVizPanelCollapse("circle", Boolean(parsed.circle), { persist: false });
-        applyVizPanelCollapse("tonnetz", Boolean(parsed.tonnetz), { persist: false });
-        return;
-      }
-    }
+    if (raw) parsed = JSON.parse(raw);
   } catch {}
-  applyVizPanelCollapse("circle", false, { persist: false });
-  applyVizPanelCollapse("tonnetz", false, { persist: false });
+  for (const key of Object.keys(COLLAPSIBLE_PANELS)) {
+    applyVizPanelCollapse(key, Boolean(parsed && parsed[key]), { persist: false });
+  }
+}
+
+function applyLeftSidebarCollapsed(collapsed, { persist = true, rerenderStage = true } = {}) {
+  state.circleCollapsed = Boolean(collapsed);
+  document.getElementById("practiceLayout")?.classList.toggle("circle-collapsed", state.circleCollapsed);
+  document.getElementById("btnCollapseLeftSidebar")?.setAttribute("aria-expanded", state.circleCollapsed ? "false" : "true");
+  if (persist) scheduleSaveSessionState();
+  if (rerenderStage) requestAnimationFrame(() => renderTutorStage());
+}
+
+function applyRightSidebarCollapsed(collapsed, { persist = true, rerenderStage = true } = {}) {
+  state.infoCollapsed = Boolean(collapsed);
+  document.getElementById("practiceLayout")?.classList.toggle("info-collapsed", state.infoCollapsed);
+  document.getElementById("btnCollapseRightSidebar")?.setAttribute("aria-expanded", state.infoCollapsed ? "false" : "true");
+  if (persist) scheduleSaveSessionState();
+  if (rerenderStage) requestAnimationFrame(() => renderTutorStage());
 }
 
 /* ================= SESSION STATE REMEMBER & RESTORE ================= */
@@ -249,6 +277,7 @@ function restoreSessionState() {
     if (saved.keyTheme) state.keyTheme = saved.keyTheme;
     if (saved.keyCount) state.keyCount = saved.keyCount;
     if (typeof saved.circleCollapsed === "boolean") state.circleCollapsed = saved.circleCollapsed;
+    if (typeof saved.infoCollapsed === "boolean") state.infoCollapsed = saved.infoCollapsed;
     if (typeof saved.spiderMode === "boolean") state.spiderMode = saved.spiderMode;
     if (typeof saved.compareOpen === "boolean") state.compareOpen = saved.compareOpen;
     if (saved.labelMode) state.labelMode = saved.labelMode;
@@ -292,8 +321,8 @@ function restoreSessionState() {
     document.querySelectorAll("#keyThemeSeg .seg-btn").forEach(x =>
       x.classList.toggle("active", x.dataset.ktheme === state.keyTheme)
     );
-    document.getElementById("practiceLayout")?.classList.toggle("circle-collapsed", state.circleCollapsed);
-    document.getElementById("btnToggleCircle")?.classList.toggle("btn-active", !state.circleCollapsed);
+    applyLeftSidebarCollapsed(state.circleCollapsed, { persist: false, rerenderStage: false });
+    applyRightSidebarCollapsed(state.infoCollapsed, { persist: false, rerenderStage: false });
     document.getElementById("compareBox")?.classList.toggle("open", state.compareOpen);
     document.getElementById("btnCompare")?.classList.toggle("btn-amber", state.compareOpen);
     document.getElementById("btnSpider")?.classList.toggle("btn-active", state.spiderMode);
@@ -1114,9 +1143,11 @@ function renderPlayingState() {
   renderTonnetz();
   updateTheoryHud();
   if (state.notationView === "staff") {
-    // During active Song Demo/Loop, step changes already re-render Grand Staff once per beat;
-    // skipping per-note-on/off full-SVG rebuilds prevents multi-note chord UI stalls.
-    if (!isDemoOrSongLoopActive()) {
+    // During active Song Demo/Loop, update active printed noteheads in-place (0.05ms, zero SVG rebuild);
+    // during manual play, re-render Grand Staff so non-target ghost noteheads also appear cleanly.
+    if (isDemoOrSongLoopActive()) {
+      syncStaffPlayingHighlight();
+    } else {
       renderStaffStage();
     }
   } else if (state.notationView === "steps") {
@@ -2907,19 +2938,24 @@ function wireEvents() {
     if (document.getElementById("chkAutoSync")?.checked) scheduleHardwareSync(false, 40);
   }));
 
-  document.getElementById("btnToggleCircle")?.addEventListener("click", e => {
-    state.circleCollapsed = !state.circleCollapsed;
-    document.getElementById("practiceLayout")?.classList.toggle("circle-collapsed", state.circleCollapsed);
-    e.currentTarget.classList.toggle("btn-active", !state.circleCollapsed);
-    scheduleSaveSessionState();
+  document.getElementById("btnCollapseLeftSidebar")?.addEventListener("click", () => {
+    applyLeftSidebarCollapsed(true);
+  });
+  document.getElementById("btnExpandLeftSidebar")?.addEventListener("click", () => {
+    applyLeftSidebarCollapsed(false);
+  });
+  document.getElementById("btnCollapseRightSidebar")?.addEventListener("click", () => {
+    applyRightSidebarCollapsed(true);
+  });
+  document.getElementById("btnExpandRightSidebar")?.addEventListener("click", () => {
+    applyRightSidebarCollapsed(false);
   });
 
-  document.getElementById("btnCollapseCircleView")?.addEventListener("click", () => {
-    toggleVizPanelCollapsed("circle");
-  });
-  document.getElementById("btnCollapseTonnetzView")?.addEventListener("click", () => {
-    toggleVizPanelCollapsed("tonnetz");
-  });
+  for (const [panelKey, cfg] of Object.entries(COLLAPSIBLE_PANELS)) {
+    document.getElementById(cfg.btnId)?.addEventListener("click", () => {
+      toggleVizPanelCollapsed(panelKey);
+    });
+  }
 
   document.getElementById("learnBadgePill")?.addEventListener("click", () => switchView("progress"));
   document.getElementById("learnBadgePill")?.addEventListener("keydown", e => {

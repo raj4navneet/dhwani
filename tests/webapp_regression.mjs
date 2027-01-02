@@ -1634,7 +1634,85 @@ async function testV3Modules() {
   const lindenBeats = [...new Set(lindenEvs.map(e => e.beat))].sort((a, b) => a - b);
   assert.ok(Math.abs((lindenBeats[1] - lindenBeats[0]) - 1 / 6) < 0.002, "Der Lindenbaum opening 16th-note triplets must be exact 1/6 beat");
 
-  console.log(`✓ Dhwani v3 module tests passed (${theoryDrills.length} theory drills, ${allPieces.length} multi-library songs [Mutopia=${srcCounts["Mutopia"]}, OpenScore=${srcCounts["OpenScore"]}, MuseScore PD=${srcCounts["MuseScore PD"]}, ROLI=${srcCounts["ROLI Classics"]}], zero-dep MIDI/MusicXML parsers, Live Online Open-Library Search & Local Studio Router [OpenScore/ASAP/BitMidi/Mutopia/Inbox/Disk Store], Hardware-Clock Web Audio Song Demo Lookahead & 1/24-Beat Triplet Fidelity, Grand Staff sheet-paper notation, 5 geometric badge types & per-key mastery tiers, 1:1 Cascade-Key geometry, Both-Hands L1/L2 x R1/R2 octave switching, Live Chord & Scale Auto-Switch detection, Session State Persistence, Keylight Optical Cascade, 3D Cylindrical Tonnetz + Isosceles/Compass, 12-Tone Pitch Class Circle Rotation Animation, Sargam + Solfège, Hydrangea Palettes & MIDI Port Persistence, Unified Hover Help Inspector, Step Cards Demo/Loop Live Sync, Pressed vs Target Key Colors)`);
+  // 20. Music Play Bar, Collapsible Left/Right Sidebars + Info Sub-Sections, & Staff Note Highlight Fix (#152)
+  const infoCollapsedSaved = sanitizeSessionState({ circleCollapsed: true, infoCollapsed: true }, library);
+  assert.equal(infoCollapsedSaved.circleCollapsed, true);
+  assert.equal(infoCollapsedSaved.infoCollapsed, true);
+
+  const { renderGrandStaff, syncStaffPlayingNotes } = await import("../js/notation.js");
+  const makeMockSvg = () => {
+    let html = "";
+    return {
+      dataset: {},
+      setAttribute() {},
+      closest() { return null; },
+      querySelectorAll() { return []; },
+      get innerHTML() { return html; },
+      set innerHTML(v) { html = v; }
+    };
+  };
+  const songSteps152 = [
+    { notes: [46, 70], fingers: [{ midi: 46, f: 1, hand: "lh", dur: 1 }, { midi: 70, f: 5, hand: "rh", dur: 1 }], dur: 1, label: "B♭2 + B♭4" },
+    { notes: [63, 67], fingers: [{ midi: 63, f: 1, hand: "rh", dur: 1 }, { midi: 67, f: 3, hand: "rh", dur: 1 }], dur: 1, label: "E♭4 + G4" }
+  ];
+  // Automated Demo playback with lingering previous-beat notes (63, 67) while on step 0 (46, 70) -> ZERO ghost notes and ZERO outer halo ring!
+  const mockStaffDemo = makeMockSvg();
+  renderGrandStaff(mockStaffDemo, {
+    steps: songSteps152,
+    currentIdx: 0,
+    practiceMode: "song",
+    playingMidis: new Set([70, 63, 67]),
+    isAutomatedPlayback: true,
+    root: 3, // Eb Major
+    scaleId: "ionian",
+    useFlats: true,
+    keyTheme: "scale"
+  });
+  assert.ok(!mockStaffDemo.innerHTML.includes('rx="10.5"'), "Outer oval halo ring must be removed from Staff Notes");
+  assert.ok(!mockStaffDemo.innerHTML.includes("staff-ghost-note"), "Lingering Demo/Loop notes must NOT render as ghost noteheads inside the active column");
+  assert.ok(mockStaffDemo.innerHTML.includes("B♭4"), "Flat-key song must spell B♭4 instead of A♯4");
+  assert.ok(mockStaffDemo.innerHTML.includes('data-midi="70"'), "Active target notehead must expose data-midi for 0.05ms in-place sync");
+  assert.ok(mockStaffDemo.innerHTML.includes('is-current-note is-pressed" data-midi="70"'), "Currently pressed target MIDI 70 must render in pressed state");
+  assert.ok(mockStaffDemo.innerHTML.includes('is-current-note" data-midi="46"'), "Unpressed target MIDI 46 must remain crisp white target");
+
+  // Manual play with a wrong note (65) -> ghost note renders for wrong note, but NOT duplicated for matching target 70
+  const mockStaffLive = makeMockSvg();
+  renderGrandStaff(mockStaffLive, {
+    steps: songSteps152,
+    currentIdx: 0,
+    practiceMode: "song",
+    playingMidis: new Set([70, 65]),
+    isAutomatedPlayback: false,
+    root: 3,
+    scaleId: "ionian",
+    useFlats: true,
+    keyTheme: "scale"
+  });
+  const ghostCount = (mockStaffLive.innerHTML.match(/staff-ghost-note/g) || []).length;
+  assert.equal(ghostCount, 1, "Manual play should show exactly 1 ghost notehead for non-target MIDI 65 and zero duplicate for matching target 70");
+
+  // Verify in-place syncStaffPlayingNotes toggles fill/stroke without SVG rebuild
+  const mockNoteAttrs = { fill: "#ffffff", stroke: "#2ed573", "stroke-width": "1.8" };
+  const mockCls = new Set(["staff-notehead", "is-current-note"]);
+  const mockNoteEl = {
+    dataset: { midi: "70", targetFill: "#ffffff", targetStroke: "#2ed573", targetSw: "1.8", pressedFill: "#9af2be", pressedStroke: "#f4f3ef", pressedSw: "1.6" },
+    classList: { toggle: (k, on) => (on ? mockCls.add(k) : mockCls.delete(k)), contains: k => mockCls.has(k) },
+    setAttribute: (k, v) => { mockNoteAttrs[k] = v; }
+  };
+  syncStaffPlayingNotes({ querySelectorAll: () => [mockNoteEl] }, new Set([70]));
+  assert.equal(mockNoteEl.classList.contains("is-pressed"), true);
+  assert.equal(mockNoteAttrs.fill, "#9af2be");
+  syncStaffPlayingNotes({ querySelectorAll: () => [mockNoteEl] }, new Set());
+  assert.equal(mockNoteEl.classList.contains("is-pressed"), false);
+  assert.equal(mockNoteAttrs.fill, "#ffffff");
+
+  // Hover Help entries for Music Play Bar & Collapsible Sidebars
+  const mockPlayBar = { nodeType: 1, id: "musicPlayBar", tagName: "DIV", parentElement: null, getAttribute: () => null, matches: () => false };
+  assert.ok(resolveHelpEntry(mockPlayBar)?.title.includes("Transport Bar"), "#musicPlayBar must have Hover Help");
+  const mockRightCol = { nodeType: 1, id: "btnCollapseRightSidebar", tagName: "BUTTON", parentElement: null, getAttribute: () => null, matches: () => false };
+  assert.ok(resolveHelpEntry(mockRightCol)?.title.includes("Right Lesson Info"), "#btnCollapseRightSidebar must have Hover Help");
+
+  console.log(`✓ Dhwani v3 module tests passed (${theoryDrills.length} theory drills, ${allPieces.length} multi-library songs [Mutopia=${srcCounts["Mutopia"]}, OpenScore=${srcCounts["OpenScore"]}, MuseScore PD=${srcCounts["MuseScore PD"]}, ROLI=${srcCounts["ROLI Classics"]}], zero-dep MIDI/MusicXML parsers, Live Online Open-Library Search & Local Studio Router [OpenScore/ASAP/BitMidi/Mutopia/Inbox/Disk Store], Hardware-Clock Web Audio Song Demo Lookahead & 1/24-Beat Triplet Fidelity, Music Play Bar + Collapsible Left/Right Rails & Info Sub-Sections + Clean Staff Highlight, Grand Staff sheet-paper notation, 5 geometric badge types & per-key mastery tiers, 1:1 Cascade-Key geometry, Both-Hands L1/L2 x R1/R2 octave switching, Live Chord & Scale Auto-Switch detection, Session State Persistence, Keylight Optical Cascade, 3D Cylindrical Tonnetz + Isosceles/Compass, 12-Tone Pitch Class Circle Rotation Animation, Sargam + Solfège, Hydrangea Palettes & MIDI Port Persistence, Unified Hover Help Inspector, Step Cards Demo/Loop Live Sync, Pressed vs Target Key Colors)`);
 }
 
 testSyntaxAndStaticIntegrity();
