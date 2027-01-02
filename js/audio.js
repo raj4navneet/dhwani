@@ -132,11 +132,31 @@ function initStudioBus(ctx) {
 }
 
 export function ensureAudio() {
-  if (!audioCtx) {
+  if (!audioCtx && typeof window !== "undefined") {
     audioCtx = new (window.AudioContext || window.webkitAudioContext)();
     initStudioBus(audioCtx);
   }
-  if (audioCtx.state === "suspended") audioCtx.resume();
+  if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+  return audioCtx;
+}
+
+/**
+ * Ensure AudioContext is created and resumed before starting sample-accurate song playback.
+ */
+export async function ensureAudioReady() {
+  const ctx = ensureAudio();
+  if (ctx && ctx.state === "suspended") {
+    try { await ctx.resume(); } catch {}
+  }
+  return ctx;
+}
+
+/**
+ * Return the active hardware Web Audio clock time in seconds (or monotonic performance.now fallback).
+ */
+export function getAudioClockTime() {
+  if (audioCtx) return audioCtx.currentTime;
+  return (typeof performance !== "undefined" && performance.now ? performance.now() : Date.now()) / 1000;
 }
 
 if (typeof window !== "undefined") {
@@ -288,18 +308,26 @@ export function playMetroClick(isAccent = false) {
   }
 }
 
-export function startVoice(voiceId, midi, velocity = 0.78) {
+export function startVoice(voiceId, midi, velocity = 0.78, opts = {}) {
   const timbre = normalizeTimbreId(state.timbre);
   if (timbre === "mute") return;
-  ensureAudio();
-  stopVoice(voiceId);
+  const ctx = ensureAudio();
+  if (!ctx) return;
 
-  const ctx = audioCtx;
-  const now = ctx.currentTime;
+  const now = (typeof opts.startTime === "number" && Number.isFinite(opts.startTime))
+    ? Math.max(ctx.currentTime, opts.startTime)
+    : ctx.currentTime;
+  const durationSec = (typeof opts.durationSec === "number" && Number.isFinite(opts.durationSec) && opts.durationSec > 0)
+    ? opts.durationSec
+    : null;
+
+  stopVoice(voiceId, now > ctx.currentTime ? Math.max(ctx.currentTime, now - 0.008) : null);
+
   const vel = Math.max(0.14, Math.min(1, velocity));
   const baseFreq = midiToFreq(midi);
 
   const env = ctx.createGain();
+  env.gain.setValueAtTime(0.0001, ctx.currentTime);
   const velGain = ctx.createGain();
   const stopNodes = [];
   const oscEntries = [];
@@ -750,18 +778,56 @@ export function startVoice(voiceId, midi, velocity = 0.78) {
     releaseTau = 0.11;
   }
 
-  const stopFn = () => {
-    const t = ctx.currentTime;
-    env.gain.cancelScheduledValues(t);
-    env.gain.setTargetAtTime(0.0001, t, releaseTau);
-    const cleanupMs = Math.round(releaseTau * 4500) + 80;
-    setTimeout(() => {
-      stopNodes.forEach(n => { try { n.stop(); } catch {} });
-      try { velGain.disconnect(); } catch {}
-    }, cleanupMs);
+  let cleaned = false;
+  let autoCleanupTimer = null;
+  let voiceEntry = null;
+
+  const disposeNodes = () => {
+    if (cleaned) return;
+    cleaned = true;
+    if (autoCleanupTimer) {
+      clearTimeout(autoCleanupTimer);
+      autoCleanupTimer = null;
+    }
+    stopNodes.forEach(n => { try { n.stop(); } catch {} });
+    try { velGain.disconnect(); } catch {}
+    if (voiceEntry && activeVoices.get(voiceId) === voiceEntry) {
+      activeVoices.delete(voiceId);
+    }
   };
 
-  activeVoices.set(voiceId, {
+  const stopFn = (atTime = null) => {
+    if (cleaned) return;
+    if (autoCleanupTimer) {
+      clearTimeout(autoCleanupTimer);
+      autoCleanupTimer = null;
+    }
+    const cur = ctx.currentTime;
+    const t = (typeof atTime === "number" && Number.isFinite(atTime)) ? Math.max(cur, atTime) : cur;
+    if (t <= now && now > cur + 0.002) {
+      velGain.gain.cancelScheduledValues(cur);
+      velGain.gain.setValueAtTime(0.0001, cur);
+      disposeNodes();
+      return;
+    }
+    velGain.gain.cancelScheduledValues(t);
+    velGain.gain.setTargetAtTime(0.0001, t, Math.min(releaseTau, 0.055));
+    const waitMs = Math.max(0, Math.round((t - cur) * 1000)) + Math.round(releaseTau * 4500) + 80;
+    autoCleanupTimer = setTimeout(disposeNodes, waitMs);
+  };
+
+  if (durationSec !== null) {
+    const stopAt = now + Math.max(0.04, durationSec);
+    const baseVel = velGain.gain.value;
+    velGain.gain.setValueAtTime(baseVel, now);
+    velGain.gain.setValueAtTime(baseVel, stopAt);
+    velGain.gain.setTargetAtTime(0.0001, stopAt, releaseTau);
+    const endTime = stopAt + releaseTau * 5 + 0.06;
+    stopNodes.forEach(n => { try { n.stop(endTime); } catch {} });
+    autoCleanupTimer = setTimeout(disposeNodes, Math.max(60, Math.round((endTime - ctx.currentTime) * 1000) + 60));
+  }
+
+  voiceEntry = {
     midi,
     stop: stopFn,
     setBend(semitones) {
@@ -771,12 +837,25 @@ export function startVoice(voiceId, midi, velocity = 0.78) {
       oscEntries.forEach(e => e.osc.frequency.setTargetAtTime(f * e.mult, t, 0.01));
       rateNodes.forEach(n => n.playbackRate.setTargetAtTime(ratio, t, 0.01));
     }
-  });
+  };
+  activeVoices.set(voiceId, voiceEntry);
 }
 
-export function stopVoice(voiceId) {
+export function stopVoice(voiceId, atTime = null) {
   const v = activeVoices.get(voiceId);
-  if (v) { v.stop(); activeVoices.delete(voiceId); }
+  if (v) {
+    v.stop(atTime);
+    if (atTime === null) activeVoices.delete(voiceId);
+  }
+}
+
+export function stopVoicesByPrefix(prefix) {
+  for (const [id, v] of [...activeVoices.entries()]) {
+    if (id.startsWith(prefix)) {
+      v.stop(null);
+      activeVoices.delete(id);
+    }
+  }
 }
 
 export function hasActiveVoice(voiceId) {

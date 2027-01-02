@@ -162,17 +162,13 @@ export function assignErgonomicHandFingerings(events) {
 }
 
 /**
- * Quantize beat offsets and durations cleanly to 1/16 note (0.25 beat) or triplet (1/3 beat)
- * while trimming any leading silence so the piece opens cleanly on Bar 1.
+ * Quantize beat offsets and durations cleanly to a 1/24-beat grid (exact for quarters, eighths,
+ * 16ths, 32nds, 8th triplets, and 16th triplets) while trimming any leading silence so the piece opens cleanly.
  */
 function quantizeAndTrimEvents(rawEvents, { maxBars = 0, maxEvents = 900, beatsPerBar = 4 } = {}) {
   if (!rawEvents.length) return [];
 
-  const qBeat = v => {
-    const sixteenth = Math.round(v * 4) / 4;
-    const triplet = Math.round(v * 3) / 3;
-    return Math.abs(v - triplet) + 0.015 < Math.abs(v - sixteenth) ? triplet : sixteenth;
-  };
+  const qBeat = v => Math.round(Math.round(v * 24) / 24 * 10000) / 10000;
 
   let minBeat = Infinity;
   const pre = rawEvents
@@ -182,7 +178,7 @@ function quantizeAndTrimEvents(rawEvents, { maxBars = 0, maxEvents = 900, beatsP
       if (b < minBeat) minBeat = b;
       return {
         beat: b,
-        dur: Math.max(0.25, Math.min(8, qBeat(Math.max(0.2, Number(e.dur) || 0.5)))),
+        dur: Math.max(0.125, Math.min(8, qBeat(Math.max(0.125, Number(e.dur) || 0.5)))),
         midi: Math.round(e.midi),
         hand: e.hand === "lh" ? "lh" : (e.hand === "rh" ? "rh" : (e.midi < 60 ? "lh" : "rh")),
         f: (Number.isInteger(e.f) && e.f >= 1 && e.f <= 5) ? e.f : 0
@@ -654,6 +650,7 @@ export async function parseMusicXmlToPiece(input, meta = {}) {
   let mm;
   while ((mm = measureRe.exec(partBody)) !== null) {
     const mXml = mm[1];
+    const measureStartBeat = curBeat;
     let lastNoteStartBeat = curBeat;
     let measureMaxBeat = curBeat;
 
@@ -694,7 +691,7 @@ export async function parseMusicXmlToPiece(input, meta = {}) {
         }
       } else if (tag === "backup") {
         const dur = parseFloat(getTagText(body, "duration")) || 0;
-        curBeat = Math.max(0, curBeat - dur / divisions);
+        curBeat = Math.max(measureStartBeat, curBeat - dur / divisions);
       } else if (tag === "forward") {
         const dur = parseFloat(getTagText(body, "duration")) || 0;
         curBeat += dur / divisions;
@@ -746,6 +743,14 @@ export async function parseMusicXmlToPiece(input, meta = {}) {
       }
     }
     curBeat = Math.max(curBeat, measureMaxBeat);
+  }
+
+  // Multi-part scores (e.g. OpenScore Lieder) often place <sound tempo="..."> in Part 1 (Voice)
+  if (bpm === 0) {
+    const docTempoMatch = /<sound(?=\s)[^>]*\stempo=["']([^"']+)["']/i.exec(xml);
+    const docPerMin = getTagText(xml, "per-minute");
+    const rawT = docTempoMatch ? parseFloat(docTempoMatch[1]) : parseFloat(docPerMin);
+    if (Number.isFinite(rawT) && rawT >= 40 && rawT <= 240) bpm = Math.round(rawT);
   }
 
   const timeSig = `${beatsPerBar}/${beatType}`;

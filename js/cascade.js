@@ -384,7 +384,9 @@ export function createCascadeEngine() {
     const aheadBeats = 4.6;
     const pxPerBeat = Math.max(40, Math.min(82, (height - 20) / aheadBeats));
     const playBeat = isSongPlayback
-      ? playback.startBeat + Math.max(0, (now - playback.startTs) / Math.max(120, playback.msPerBeat))
+      ? (typeof playback.getPlayBeat === "function"
+        ? playback.getPlayBeat()
+        : playback.startBeat + Math.max(0, (now - playback.startTs) / Math.max(120, playback.msPerBeat)))
       : 0;
 
     // 2. Live Struck Key Glow Lines, Subtle Plumes & Contact Domes
@@ -833,7 +835,8 @@ export function createCascadeEngine() {
           startBeat: Number.isFinite(opts.startBeat) ? opts.startBeat : 0,
           startTs: now,
           msPerBeat: Math.max(120, Number(opts.msPerBeat) || 700),
-          endBeat: Number.isFinite(opts.endBeat) ? opts.endBeat : 0
+          endBeat: Number.isFinite(opts.endBeat) ? opts.endBeat : 0,
+          getPlayBeat: typeof opts.getPlayBeat === "function" ? opts.getPlayBeat : null
         };
       } else {
         const idx = Math.max(0, Number(opts.stepIdx) || 0);

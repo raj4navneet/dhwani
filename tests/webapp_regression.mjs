@@ -1568,7 +1568,73 @@ async function testV3Modules() {
   const mockAddBtn = { nodeType: 1, id: "", tagName: "BUTTON", parentElement: null, getAttribute: () => null, matches: s => s === ".btn-add-library" };
   assert.ok(resolveHelpEntry(mockAddBtn)?.title.includes("Add to Library"), ".btn-add-library must have Hover Help");
 
-  console.log(`✓ Dhwani v3 module tests passed (${theoryDrills.length} theory drills, ${allPieces.length} multi-library songs [Mutopia=${srcCounts["Mutopia"]}, OpenScore=${srcCounts["OpenScore"]}, MuseScore PD=${srcCounts["MuseScore PD"]}, ROLI=${srcCounts["ROLI Classics"]}], zero-dep MIDI/MusicXML parsers, Live Online Open-Library Search & Local Studio Router [OpenScore/ASAP/BitMidi/Mutopia/Inbox/Disk Store], Grand Staff sheet-paper notation, 5 geometric badge types & per-key mastery tiers, 1:1 Cascade-Key geometry, Both-Hands L1/L2 x R1/R2 octave switching, Live Chord & Scale Auto-Switch detection, Session State Persistence, Keylight Optical Cascade, 3D Cylindrical Tonnetz + Isosceles/Compass, 12-Tone Pitch Class Circle Rotation Animation, Sargam + Solfège, Hydrangea Palettes & MIDI Port Persistence, Unified Hover Help Inspector, Step Cards Demo/Loop Live Sync, Pressed vs Target Key Colors)`);
+  // 19. Hardware-Clock Song Demo Scheduler & Exact 1/24-Beat Triplet/Tempo Fidelity (#151)
+  const { computeSongNoteSchedule } = await import("../js/tutor.js");
+  // Fast 16th-note repeated-pitch step (0.25 beat at 120 BPM = 125ms gap)
+  const fastSched = computeSongNoteSchedule({
+    step: { beat: 2.0, dur: 0.25, notes: [64, 67, 72], fingers: [{ midi: 64, hand: "rh", dur: 0.25 }, { midi: 67, hand: "rh", dur: 0.25 }, { midi: 72, hand: "rh", dur: 0.25 }] },
+    nextStep: { beat: 2.25, dur: 0.25, notes: [64] },
+    nextSamePitchByMidi: new Map([[64, 2.25]]),
+    baseBeat: 0,
+    startAudioTime: 10.0,
+    secPerBeat: 0.5, // 120 BPM
+    beatsPerBar: 4,
+    stepIdx: 4,
+    totalSteps: 16,
+    humanizePreset: "expressive",
+    rng: () => 0.9
+  });
+  assert.equal(fastSched.stepAudioTime, 11.0, "Beat 2.0 at 120 BPM from startAudioTime=10.0 must anchor at exactly 11.0s");
+  for (const n of fastSched.notes) {
+    assert.ok(n.startTime >= 11.0 && n.startTime <= 11.018, `Fast 16th humanize delay must stay clamped <=18ms, got ${((n.startTime - 11.0) * 1000).toFixed(1)}ms`);
+    assert.ok(n.durationSec < 0.135, `Fast 16th duration (${(n.durationSec * 1000).toFixed(0)}ms) must not bloat to 160ms`);
+  }
+  const repeatedE4 = fastSched.notes.find(n => n.midi === 64);
+  assert.ok(repeatedE4.durationSec <= 0.11, `Repeated pitch must lift damper cleanly before next strike (${(repeatedE4.durationSec * 1000).toFixed(0)}ms)`);
+
+  // Verify 1/24-beat triplet precision & document-level Part 1 tempo fallback in parseMusicXmlToPiece
+  const tripletXml = `<?xml version="1.0" encoding="UTF-8"?>
+<score-partwise version="3.1">
+  <part-list>
+    <score-part id="P1"><part-name>Voice</part-name></score-part>
+    <score-part id="P2"><part-name>Piano</part-name></score-part>
+  </part-list>
+  <part id="P1">
+    <measure number="1"><direction><sound tempo="70"/></direction><attributes><divisions>6</divisions></attributes><note><rest/><duration>6</duration></note></measure>
+  </part>
+  <part id="P2">
+    <measure number="1">
+      <attributes><divisions>6</divisions><key><fifths>0</fifths><mode>major</mode></key><time><beats>3</beats><beat-type>4</beat-type></time></attributes>
+      <note><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration><staff>1</staff></note>
+      <note><pitch><step>E</step><octave>4</octave></pitch><duration>1</duration><staff>1</staff></note>
+      <note><pitch><step>G</step><octave>4</octave></pitch><duration>1</duration><staff>1</staff></note>
+      <note><pitch><step>C</step><octave>5</octave></pitch><duration>1</duration><staff>1</staff></note>
+      <note><pitch><step>G</step><octave>4</octave></pitch><duration>1</duration><staff>1</staff></note>
+      <note><pitch><step>E</step><octave>4</octave></pitch><duration>1</duration><staff>1</staff></note>
+      <backup><duration>12</duration></backup>
+      <note><pitch><step>C</step><octave>3</octave></pitch><duration>6</duration><staff>2</staff></note>
+    </measure>
+  </part>
+</score-partwise>`;
+  const tripPiece = await parseMusicXmlToPiece(tripletXml, { fileName: "triplet_test.musicxml" });
+  assert.equal(tripPiece.bpm, 70, "Must recover Part 1 document-level tempo=70 when Piano part omits <sound tempo>");
+  const rhTrip = tripPiece.events.filter(e => e.hand === "rh");
+  assert.equal(rhTrip.length, 6, "All 6 16th-triplet notes must remain distinct");
+  for (let i = 1; i < rhTrip.length; i++) {
+    const gap = rhTrip[i].beat - rhTrip[i - 1].beat;
+    assert.ok(Math.abs(gap - 1 / 6) < 0.002, `16th-triplet gap must be exact 1/6 beat (~0.1667), got ${gap}`);
+  }
+  const lhTrip = tripPiece.events.find(e => e.hand === "lh");
+  assert.equal(lhTrip.beat, 0, "Excessive <backup> must clamp cleanly to measureStartBeat (0)");
+
+  // Confirm refreshed OpenScore Der Lindenbaum has authentic 70 BPM and exact 1/6-beat triplets
+  const linden = allPieces.find(p => p.id === "os_schubert_der_lindenbaum_winterreise");
+  assert.equal(linden?.bpm, 70, "Schubert Der Lindenbaum must retain authentic 70 BPM");
+  const lindenEvs = JSON.parse(fs.readFileSync(path.join(ROOT, linden.scoreUrl.replace(/^\.\//, "")), "utf8")).events;
+  const lindenBeats = [...new Set(lindenEvs.map(e => e.beat))].sort((a, b) => a - b);
+  assert.ok(Math.abs((lindenBeats[1] - lindenBeats[0]) - 1 / 6) < 0.002, "Der Lindenbaum opening 16th-note triplets must be exact 1/6 beat");
+
+  console.log(`✓ Dhwani v3 module tests passed (${theoryDrills.length} theory drills, ${allPieces.length} multi-library songs [Mutopia=${srcCounts["Mutopia"]}, OpenScore=${srcCounts["OpenScore"]}, MuseScore PD=${srcCounts["MuseScore PD"]}, ROLI=${srcCounts["ROLI Classics"]}], zero-dep MIDI/MusicXML parsers, Live Online Open-Library Search & Local Studio Router [OpenScore/ASAP/BitMidi/Mutopia/Inbox/Disk Store], Hardware-Clock Web Audio Song Demo Lookahead & 1/24-Beat Triplet Fidelity, Grand Staff sheet-paper notation, 5 geometric badge types & per-key mastery tiers, 1:1 Cascade-Key geometry, Both-Hands L1/L2 x R1/R2 octave switching, Live Chord & Scale Auto-Switch detection, Session State Persistence, Keylight Optical Cascade, 3D Cylindrical Tonnetz + Isosceles/Compass, 12-Tone Pitch Class Circle Rotation Animation, Sargam + Solfège, Hydrangea Palettes & MIDI Port Persistence, Unified Hover Help Inspector, Step Cards Demo/Loop Live Sync, Pressed vs Target Key Colors)`);
 }
 
 testSyntaxAndStaticIntegrity();

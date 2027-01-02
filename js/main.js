@@ -51,7 +51,7 @@ import {
   buildTutorSteps, resetTutorRun, renderTutorStage, renderStaffStage, syncStepRibbonPlayingState, updateTheoryHud,
   renderTutorHeaderStats, applyKeyFingersAndTarget,
   evaluateTutorInput, notifyTutorNoteOff, notifyTutorSustainRelease, completeTutorRun, toggleMetronome, playDemo,
-  stopDemoPlayback, toggleMelodyLoop, stopMelodyLoop, initProgressScrubber, handDetector,
+  stopDemoPlayback, toggleMelodyLoop, stopMelodyLoop, isDemoOrSongLoopActive, initProgressScrubber, handDetector,
   notifyCascadeNoteOn, notifyCascadeNoteOff, refreshCascadeTheme
 } from "./tutor.js";
 import {
@@ -548,7 +548,7 @@ function triggerTimedNote(midi, durationMs = 340, velocity = null, sendOut = tru
   state.playingMidiNotes.add(midi);
   pulseFluidBg(Math.max(0.42, vel * 0.9), midiToNormX(midi));
   notifyCascadeNoteOn(midi, vel);
-  renderPlayingState();
+  schedulePlayingStateRender();
   if (sendOut && document.getElementById("chkFlashLive")?.checked) sendLiveNoteFlash(midi, true);
   setTimeout(() => {
     stopVoice(vid);
@@ -558,10 +558,72 @@ function triggerTimedNote(midi, durationMs = 340, velocity = null, sendOut = tru
     if (!midiArbiter.isNoteHeld(midi)) {
       state.playingMidiNotes.delete(midi);
       notifyCascadeNoteOff(midi);
-      renderPlayingState();
+      schedulePlayingStateRender();
       if (sendOut && document.getElementById("chkFlashLive")?.checked) sendLiveNoteFlash(midi, false);
     }
   }, durationMs);
+}
+
+const demoVisualTimers = new Set();
+const demoVisualMidis = new Set();
+
+function clearDemoVisualNotes() {
+  for (const tid of demoVisualTimers) clearTimeout(tid);
+  demoVisualTimers.clear();
+  const flashLive = Boolean(document.getElementById("chkFlashLive")?.checked);
+  for (const midi of demoVisualMidis) {
+    timedNoteTokens.delete(midi);
+    sendDawNote(midi, false, 0);
+    if (!midiArbiter.isNoteHeld(midi)) {
+      state.playingMidiNotes.delete(midi);
+      notifyCascadeNoteOff(midi);
+      if (flashLive) sendLiveNoteFlash(midi, false);
+    }
+  }
+  demoVisualMidis.clear();
+  schedulePlayingStateRender();
+}
+
+function scheduleDemoNote({ midi, startTime, durationSec, velocity = 0.72, delayMs = 0, sendOut = true }) {
+  const vel = (typeof velocity === "number" && Number.isFinite(velocity))
+    ? velocity
+    : humanizeSingleTouch(midi, state.humanizePreset).velocity;
+
+  // Schedule Web Audio directly on hardware AudioContext clock (zero setTimeout audio jitter)
+  startVoice(`demo_${midi}`, midi, vel, { startTime, durationSec });
+
+  const durMs = Math.max(45, Math.round((durationSec || 0.25) * 1000));
+  const onDelay = Math.max(0, Math.round(delayMs || 0));
+
+  const onTimer = setTimeout(() => {
+    demoVisualTimers.delete(onTimer);
+    const tok = {};
+    if (timedNoteTokens.has(midi)) sendDawNote(midi, false, 0);
+    timedNoteTokens.set(midi, tok);
+    demoVisualMidis.add(midi);
+    sendDawNote(midi, true, vel);
+    state.playingMidiNotes.add(midi);
+    pulseFluidBg(Math.max(0.42, vel * 0.9), midiToNormX(midi));
+    notifyCascadeNoteOn(midi, vel);
+    schedulePlayingStateRender();
+    if (sendOut && document.getElementById("chkFlashLive")?.checked) sendLiveNoteFlash(midi, true);
+
+    const offTimer = setTimeout(() => {
+      demoVisualTimers.delete(offTimer);
+      if (timedNoteTokens.get(midi) !== tok) return;
+      timedNoteTokens.delete(midi);
+      demoVisualMidis.delete(midi);
+      sendDawNote(midi, false, 0);
+      if (!midiArbiter.isNoteHeld(midi)) {
+        state.playingMidiNotes.delete(midi);
+        notifyCascadeNoteOff(midi);
+        schedulePlayingStateRender();
+        if (sendOut && document.getElementById("chkFlashLive")?.checked) sendLiveNoteFlash(midi, false);
+      }
+    }, durMs);
+    demoVisualTimers.add(offTimer);
+  }, onDelay);
+  demoVisualTimers.add(onTimer);
 }
 
 /* ================= CITATIONS & DIATONIC CHORDS ================= */
@@ -1018,6 +1080,20 @@ function bindVirtualKeyEvents(el, midi) {
   el.addEventListener("pointerleave", up);
 }
 
+let playingRenderRaf = 0;
+
+function schedulePlayingStateRender() {
+  if (typeof requestAnimationFrame !== "function") {
+    renderPlayingState();
+    return;
+  }
+  if (playingRenderRaf) return;
+  playingRenderRaf = requestAnimationFrame(() => {
+    playingRenderRaf = 0;
+    renderPlayingState();
+  });
+}
+
 function renderPlayingState() {
   document.querySelectorAll("#pianoKeys [data-midi]").forEach(el => {
     const m = parseInt(el.dataset.midi, 10);
@@ -1038,7 +1114,11 @@ function renderPlayingState() {
   renderTonnetz();
   updateTheoryHud();
   if (state.notationView === "staff") {
-    renderStaffStage();
+    // During active Song Demo/Loop, step changes already re-render Grand Staff once per beat;
+    // skipping per-note-on/off full-SVG rebuilds prevents multi-note chord UI stalls.
+    if (!isDemoOrSongLoopActive()) {
+      renderStaffStage();
+    }
   } else if (state.notationView === "steps") {
     syncStepRibbonPlayingState();
   }
@@ -3460,6 +3540,8 @@ async function boot() {
   });
   initTutorCallbacks({
     onTriggerTimedNote: triggerTimedNote,
+    onScheduleDemoNote: scheduleDemoNote,
+    onStopDemoNotes: clearDemoVisualNotes,
     onVisualRefresh: () => { renderCircle(); renderTonnetz(); },
     onProgressUpdated: () => { renderProgressView(); renderLibrary(); renderLearnBadgePill(); },
     onBadgeUnlocked: payload => {

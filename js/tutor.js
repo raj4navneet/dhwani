@@ -7,7 +7,7 @@ import {
 import {
   generateScaleFingerings, getChordVoicingNotes, getChordFingerings, getArpFingeringsForKey
 } from "./fingering.js";
-import { ensureAudio, playMetroClick } from "./audio.js";
+import { ensureAudio, ensureAudioReady, getAudioClockTime, stopVoicesByPrefix, playMetroClick } from "./audio.js";
 import { saveBrowserProgress, writeProgressToLinkedFile } from "./storage.js";
 import { humanizeNote } from "./humanize.js";
 import { createAutoHandDetector } from "./hand-detector.js";
@@ -32,9 +32,17 @@ export function refreshCascadeTheme() {
 
 let activeHoldState = null; // { stepIdx, reqNotes, startTs, targetMs, timerId, rafId }
 let demoPlaying = false;
+let demoSchedulerInterval = null;
+let demoSessionId = 0;
+
+export function isDemoOrSongLoopActive() {
+  return Boolean(demoPlaying || (state.loopRunning && state.practiceMode === "song"));
+}
 
 let tutorCbs = {
   onTriggerTimedNote: () => {},
+  onScheduleDemoNote: null,
+  onStopDemoNotes: () => {},
   onVisualRefresh: () => {},
   onProgressUpdated: () => {},
   onTargetNotesChanged: () => {},
@@ -57,9 +65,19 @@ export function clearActiveHold() {
 }
 
 export function stopDemoPlayback() {
+  demoSessionId++;
+  if (demoSchedulerInterval) {
+    clearInterval(demoSchedulerInterval);
+    demoSchedulerInterval = null;
+  }
   state.demoTimers.forEach(clearTimeout);
   state.demoTimers = [];
+  const wasPlaying = demoPlaying;
   demoPlaying = false;
+  if (wasPlaying) {
+    stopVoicesByPrefix("demo_");
+    tutorCbs.onStopDemoNotes();
+  }
   cascadeEngine.stopPlayback();
   const btn = typeof document !== "undefined" ? document.getElementById("btnDemo") : null;
   if (btn) {
@@ -328,7 +346,7 @@ export function buildSongSteps(piece, hand = "both") {
   const groups = [];
   for (const ev of sorted) {
     const last = groups[groups.length - 1];
-    if (last && Math.abs(ev.beat - last.beat) <= 0.04) {
+    if (last && Math.abs(ev.beat - last.beat) <= 0.025) {
       last.events.push(ev);
     } else {
       groups.push({ beat: ev.beat, events: [ev] });
@@ -1622,6 +1640,231 @@ export function toggleMetronome() {
   loop();
 }
 
+/**
+ * Compute hardware-clock AudioContext start time, re-articulation-safe duration, and
+ * tempo-scaled humanization for every note in a song step.
+ */
+export function computeSongNoteSchedule({
+  step,
+  nextStep = null,
+  nextSamePitchByMidi = null,
+  baseBeat = 0,
+  startAudioTime = 0,
+  secPerBeat = 0.6,
+  beatsPerBar = 4,
+  stepIdx = 0,
+  totalSteps = 1,
+  humanizePreset = "natural",
+  rng = Math.random
+}) {
+  const stBeat = typeof step?.beat === "number" ? step.beat : 0;
+  const relBeats = Math.max(0, stBeat - baseBeat);
+  const stepAudioTime = startAudioTime + relBeats * secPerBeat;
+  const gapBeats = nextStep
+    ? Math.max(0.04, (nextStep.beat ?? stBeat) - stBeat)
+    : Math.max(0.5, step?.dur || 1);
+  const gapSec = gapBeats * secPerBeat;
+  // Cap micro-humanization delay to <=14% of step gap (max 24ms) so fast 16th-note runs stay rock-steady
+  const maxDelayMs = Math.min(24, Math.max(0, Math.round(gapSec * 1000 * 0.14)));
+
+  const notes = (step?.notes || []).map((midi, j) => {
+    const fg = step.fingers?.[j];
+    const voiceDurBeats = fg?.dur || step.dur || 1;
+    let rawDurSec = Math.max(0.055, voiceDurBeats * secPerBeat * 0.94);
+
+    // Lift damper cleanly 25ms before the exact same pitch strikes again
+    const nextSameBeat = nextSamePitchByMidi ? nextSamePitchByMidi.get(midi) : null;
+    if (typeof nextSameBeat === "number" && nextSameBeat > stBeat) {
+      const maxBeforeRestrike = Math.max(0.045, (nextSameBeat - stBeat) * secPerBeat - 0.025);
+      rawDurSec = Math.min(rawDurSec, maxBeforeRestrike);
+    }
+
+    const h = humanizeNote({
+      midi,
+      stepIndex: stepIdx,
+      totalSteps,
+      beatInBar: stBeat % beatsPerBar,
+      beatsPerBar,
+      hand: fg ? fg.hand : (midi < 60 ? "lh" : "rh"),
+      chordIndex: j,
+      chordSize: step.notes.length,
+      isCadence: stepIdx >= totalSteps - 2,
+      presetId: humanizePreset,
+      rng
+    });
+
+    const delayMs = Math.min(maxDelayMs, Math.max(0, h.delayMs));
+    const durationSec = Math.max(0.05, rawDurSec * h.durationScale);
+    return {
+      midi,
+      startTime: stepAudioTime + delayMs / 1000,
+      durationSec,
+      velocity: h.velocity
+    };
+  });
+
+  return { stepAudioTime, notes };
+}
+
+function buildNextSamePitchMap(steps) {
+  const nextMaps = new Array(steps.length);
+  const lastSeen = new Map();
+  for (let i = steps.length - 1; i >= 0; i--) {
+    const m = new Map();
+    const st = steps[i];
+    if (st && Array.isArray(st.notes)) {
+      for (const midi of st.notes) {
+        if (lastSeen.has(midi)) m.set(midi, lastSeen.get(midi));
+      }
+      for (const midi of st.notes) {
+        lastSeen.set(midi, st.beat ?? 0);
+      }
+    }
+    nextMaps[i] = m;
+  }
+  return nextMaps;
+}
+
+let loopSchedulerInterval = null;
+let loopSessionId = 0;
+
+function startSongLookaheadPlayback({
+  steps,
+  piece,
+  startStepIdx,
+  loop = false,
+  isActive,
+  timerBucket,
+  setIntervalRef,
+  onComplete
+}) {
+  const beatsPerBar = parseInt(String(piece.timeSig || "4/4").split("/")[0], 10) || 4;
+  const nextSamePitchMaps = buildNextSamePitchMap(steps);
+  const firstBeat = steps[0]?.beat ?? 0;
+  const lastStep = steps[steps.length - 1];
+  const songEndBeat = (lastStep?.beat ?? 0) + Math.max(0.5, lastStep?.dur || 1);
+
+  const LOOKAHEAD_SEC = 0.16;
+  const TICK_MS = 25;
+
+  let curStepIdx = startStepIdx;
+  let anchorBeat = steps[startStepIdx]?.beat ?? firstBeat;
+  let currentBpm = Math.max(20, state.bpm);
+  let anchorAudioTime = getAudioClockTime() + 0.065;
+  let cycleEndAudioTime = null;
+
+  const getSecPerBeat = () => 60 / Math.max(20, currentBpm);
+
+  const syncBpmAnchor = now => {
+    const liveBpm = Math.max(20, state.bpm);
+    if (liveBpm !== currentBpm) {
+      if (now >= anchorAudioTime) {
+        anchorBeat = anchorBeat + (now - anchorAudioTime) / getSecPerBeat();
+        anchorAudioTime = now;
+      }
+      currentBpm = liveBpm;
+    }
+  };
+
+  const getPlayBeat = () => {
+    const now = getAudioClockTime();
+    syncBpmAnchor(now);
+    return anchorBeat + Math.max(0, (now - anchorAudioTime) / getSecPerBeat());
+  };
+
+  const beatToAudioTime = targetBeat => anchorAudioTime + Math.max(0, targetBeat - anchorBeat) * getSecPerBeat();
+
+  cascadeEngine.startPlayback({
+    mode: "song",
+    startBeat: anchorBeat,
+    msPerBeat: Math.round(getSecPerBeat() * 1000),
+    endBeat: songEndBeat,
+    getPlayBeat
+  });
+
+  const pump = () => {
+    if (!isActive()) return;
+    const now = getAudioClockTime();
+    syncBpmAnchor(now);
+    const secPerBeat = getSecPerBeat();
+    const horizon = now + LOOKAHEAD_SEC;
+
+    while (curStepIdx < steps.length) {
+      const st = steps[curStepIdx];
+      const stBeat = st?.beat ?? 0;
+      const stTime = beatToAudioTime(stBeat);
+      if (stTime > horizon) break;
+
+      const sIdx = curStepIdx;
+      const sched = computeSongNoteSchedule({
+        step: st,
+        nextStep: steps[sIdx + 1] || null,
+        nextSamePitchByMidi: nextSamePitchMaps[sIdx],
+        baseBeat: anchorBeat,
+        startAudioTime: anchorAudioTime,
+        secPerBeat,
+        beatsPerBar,
+        stepIdx: sIdx,
+        totalSteps: steps.length,
+        humanizePreset: state.humanizePreset
+      });
+
+      const syncDelayMs = Math.max(0, Math.round((sched.stepAudioTime - now) * 1000));
+      const syncTimer = setTimeout(() => {
+        if (!isActive()) return;
+        state.tutorIdx = sIdx;
+        syncPlaybackNotationViews();
+        renderTutorHeaderStats();
+        applyKeyFingersAndTarget();
+        updateTutorPrompt();
+      }, syncDelayMs);
+      timerBucket.push(syncTimer);
+
+      for (const n of sched.notes) {
+        const noteDelayMs = Math.max(0, Math.round((n.startTime - now) * 1000));
+        if (typeof tutorCbs.onScheduleDemoNote === "function") {
+          tutorCbs.onScheduleDemoNote({
+            midi: n.midi,
+            startTime: n.startTime,
+            durationSec: n.durationSec,
+            velocity: n.velocity,
+            delayMs: noteDelayMs
+          });
+        } else {
+          const fallbackTimer = setTimeout(() => {
+            if (isActive()) tutorCbs.onTriggerTimedNote(n.midi, Math.round(n.durationSec * 1000), n.velocity);
+          }, noteDelayMs);
+          timerBucket.push(fallbackTimer);
+        }
+        const noteEnd = n.startTime + n.durationSec;
+        if (cycleEndAudioTime === null || noteEnd > cycleEndAudioTime) {
+          cycleEndAudioTime = noteEnd;
+        }
+      }
+
+      curStepIdx++;
+    }
+
+    // End of pass: either loop cleanly from beat 0 or stop at end of song
+    if (curStepIdx >= steps.length) {
+      const endTime = Math.max(beatToAudioTime(songEndBeat), cycleEndAudioTime ?? now);
+      if (loop) {
+        if (endTime <= horizon) {
+          anchorAudioTime = endTime + Math.max(0.25, secPerBeat * 0.5);
+          anchorBeat = firstBeat;
+          curStepIdx = 0;
+          cycleEndAudioTime = null;
+        }
+      } else if (now >= endTime + 0.14) {
+        onComplete();
+      }
+    }
+  };
+
+  pump();
+  setIntervalRef(setInterval(pump, TICK_MS));
+}
+
 export function playDemo() {
   if (demoPlaying) {
     stopDemoPlayback();
@@ -1630,6 +1873,7 @@ export function playDemo() {
   stopDemoPlayback();
   stopMelodyLoop();
   demoPlaying = true;
+  const mySession = ++demoSessionId;
   const btn = typeof document !== "undefined" ? document.getElementById("btnDemo") : null;
   if (btn) {
     btn.classList.add("btn-active");
@@ -1638,7 +1882,7 @@ export function playDemo() {
 
   const msPerBeat = 60000 / Math.max(20, state.bpm);
 
-  // Authentic score-timed humanized playback + 60fps continuous Keylight Cascade scroll for Songs
+  // Sample-accurate Web Audio lookahead playback + 1:1 hardware-locked Keylight Cascade scroll for Songs
   if (state.practiceMode === "song") {
     const piece = getPieceMeta(state.pieceId);
     const steps = state.tutorSteps;
@@ -1646,66 +1890,28 @@ export function playDemo() {
       stopDemoPlayback();
       return;
     }
-    const beatsPerBar = parseInt(String(piece.timeSig || "4/4").split("/")[0], 10) || 4;
     const startStepIdx = (state.tutorIdx >= 0 && state.tutorIdx < steps.length - 1) ? state.tutorIdx : 0;
-    const baseBeat = steps[startStepIdx]?.beat ?? 0;
-    const lastStep = steps[steps.length - 1];
-    const endBeat = (lastStep?.beat ?? 0) + (lastStep?.dur || 1);
 
-    // Kick off smooth 60fps beat-synchronized Cascade waterfall scrolling!
-    cascadeEngine.startPlayback({ mode: "song", startBeat: baseBeat, msPerBeat, endBeat });
-
-    let maxEndMs = 0;
-    for (let sIdx = startStepIdx; sIdx < steps.length; sIdx++) {
-      const st = steps[sIdx];
-      const relBeats = Math.max(0, (st.beat ?? 0) - baseBeat);
-      const startMs = Math.round(relBeats * msPerBeat);
-
-      // Sync active step, progress bar, Step Cards/Staff, and target keys as each beat arrives
-      const syncTimer = setTimeout(() => {
-        if (!demoPlaying) return;
-        state.tutorIdx = sIdx;
-        syncPlaybackNotationViews();
-        renderTutorHeaderStats();
-        applyKeyFingersAndTarget();
-        updateTutorPrompt();
-      }, startMs);
-      state.demoTimers.push(syncTimer);
-
-      st.notes.forEach((midi, j) => {
-        const fg = st.fingers?.[j];
-        const voiceDurBeats = fg?.dur || st.dur || 1;
-        const rawDurMs = Math.max(160, Math.round(voiceDurBeats * msPerBeat * 0.94));
-        const h = humanizeNote({
-          midi,
-          stepIndex: sIdx,
-          totalSteps: steps.length,
-          beatInBar: (st.beat || 0) % beatsPerBar,
-          beatsPerBar,
-          hand: fg ? fg.hand : (midi < 60 ? "lh" : "rh"),
-          chordIndex: j,
-          chordSize: st.notes.length,
-          isCadence: sIdx >= steps.length - 2,
-          presetId: state.humanizePreset
-        });
-        const durMs = Math.max(150, Math.round(rawDurMs * h.durationScale));
-        const fireAt = startMs + h.delayMs;
-        maxEndMs = Math.max(maxEndMs, fireAt + durMs);
-        const t = setTimeout(() => {
-          if (demoPlaying) tutorCbs.onTriggerTimedNote(midi, durMs, h.velocity);
-        }, fireAt);
-        state.demoTimers.push(t);
+    ensureAudioReady().then(() => {
+      if (!demoPlaying || mySession !== demoSessionId) return;
+      startSongLookaheadPlayback({
+        steps,
+        piece,
+        startStepIdx,
+        loop: false,
+        isActive: () => demoPlaying && mySession === demoSessionId,
+        timerBucket: state.demoTimers,
+        setIntervalRef: id => { demoSchedulerInterval = id; },
+        onComplete: () => {
+          stopDemoPlayback();
+          state.tutorIdx = 0;
+          renderTutorStage();
+          renderTutorHeaderStats();
+          applyKeyFingersAndTarget();
+          updateTutorPrompt();
+        }
       });
-    }
-
-    state.demoTimers.push(setTimeout(() => {
-      stopDemoPlayback();
-      state.tutorIdx = 0;
-      renderTutorStage();
-      renderTutorHeaderStats();
-      applyKeyFingersAndTarget();
-      updateTutorPrompt();
-    }, maxEndMs + 180));
+    });
     return;
   }
 
@@ -1744,7 +1950,7 @@ export function playDemo() {
         presetId: state.humanizePreset
       });
       const baseDur = stepMs * (isCadence ? 1.35 : 0.92);
-      const durMs = Math.max(140, Math.round(baseDur * h.durationScale));
+      const durMs = Math.max(120, Math.round(baseDur * h.durationScale));
       const fireAt = stepFireAt + h.delayMs;
       maxEndMs = Math.max(maxEndMs, fireAt + durMs);
       const t = setTimeout(() => {
@@ -1774,10 +1980,20 @@ const MELODY_PATTERN = [
 let loopVoiceTimers = [];
 
 export function stopMelodyLoop() {
+  loopSessionId++;
+  if (loopSchedulerInterval) {
+    clearInterval(loopSchedulerInterval);
+    loopSchedulerInterval = null;
+  }
+  const wasRunning = state.loopRunning;
   state.loopRunning = false;
   clearTimeout(state.loopTimer);
   loopVoiceTimers.forEach(clearTimeout);
   loopVoiceTimers = [];
+  if (wasRunning) {
+    stopVoicesByPrefix("demo_");
+    tutorCbs.onStopDemoNotes();
+  }
   cascadeEngine.stopPlayback();
   const btn = typeof document !== "undefined" ? document.getElementById("btnMelodyLoop") : null;
   if (btn) {
@@ -1795,6 +2011,7 @@ export function toggleMelodyLoop() {
   }
   stopDemoPlayback();
   state.loopRunning = true;
+  const mySession = ++loopSessionId;
   state.loopStep = (state.practiceMode === "song" && state.tutorIdx > 0 && state.tutorIdx < state.tutorSteps.length)
     ? state.tutorIdx
     : 0;
@@ -1803,70 +2020,34 @@ export function toggleMelodyLoop() {
     btn.textContent = "■ Stop";
   }
 
-  let beatCursor = 0;
-  let startedSongLoopScroll = false;
-  const next = () => {
-    if (!state.loopRunning) return;
-    const msPerBeat = 60000 / Math.max(20, state.bpm);
-
-    // In Song mode, loop the active practice piece with continuous 60fps Keylight Cascade scrolling!
-    if (state.practiceMode === "song" && state.tutorSteps.length > 0) {
-      const piece = getPieceMeta(state.pieceId);
-      const beatsPerBar = parseInt(String(piece?.timeSig || "4/4").split("/")[0], 10) || 4;
-      const idx = state.loopStep % state.tutorSteps.length;
-      const cur = state.tutorSteps[idx];
-      const nxt = state.tutorSteps[(idx + 1) % state.tutorSteps.length];
-      const gapBeats = idx + 1 < state.tutorSteps.length
-        ? Math.max(0.25, (nxt.beat ?? 0) - (cur.beat ?? 0))
-        : Math.max(1.5, cur.dur || 2);
-      const stepWaitMs = Math.round(gapBeats * msPerBeat);
-
-      // Anchor / re-sync continuous beat scroll at loop start or on wrap-around to step 0
-      if (!startedSongLoopScroll || idx === 0) {
-        startedSongLoopScroll = true;
-        const lastSt = state.tutorSteps[state.tutorSteps.length - 1];
-        cascadeEngine.startPlayback({
-          mode: "song",
-          startBeat: cur.beat ?? 0,
-          msPerBeat,
-          endBeat: (lastSt?.beat ?? 0) + (lastSt?.dur || 1)
-        });
-      }
-
-      state.tutorIdx = idx;
-      syncPlaybackNotationViews();
-      renderTutorHeaderStats();
-      applyKeyFingersAndTarget();
-      updateTutorPrompt();
-
-      cur.notes.forEach((m, j) => {
-        const fg = cur.fingers[j];
-        const voiceDurBeats = fg?.dur || cur.dur || 1;
-        const durBaseMs = Math.max(160, Math.round(voiceDurBeats * msPerBeat * 0.92));
-        const h = humanizeNote({
-          midi: m,
-          stepIndex: idx,
-          totalSteps: state.tutorSteps.length,
-          beatInBar: (cur.beat || 0) % beatsPerBar,
-          beatsPerBar,
-          hand: fg ? fg.hand : null,
-          chordIndex: j,
-          chordSize: cur.notes.length,
-          isCadence: idx === state.tutorSteps.length - 1,
-          presetId: state.humanizePreset
-        });
-        const vt = setTimeout(() => {
-          if (state.loopRunning) {
-            tutorCbs.onTriggerTimedNote(m, Math.round(durBaseMs * h.durationScale), h.velocity);
-          }
-        }, h.delayMs);
-        loopVoiceTimers.push(vt);
-      });
-
-      state.loopStep++;
-      state.loopTimer = setTimeout(next, stepWaitMs);
+  // In Song mode, run the exact same drift-free Web Audio lookahead scheduler in loop mode!
+  if (state.practiceMode === "song" && state.tutorSteps.length > 0) {
+    const piece = getPieceMeta(state.pieceId);
+    const steps = state.tutorSteps;
+    if (!piece) {
+      stopMelodyLoop();
       return;
     }
+    ensureAudioReady().then(() => {
+      if (!state.loopRunning || mySession !== loopSessionId) return;
+      startSongLookaheadPlayback({
+        steps,
+        piece,
+        startStepIdx: state.loopStep,
+        loop: true,
+        isActive: () => state.loopRunning && mySession === loopSessionId,
+        timerBucket: loopVoiceTimers,
+        setIntervalRef: id => { loopSchedulerInterval = id; },
+        onComplete: () => {}
+      });
+    });
+    return;
+  }
+
+  let beatCursor = 0;
+  const next = () => {
+    if (!state.loopRunning || mySession !== loopSessionId) return;
+    const msPerBeat = 60000 / Math.max(20, state.bpm);
 
     const patIdx = state.loopStep % MELODY_PATTERN.length;
     const item = MELODY_PATTERN[patIdx];
