@@ -268,6 +268,48 @@ export const HELP_BY_ID = {
     body: "Displays your exact heading and visualized degree window (e.g. 160° · 280°–80°). Click to snap the cylinder back to 0° Front Tonic."
   },
 
+  // Secret Pattern of Music — Six-Pointed Chromatic Star (Puerta Carreño)
+  btnCollapseStarView: {
+    cat: "Secret Pattern Star",
+    title: "Collapse / Expand Secret Pattern Star",
+    body: "Minimizes or restores Áureo Puerta Carreño's six-pointed chromatic hexagonal star panel in the Left Views sidebar."
+  },
+  btnStarExpandStage: {
+    cat: "Secret Pattern Star",
+    title: "Open Secret Pattern Star in Full Stage",
+    body: "Expands the Secret Pattern Star into the main center stage directly above the illuminated piano with pan/zoom, up to 12 rings, and all 5 paper study layers."
+  },
+  starMiniSvg: {
+    cat: "Secret Pattern Star",
+    title: "Six-Pointed Chromatic Star (Live Sidebar)",
+    body: "The chromatic scale wound clockwise around an empty center hexagon in rings of 12m cells (12, 24, 36…). Click any hexagon to audition its note, or play your keyboard to light up live notes & mirror reflections."
+  },
+  starSvg: {
+    cat: "Secret Pattern Star",
+    title: "The Star of the Secret Pattern of Music",
+    body: "Interactive six-pointed hexagonal chromatic lattice (Puerta Carreño, DOI 10.5281/zenodo.24096984). Click any hex to play, scroll to zoom, and drag to pan. Switch layers above to inspect the 12 Mother Sequences, 4ths/5ths Triads, Harmony Zone Elbows, and Chained Major Scales."
+  },
+  selStarMode: {
+    cat: "Secret Pattern Star",
+    title: "Star Mathematical Study Layer",
+    body: "Switch between Live Scale & Notes, 12 Mother Sequences (Fig. 2), 4ths & 5ths Major/Minor Triad Rays (Fig. 3), Harmony Zone Fixed Chord Shapes (Fig. 4), and 8-Cell Chained Major Scales with shared tetrachords (Fig. 5)."
+  },
+  selStarAxis: {
+    cat: "Secret Pattern Star",
+    title: "Starting Axis Note (s₀)",
+    body: "Sets the single free parameter s₀ at cell 1 (12 o'clock), fixing the vertical mirror axis. Axis C/F♯ reflects C major ↔ F minor; Axis G♯/D reflects C major ↔ A minor and places C Major cleanly inside the Harmony Zone."
+  },
+  btnStarMirror: {
+    cat: "Secret Pattern Star",
+    title: "Vertical Mirror Symmetry Axis (2s₀ − p)",
+    body: "Shows the central vertical reflection axis and highlights the musical inversion (2s₀ − p mod 12) of every note you play."
+  },
+  btnStarPlay: {
+    cat: "Secret Pattern Star",
+    title: "Audition Active Star Pattern",
+    body: "Plays the currently visualized mathematical pattern through Dhwani's synth (selected Mother Sequence ray, 5ths/4ths triads, Harmony Zone chord shapes, or Chained Major Scales)."
+  },
+
   // Guided Practice Center Stage
   learnBadgePill: {
     cat: "Guided Practice",

@@ -71,7 +71,14 @@ export const state = {
   playColor: "#ffffff",
   luminosity: 100,
   keyTheme: "scale",       // "rainbow" | "scale" | "ebony"
-  notationView: "cascade", // "cascade" | "staff" | "steps"
+  notationView: "cascade", // "cascade" | "staff" | "steps" | "star"
+  starMode: "live",        // "live" | "rays" | "triads" | "harmony" | "chained"
+  starRings: 6,            // 1..12 rings in full-stage Star Lab
+  starAxisMode: "root",    // "root" | "C" | "Ab" (G#/D) | "0".."11"
+  starMirror: false,       // Show vertical mirror symmetry axis & live reflections
+  starChainDir: "sharps",  // "sharps" | "flats"
+  starLabelMode: "notes",  // "notes" | "solfege" | "sargam" | "ring" | "spiral"
+  starSelectedRay: -1,     // Highlighted mother sequence ray (-1 = all)
   uiTheme: "ebony",        // built-in or custom theme ID
   fluidBg: "subtle",       // "off" | "subtle" | "vivid"
   hoverChordPcs: null,

@@ -1798,7 +1798,91 @@ async function testV3Modules() {
   const mockFmBm = { nodeType: 1, id: "btnFreeMidiBookmarklet", tagName: "A", parentElement: null, getAttribute: () => null, matches: sel => sel === "#btnFreeMidiBookmarklet" };
   assert.ok(resolveHelpEntry(mockFmBm)?.title.includes("Bookmarklet"), "#btnFreeMidiBookmarklet must have Hover Help");
 
-  console.log(`✓ Dhwani v3 module tests passed (${theoryDrills.length} theory drills, ${allPieces.length} multi-library songs [Mutopia=${srcCounts["Mutopia"]}, OpenScore=${srcCounts["OpenScore"]}, MuseScore PD=${srcCounts["MuseScore PD"]}, ROLI=${srcCounts["ROLI Classics"]}], zero-dep MIDI/MusicXML parsers, Live Online Open-Library Search & Local Studio Router [FreeMidi.org/OpenScore/ASAP/BitMidi/Mutopia/Inbox/Disk Store], Hardware-Clock Web Audio Song Demo Lookahead & 1/24-Beat Triplet Fidelity, Music Play Bar + Collapsible Left/Right Rails & Info Sub-Sections + Clean Staff Highlight, Grand Staff sheet-paper notation, 5 geometric badge types & per-key mastery tiers, 1:1 Cascade-Key geometry, Both-Hands L1/L2 x R1/R2 octave switching, Live Chord & Scale Auto-Switch detection, Session State Persistence, Keylight Optical Cascade, 3D Cylindrical Tonnetz + Isosceles/Compass, 12-Tone Pitch Class Circle Rotation Animation, Sargam + Solfège, Hydrangea Palettes & MIDI Port Persistence, Unified Hover Help Inspector, Step Cards Demo/Loop Live Sync, Pressed vs Target Key Colors)`);
+  // 22. The Secret Pattern of Music — Six-Pointed Chromatic Star View (#154)
+  const {
+    buildStarCells, starRingOfCube, mirrorCellCube, mirrorPitchClass,
+    getMotherRayCells, getFifthsMajorTriad, getFourthsMinorTriad,
+    getHarmonyZoneShape, getChainedMajorScales, renderSecretStar
+  } = await import("../js/secret-star.js");
+
+  // Paper Section 2: Ring m has exactly 12m cells satisfying min(max(q,r,s), -min(q,r,s)) = m
+  const star13 = buildStarCells(13, 0);
+  for (let m = 1; m <= 13; m++) {
+    const ringCells = star13.cells.filter(c => c.m === m);
+    assert.equal(ringCells.length, 12 * m, `Ring ${m} must have exactly 12m=${12 * m} cells`);
+  }
+  for (const c of star13.cells) {
+    assert.equal(c.q + c.r + c.s, 0);
+    assert.equal(starRingOfCube(c.q, c.r, c.s), c.m);
+    const [mq, mr, ms] = mirrorCellCube(c.q, c.r, c.s);
+    const mirrorCell = star13.byKey.get(`${mq},${mr},${ms}`);
+    assert.ok(mirrorCell, `Mirror cell must exist for ${c.key}`);
+    assert.equal(mirrorCell.pc, mirrorPitchClass(c.pc, 0), "Vertical reflection must equal 2*s0 - p mod 12");
+  }
+
+  // Paper Section 3 & 4: 12 Mother Sequence rays & Ring 5 (Fourths) / Ring 7 (Fifths) cycles
+  for (let ray = 0; ray < 12; ray++) {
+    const rCells = getMotherRayCells(star13, ray);
+    assert.equal(rCells.length, 13);
+    for (let k = 1; k < rCells.length; k++) {
+      assert.equal((rCells[k].pc - rCells[k - 1].pc + 12) % 12, ray, `Ray ${ray} must rise by +${ray} semitones per ring`);
+    }
+  }
+  const ring5Cycle = Array.from({ length: 12 }, (_, r) => star13.byRingAndIndex.get(`5:${5 * r}`).pc);
+  assert.deepEqual(ring5Cycle, [0, 5, 10, 3, 8, 1, 6, 11, 4, 9, 2, 7], "Ring 5 tips & joints must spell the Cycle of Fourths");
+  const ring7Cycle = Array.from({ length: 12 }, (_, r) => star13.byRingAndIndex.get(`7:${7 * r}`).pc);
+  assert.deepEqual(ring7Cycle, [0, 7, 2, 9, 4, 11, 6, 1, 8, 3, 10, 5], "Ring 7 tips & joints must spell the Cycle of Fifths");
+
+  // Paper Section 4 (Fig. 3): 12 Major triads across Ray 7 (order of sharps) & 12 Minor triads across Ray 5 (order of flats)
+  const expectedSharps = [0, 7, 2, 9, 4, 11, 6, 1, 8, 3, 10, 5];
+  const expectedFlatsMinor = [5, 10, 3, 8, 1, 6, 11, 4, 9, 2, 7, 0];
+  for (let m = 1; m <= 12; m++) {
+    const maj = getFifthsMajorTriad(star13, m);
+    assert.ok(maj, `Major triad across Ray 7 must exist at ring ${m}`);
+    assert.equal(maj.rootPc, expectedSharps[m - 1], `Major triad root at ring ${m} must follow order of sharps`);
+    assert.deepEqual(maj.cells.map(c => (c.pc - maj.rootPc + 12) % 12), [0, 4, 7]);
+
+    const min = getFourthsMinorTriad(star13, m);
+    assert.ok(min, `Minor triad across Ray 5 must exist at ring ${m}`);
+    assert.equal(min.rootPc, expectedFlatsMinor[m - 1], `Minor triad root at ring ${m} must follow order of flats`);
+    assert.deepEqual(min.cells.map(c => (c.pc - min.rootPc + 12) % 12), [0, 3, 7]);
+  }
+
+  // Paper Section 5 (Fig. 4): Fixed chord shapes inside Harmony Zone (axis G#/D = s0=8)
+  const starAb = buildStarCells(15, 8);
+  const hzMaj = getHarmonyZoneShape(starAb, "major", 4, 2);
+  assert.deepEqual(hzMaj.cells.map(c => (c.pc - hzMaj.rootPc + 12) % 12), [0, 4, 7], "Harmony Zone Major Elbow must be [0,4,7]");
+  const hzMin = getHarmonyZoneShape(starAb, "minor", 4, 2);
+  assert.deepEqual(hzMin.cells.map(c => (c.pc - hzMin.rootPc + 12) % 12), [0, 3, 7], "Harmony Zone Minor Reversed Elbow must be [0,3,7]");
+  const hzDim7 = getHarmonyZoneShape(starAb, "dim7", 5, 4);
+  assert.deepEqual(hzDim7.cells.map(c => (c.pc - hzDim7.rootPc + 12) % 12), [0, 3, 6, 9], "Harmony Zone Dim7 Line must be [0,3,6,9]");
+  const hzAug = getHarmonyZoneShape(starAb, "aug", 4, 2);
+  assert.deepEqual(hzAug.cells.map(c => (c.pc - hzAug.rootPc + 12) % 12), [0, 4, 8], "Harmony Zone Aug Line must be [0,4,8]");
+
+  // Paper Section 6 (Fig. 5): 8-cell Major Scale & Chained Scales sharing exact 4-cell tetrachords (C -> G -> D -> A)
+  const chained = getChainedMajorScales(starAb, 0, 4, "sharps");
+  assert.equal(chained.length, 4, "Must chain 4 Major scales (C, G, D, A) cleanly inside Harmony Zone");
+  assert.deepEqual(chained.map(s => s.rootPc), [0, 7, 2, 9], "Chained roots must follow Circle of Fifths (C, G, D, A)");
+  for (let k = 0; k < chained.length; k++) {
+    const rels = chained[k].cells.map(c => (c.pc - chained[k].rootPc + 12) % 12);
+    assert.deepEqual(rels, [0, 2, 4, 5, 7, 9, 11, 0], "Each 8-cell figure must produce an exact Major scale");
+    if (k > 0) {
+      const prevKeys = new Set(chained[k - 1].cells.map(c => c.key));
+      const shared = chained[k].cells.filter(c => prevKeys.has(c.key));
+      assert.equal(shared.length, 4, "Consecutive chained Major scales must share exactly 4 cells (a tetrachord)");
+    }
+  }
+
+  // SVG render & session persistence + Hover Help checks
+  const mockStarSvg = makeMockSvg();
+  renderSecretStar(mockStarSvg, { rings: 13, s0: 8, mode: "chained", root: 0, chainDir: "sharps" });
+  assert.ok(mockStarSvg.innerHTML.includes("star-tetrachord-split"), "Chained Scales SVG must render half-colored shared tetrachord cells");
+  const starSession = sanitizeSessionState({ notationView: "star", starMode: "chained", starRings: 8, starAxisMode: "Ab", starMirror: true }, library);
+  assert.deepEqual(starSession, { notationView: "star", starMode: "chained", starRings: 8, starAxisMode: "Ab", starMirror: true });
+  const mockStarEl = { nodeType: 1, id: "starSvg", tagName: "SVG", parentElement: null, getAttribute: () => null, matches: () => false };
+  assert.ok(resolveHelpEntry(mockStarEl)?.title.includes("Secret Pattern"), "#starSvg must have Hover Help");
+
+  console.log(`✓ Dhwani v3 module tests passed (${theoryDrills.length} theory drills, ${allPieces.length} multi-library songs [Mutopia=${srcCounts["Mutopia"]}, OpenScore=${srcCounts["OpenScore"]}, MuseScore PD=${srcCounts["MuseScore PD"]}, ROLI=${srcCounts["ROLI Classics"]}], zero-dep MIDI/MusicXML parsers, Live Online Open-Library Search & Local Studio Router [FreeMidi.org/OpenScore/ASAP/BitMidi/Mutopia/Inbox/Disk Store], Hardware-Clock Web Audio Song Demo Lookahead & 1/24-Beat Triplet Fidelity, Music Play Bar + Collapsible Left/Right Rails & Info Sub-Sections + Clean Staff Highlight, Secret Pattern of Music Six-Pointed Chromatic Star [12m Rings / 12 Mother Rays / 4ths-5ths Triads / Harmony Zone / Chained Tetrachords], Grand Staff sheet-paper notation, 5 geometric badge types & per-key mastery tiers, 1:1 Cascade-Key geometry, Both-Hands L1/L2 x R1/R2 octave switching, Live Chord & Scale Auto-Switch detection, Session State Persistence, Keylight Optical Cascade, 3D Cylindrical Tonnetz + Isosceles/Compass, 12-Tone Pitch Class Circle Rotation Animation, Sargam + Solfège, Hydrangea Palettes & MIDI Port Persistence, Unified Hover Help Inspector, Step Cards Demo/Loop Live Sync, Pressed vs Target Key Colors)`);
 }
 
 testSyntaxAndStaticIntegrity();

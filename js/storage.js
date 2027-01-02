@@ -299,12 +299,15 @@ export function updateFileSyncUI(status = "none") {
 
 /* ================= SESSION STATE PERSISTENCE (REMEMBER LAST LESSON & WORKSPACE) ================= */
 const VALID_PRACTICE_MODES = new Set(["scale", "chord", "arpeggio", "song", "theory"]);
-const VALID_NOTATION_VIEWS = new Set(["cascade", "staff", "steps"]);
+const VALID_NOTATION_VIEWS = new Set(["cascade", "staff", "steps", "star"]);
 const VALID_HAND_MODES = new Set(["auto", "lh", "rh", "both"]);
 const VALID_HANDS = new Set(["lh", "rh", "both"]);
 const VALID_KEY_THEMES = new Set(["rainbow", "scale", "ebony"]);
-const VALID_LABEL_MODES = new Set(["notes", "solfege", "degrees", "semitones"]);
+const VALID_LABEL_MODES = new Set(["notes", "solfege", "sargam", "degrees", "semitones"]);
 const VALID_KEY_COUNTS = new Set([24, 49, 61, 88]);
+const VALID_STAR_MODES = new Set(["live", "rays", "triads", "harmony", "chained"]);
+const VALID_STAR_LABEL_MODES = new Set(["notes", "solfege", "sargam", "ring", "spiral"]);
+const VALID_STAR_AXIS_MODES = new Set(["root", "C", "Ab", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11"]);
 
 export function serializeSessionState(currentState = state, domExtras = {}) {
   return {
@@ -321,6 +324,12 @@ export function serializeSessionState(currentState = state, domExtras = {}) {
     theoryDrillId: currentState.theoryDrillId,
     theoryHints: Boolean(currentState.theoryHints),
     notationView: currentState.notationView,
+    starMode: currentState.starMode,
+    starRings: currentState.starRings,
+    starAxisMode: currentState.starAxisMode,
+    starMirror: Boolean(currentState.starMirror),
+    starChainDir: currentState.starChainDir,
+    starLabelMode: currentState.starLabelMode,
     handMode: currentState.handMode,
     hand: currentState.hand,
     lhBaseOct: currentState.lhBaseOct,
@@ -374,6 +383,14 @@ export function sanitizeSessionState(raw, lib = library) {
   if (typeof raw.theoryHints === "boolean") out.theoryHints = raw.theoryHints;
 
   if (VALID_NOTATION_VIEWS.has(raw.notationView)) out.notationView = raw.notationView;
+  if (VALID_STAR_MODES.has(raw.starMode)) out.starMode = raw.starMode;
+  if (typeof raw.starRings === "number" && Number.isFinite(raw.starRings)) {
+    out.starRings = Math.max(1, Math.min(12, Math.round(raw.starRings)));
+  }
+  if (VALID_STAR_AXIS_MODES.has(String(raw.starAxisMode))) out.starAxisMode = String(raw.starAxisMode);
+  if (typeof raw.starMirror === "boolean") out.starMirror = raw.starMirror;
+  if (raw.starChainDir === "sharps" || raw.starChainDir === "flats") out.starChainDir = raw.starChainDir;
+  if (VALID_STAR_LABEL_MODES.has(raw.starLabelMode)) out.starLabelMode = raw.starLabelMode;
   if (VALID_HAND_MODES.has(raw.handMode)) out.handMode = raw.handMode;
   if (VALID_HANDS.has(raw.hand)) out.hand = raw.hand;
   if (raw.lhBaseOct === 36 || raw.lhBaseOct === 48) out.lhBaseOct = raw.lhBaseOct;

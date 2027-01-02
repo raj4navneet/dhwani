@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Dhwani — Interactive Piano &amp; Music Studio</title>
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
-  <link rel="stylesheet" href="./css/styles.css?v=152" />
+  <link rel="stylesheet" href="./css/styles.css?v=153" />
 </head>
 <body>
   <!-- Gemini Nano Banana 3–inspired Moving Fluid Chromatic-Aberration Background -->
@@ -246,10 +246,37 @@
               <div id="tonnetzCaption" class="tonnetz-caption">▷ Major · ◁ Minor • Drag cylinder to spin</div>
             </div>
           </div>
+
+          <!-- INTERACTIVE SECRET PATTERN OF MUSIC SIX-POINTED CHROMATIC STAR (PUERTA CARREÑO) -->
+          <div id="vizPanelStar" class="viz-panel star-sidebar-section">
+            <div class="viz-head">
+              <button id="btnCollapseStarView" type="button" class="viz-collapse-btn" aria-expanded="true" aria-controls="vizBodyStar" title="Minimize or expand Secret Pattern Star">
+                <svg class="viz-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+                <h2 class="card-title">Secret Pattern Star</h2>
+              </button>
+              <button id="btnStarExpandStage" type="button" class="btn-sm viz-pill-btn viz-hide-when-collapsed" title="Open Secret Pattern Star in full center stage above the piano">⤢ Stage</button>
+            </div>
+            <div id="vizBodyStar" class="viz-body">
+              <div class="viz-toolbar">
+                <select id="selStarMiniMode" class="viz-select" aria-label="Secret Pattern Star overlay mode" title="Switch Secret Pattern Star study layer">
+                  <option value="live">Live Scale</option>
+                  <option value="rays">12 Mother Rays</option>
+                  <option value="triads">4ths/5ths Triads</option>
+                  <option value="harmony">Harmony Zone</option>
+                  <option value="chained">Chained Scales</option>
+                </select>
+                <button id="btnStarMiniMirror" type="button" class="btn-sm viz-pill-btn" aria-pressed="false" title="Toggle vertical mirror symmetry axis (p → 2s₀ − p)">⇋ Mirror</button>
+              </div>
+              <div class="star-mini-stage">
+                <svg id="starMiniSvg" class="star-mini-svg" role="img" aria-label="Interactive Secret Pattern of Music six-pointed chromatic star"></svg>
+              </div>
+              <div id="starMiniCaption" class="tonnetz-caption">6-Pointed Chromatic Star • Click any hex to play</div>
+            </div>
+          </div>
           </div><!-- /.sidebar-rail-content -->
         </section>
 
-        <!-- COLUMN 2 (CENTER): UNIFIED CASCADE / STAFF NOTES / STEP CARDS + FLUSH ILLUMINATED KEYBOARD -->
+        <!-- COLUMN 2 (CENTER): UNIFIED CASCADE / STAFF NOTES / STEP CARDS / SECRET STAR + FLUSH ILLUMINATED KEYBOARD -->
         <section id="unifiedStage" class="card tutor-card unified-stage">
           <div class="card-head" style="margin-bottom:0;">
             <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
@@ -258,6 +285,7 @@
                 <button class="seg-btn active" data-nview="cascade">Cascade</button>
                 <button class="seg-btn" data-nview="staff">Staff Notes</button>
                 <button class="seg-btn" data-nview="steps">Step Cards</button>
+                <button class="seg-btn" data-nview="star" title="The Secret Pattern of Music — Six-Pointed Chromatic Star Lab (Puerta Carreño)">✦ Star</button>
               </div>
             </div>
             <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
@@ -293,6 +321,67 @@
 
             <!-- Compact Root-to-Root Ping-Pong Step Cards View -->
             <div id="stepRibbon" class="step-ribbon" style="display:none;" aria-label="Step Cards View"></div>
+
+            <!-- Full-Stage Secret Pattern of Music Six-Pointed Chromatic Star View -->
+            <div id="starStage" class="star-stage" style="display:none;" aria-label="Secret Pattern of Music Six-Pointed Chromatic Star View">
+              <div class="star-toolbar">
+                <div class="star-toolbar-group">
+                  <select id="selStarMode" class="viz-select star-ctrl-select" aria-label="Star study overlay mode" title="Choose mathematical layer from The Secret Pattern of Music paper">
+                    <option value="live">✦ Live Scale &amp; Notes</option>
+                    <option value="rays">✺ 12 Mother Sequences (Fig. 2)</option>
+                    <option value="triads">◈ 4ths &amp; 5ths Triads (Fig. 3)</option>
+                    <option value="harmony">⬡ Harmony Zone Chords (Fig. 4)</option>
+                    <option value="chained">↗ Chained Major Scales (Fig. 5)</option>
+                  </select>
+                  <select id="selStarAxis" class="viz-select star-ctrl-select" aria-label="Starting axis note s0" title="Starting note s₀ fixing the vertical symmetry axis of the star">
+                    <option value="root">Axis: Active Key</option>
+                    <option value="C">Axis: C / F♯ (Fig. 1–3)</option>
+                    <option value="Ab">Axis: G♯ / D (Fig. 4–5)</option>
+                    <option value="0">s₀ = C</option>
+                    <option value="1">s₀ = C♯ / D♭</option>
+                    <option value="2">s₀ = D</option>
+                    <option value="3">s₀ = D♯ / E♭</option>
+                    <option value="4">s₀ = E</option>
+                    <option value="5">s₀ = F</option>
+                    <option value="6">s₀ = F♯ / G♭</option>
+                    <option value="7">s₀ = G</option>
+                    <option value="8">s₀ = G♯ / A♭</option>
+                    <option value="9">s₀ = A</option>
+                    <option value="10">s₀ = A♯ / B♭</option>
+                    <option value="11">s₀ = B</option>
+                  </select>
+                  <select id="selStarLabel" class="viz-select star-ctrl-select" aria-label="Hexagon label style" title="Choose what each hexagon displays">
+                    <option value="notes">Notes</option>
+                    <option value="solfege">Solfège</option>
+                    <option value="sargam">Sargam</option>
+                    <option value="ring">Ring m</option>
+                    <option value="spiral">Spiral n</option>
+                  </select>
+                </div>
+                <div class="star-toolbar-group">
+                  <label class="star-rings-ctrl" title="Number of 12m-cell star rings (1–12)">
+                    <span>Rings</span>
+                    <input id="rngStarRings" type="range" min="1" max="12" value="6" />
+                    <strong id="starRingsVal">6</strong>
+                  </label>
+                  <button id="btnStarMirror" type="button" class="btn-sm viz-pill-btn" aria-pressed="false" title="Show vertical mirror axis &amp; reflect live notes (p → 2s₀ − p)">⇋ Mirror</button>
+                  <button id="btnStarChainDir" type="button" class="btn-sm viz-pill-btn" style="display:none;" title="Switch Chained Scales direction between Order of Sharps (+5th) and Order of Flats (+4th)">♯ Sharps</button>
+                  <button id="btnStarPlay" type="button" class="btn-sm btn-emerald" title="Audition the active Star pattern (Mother Sequence ray, Triad rays, Harmony Zone chords, or Chained Scales)">▶ Play</button>
+                  <button id="btnStarZoomReset" type="button" class="btn-sm" title="Reset star pan &amp; zoom to fit">1:1</button>
+                </div>
+              </div>
+              <div id="starCanvasWrap" class="star-canvas-wrap" title="Click any hexagon to play · Scroll to zoom · Drag to pan">
+                <svg id="starSvg" class="star-svg" role="img" aria-label="Interactive Secret Pattern of Music six-pointed chromatic star"></svg>
+              </div>
+              <div class="star-footer">
+                <div id="starLegend" class="star-legend"></div>
+                <div class="star-credit">
+                  <span>Star of the Secret Pattern · Á. Puerta Carreño</span>
+                  <a href="https://doi.org/10.5281/zenodo.24096984" target="_blank" rel="noopener noreferrer">DOI ↗</a>
+                  <a href="https://thesecretpatternofmusic.com/research-lab-beta/" target="_blank" rel="noopener noreferrer">Research Lab ↗</a>
+                </div>
+              </div>
+            </div>
 
             <!-- Flush 1:1 Aligned Keylight-Style Optical Cascade + Illuminated Keyboard -->
             <div class="unified-highway-scroll">
@@ -996,6 +1085,6 @@
 
   <div id="badgeUnlockBanner" class="badge-unlock-banner" role="status" aria-live="polite"></div>
   <div id="toast" class="toast"></div>
-  <script type="module" src="./js/main.js?v=155"></script>
+  <script type="module" src="./js/main.js?v=156"></script>
 </body>
 </html>

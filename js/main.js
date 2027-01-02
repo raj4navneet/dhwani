@@ -47,7 +47,10 @@ import {
   TONNETZ_STEP_ANGLE_RAD
 } from "./tonnetz.js";
 import {
-  initTutorCallbacks, detectLiveChord, detectChordMatch, detectScaleMatch, getCurrentItemDisplayName,
+  renderSecretStar, syncSecretStarPlaying, getMotherRayCells, starCellToMidi, MOTHER_SEQUENCES
+} from "./secret-star.js";
+import {
+  initTutorCallbacks, setStarStageRenderHook, detectLiveChord, detectChordMatch, detectScaleMatch, getCurrentItemDisplayName,
   buildTutorSteps, resetTutorRun, renderTutorStage, renderStaffStage, syncStaffPlayingHighlight, syncStepRibbonPlayingState, updateTheoryHud,
   renderTutorHeaderStats, applyKeyFingersAndTarget,
   evaluateTutorInput, notifyTutorNoteOff, notifyTutorSustainRelease, completeTutorRun, toggleMetronome, playDemo,
@@ -135,6 +138,7 @@ const VIZ_COLLAPSE_STORAGE_KEY = "dhwani_viz_collapse_v1";
 const COLLAPSIBLE_PANELS = {
   circle:        { panelId: "vizPanelCircle",     btnId: "btnCollapseCircleView" },
   tonnetz:       { panelId: "vizPanelTonnetz",    btnId: "btnCollapseTonnetzView" },
+  star:          { panelId: "vizPanelStar",       btnId: "btnCollapseStarView" },
   infoOverview:  { panelId: "infoPanelOverview",  btnId: "btnCollapseInfoOverview" },
   infoWiki:      { panelId: "infoPanelWiki",      btnId: "btnCollapseInfoWiki" },
   infoTechnique: { panelId: "infoPanelTechnique", btnId: "btnCollapseInfoTechnique" },
@@ -144,6 +148,7 @@ const COLLAPSIBLE_PANELS = {
 let vizCollapseState = {
   circle: false,
   tonnetz: false,
+  star: false,
   infoOverview: false,
   infoWiki: false,
   infoTechnique: false,
@@ -159,6 +164,7 @@ function applyVizPanelCollapse(which, collapsed, { persist = true } = {}) {
   const btn = document.getElementById(cfg.btnId);
   if (panel) panel.classList.toggle("is-collapsed", Boolean(collapsed));
   if (btn) btn.setAttribute("aria-expanded", collapsed ? "false" : "true");
+  if (which === "star" && !collapsed) requestAnimationFrame(() => renderSecretStarViews());
   if (persist) {
     try { localStorage.setItem(VIZ_COLLAPSE_STORAGE_KEY, JSON.stringify(vizCollapseState)); } catch {}
   }
@@ -185,7 +191,7 @@ function applyLeftSidebarCollapsed(collapsed, { persist = true, rerenderStage = 
   document.getElementById("practiceLayout")?.classList.toggle("circle-collapsed", state.circleCollapsed);
   document.getElementById("btnCollapseLeftSidebar")?.setAttribute("aria-expanded", state.circleCollapsed ? "false" : "true");
   if (persist) scheduleSaveSessionState();
-  if (rerenderStage) requestAnimationFrame(() => renderTutorStage());
+  if (rerenderStage) requestAnimationFrame(() => { renderTutorStage(); renderSecretStarViews(); });
 }
 
 function applyRightSidebarCollapsed(collapsed, { persist = true, rerenderStage = true } = {}) {
@@ -269,6 +275,12 @@ function restoreSessionState() {
     if (typeof saved.root === "number") state.root = saved.root;
     if (saved.practiceMode) state.practiceMode = saved.practiceMode;
     if (saved.notationView) state.notationView = saved.notationView;
+    if (saved.starMode) state.starMode = saved.starMode;
+    if (typeof saved.starRings === "number") state.starRings = saved.starRings;
+    if (saved.starAxisMode) state.starAxisMode = saved.starAxisMode;
+    if (typeof saved.starMirror === "boolean") state.starMirror = saved.starMirror;
+    if (saved.starChainDir) state.starChainDir = saved.starChainDir;
+    if (saved.starLabelMode) state.starLabelMode = saved.starLabelMode;
     if (saved.handMode) state.handMode = saved.handMode;
     if (saved.hand) state.hand = saved.hand;
     if (saved.lhBaseOct) state.lhBaseOct = saved.lhBaseOct;
@@ -1141,6 +1153,7 @@ function renderPlayingState() {
   setFluidBgActiveNotes(state.playingMidiNotes.size);
   renderCircle();
   renderTonnetz();
+  syncSecretStarLive();
   updateTheoryHud();
   if (state.notationView === "staff") {
     // During active Song Demo/Loop, update active printed noteheads in-place (0.05ms, zero SVG rebuild);
@@ -1153,6 +1166,282 @@ function renderPlayingState() {
   } else if (state.notationView === "steps") {
     syncStepRibbonPlayingState();
   }
+}
+
+/* ================= SECRET PATTERN OF MUSIC — SIX-POINTED STAR CONTROLLER ================= */
+let starViewZoom = 1;
+let starViewPanX = 0;
+let starViewPanY = 0;
+let starAuditionTimers = [];
+let starLastRenderResult = null;
+
+function resolveStarAxisS0() {
+  if (state.starAxisMode === "C") return 0;
+  if (state.starAxisMode === "Ab") return 8; // G#/D axis (Paper Figs. 4–5)
+  if (state.starAxisMode === "root") return ((state.root % 12) + 12) % 12;
+  const parsed = parseInt(state.starAxisMode, 10);
+  return Number.isInteger(parsed) && parsed >= 0 && parsed <= 11 ? parsed : ((state.root % 12) + 12) % 12;
+}
+
+function syncStarControlsUI() {
+  const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = String(v); };
+  setVal("selStarMode", state.starMode);
+  setVal("selStarMiniMode", state.starMode);
+  setVal("selStarAxis", state.starAxisMode);
+  setVal("selStarLabel", state.starLabelMode);
+  setVal("rngStarRings", state.starRings);
+  const rv = document.getElementById("starRingsVal");
+  if (rv) rv.textContent = String(state.starRings);
+
+  const mir = Boolean(state.starMirror);
+  for (const id of ["btnStarMirror", "btnStarMiniMirror"]) {
+    const b = document.getElementById(id);
+    if (b) {
+      b.classList.toggle("active", mir);
+      b.setAttribute("aria-pressed", mir ? "true" : "false");
+    }
+  }
+  const chainBtn = document.getElementById("btnStarChainDir");
+  if (chainBtn) {
+    chainBtn.style.display = state.starMode === "chained" ? "" : "none";
+    chainBtn.textContent = state.starChainDir === "flats" ? "♭ Flats" : "♯ Sharps";
+  }
+}
+
+function stopStarAudition() {
+  starAuditionTimers.forEach(t => clearTimeout(t));
+  starAuditionTimers = [];
+  const btn = document.getElementById("btnStarPlay");
+  if (btn) btn.textContent = "▶ Play";
+}
+
+function auditionStarCell(cell, midi) {
+  if (!Number.isFinite(midi)) return;
+  const noteName = `${NOTE_SHARP[cell.pc]}${Math.floor(midi / 12) - 1}`;
+  triggerTimedNote(midi, 480, 0.78, true);
+  if (state.starMode === "rays" && cell.ray >= 0) {
+    state.starSelectedRay = cell.ray;
+    const seq = MOTHER_SEQUENCES[cell.ray];
+    renderSecretStarViews();
+    if (seq) showToast(`Ray ${seq.ray}: ${seq.name} (${seq.stepLabel} st/ring) — ${noteName}`);
+  }
+}
+
+function playStarAudition() {
+  if (starAuditionTimers.length > 0) {
+    stopStarAudition();
+    return;
+  }
+  const btn = document.getElementById("btnStarPlay");
+  const res = starLastRenderResult;
+  if (!res || !res.star) return;
+
+  const scheduleNotes = (seqSteps, stepMs = 240) => {
+    if (btn) btn.textContent = "■ Stop";
+    seqSteps.forEach((group, idx) => {
+      const midis = Array.isArray(group) ? group : [group];
+      const t = setTimeout(() => {
+        midis.forEach(m => triggerTimedNote(m, Math.max(240, stepMs * 1.15), 0.76, true));
+      }, idx * stepMs);
+      starAuditionTimers.push(t);
+    });
+    starAuditionTimers.push(setTimeout(() => stopStarAudition(), seqSteps.length * stepMs + 360));
+  };
+
+  if (state.starMode === "rays") {
+    const ray = state.starSelectedRay >= 0 ? state.starSelectedRay : 7; // Default to Fifths ray
+    const cells = getMotherRayCells(res.star, ray);
+    const seq = MOTHER_SEQUENCES[ray];
+    if (cells.length) {
+      showToast(`Playing Mother Sequence Ray ${ray}: ${seq?.name || ""}`);
+      scheduleNotes(cells.map(c => starCellToMidi(c)), 260);
+    }
+  } else if (state.starMode === "triads" && res.triadPairs?.length) {
+    const majors = res.triadPairs.filter(t => t.quality === "major").slice(0, 6);
+    const minors = res.triadPairs.filter(t => t.quality === "minor").slice(0, 6);
+    const ordered = [...majors, ...minors];
+    showToast("Playing Major Triads (5ths ray) → Minor Mirror Triads (4ths ray)");
+    scheduleNotes(ordered.map(t => t.cells.map(c => 48 + c.pc)), 460);
+  } else if (state.starMode === "harmony" && res.harmonyShapes?.length) {
+    showToast("Playing Harmony Zone Shapes: Major Elbow · Minor Elbow · Dim7 · Aug");
+    scheduleNotes(res.harmonyShapes.map(sh => sh.cells.map((c, idx) => 48 + c.pc + (idx >= 2 ? 12 : 0))), 560);
+  } else if (state.starMode === "chained" && res.chainedScales?.length) {
+    const steps = [];
+    for (const sc of res.chainedScales) {
+      const baseOct = 48;
+      let prev = baseOct + sc.cells[0].pc;
+      sc.cells.forEach((c, idx) => {
+        let m = baseOct + c.pc;
+        while (idx > 0 && m <= prev) m += 12;
+        prev = m;
+        steps.push([m]);
+      });
+    }
+    showToast(`Playing ${res.chainedScales.length} Chained Major Scales (${state.starChainDir === "flats" ? "Order of Flats" : "Order of Sharps"})`);
+    scheduleNotes(steps, 190);
+  } else {
+    // Live Scale & Notes mode: play active scale ascending from current root
+    const pcs = getActiveRelPcs();
+    const notes = [...pcs.map(p => 60 + ((state.root + p) % 12)), 72 + (state.root % 12)].sort((a, b) => a - b);
+    scheduleNotes(notes.map(m => [m]), 210);
+  }
+}
+
+function updateStarLegend(res) {
+  const legendEl = document.getElementById("starLegend");
+  const miniCap = document.getElementById("starMiniCaption");
+  const s0 = resolveStarAxisS0();
+  const useFlats = [1, 3, 5, 8, 10].includes(state.root);
+  const names = useFlats ? NOTE_FLAT : NOTE_SHARP;
+  const axisLabel = `${names[s0]} / ${names[(s0 + 6) % 12]}`;
+
+  if (miniCap) {
+    const modeShort = {
+      live: `Axis ${axisLabel} • Click hex to play`,
+      rays: `12 Mother Rays • Gold=Tips · Blue=Joints`,
+      triads: `Gold=Majors (5ths) · Blue=Minors (4ths)`,
+      harmony: `Harmony Zone (r=4..5) • Fixed Chord Shapes`,
+      chained: `Chained 8-Cell Scales • Shared Tetrachords`
+    }[state.starMode] || "6-Pointed Chromatic Star";
+    miniCap.textContent = modeShort;
+  }
+
+  if (!legendEl) return;
+  const chip = (color, text) => `<span class="star-legend-item"><span class="star-legend-swatch" style="background:${color}"></span>${escapeHtml(text)}</span>`;
+
+  if (state.starMode === "rays") {
+    legendEl.innerHTML = chip("#fbbf24", "Odd Rays → Star Tips (+1,+3,+5,+7,+9,+11)")
+      + chip("#38bdf8", "Even Rays → Inner Joints (0,+2,+4,+6,+8,+10)")
+      + chip("#94a3b8", `Axis ${axisLabel} · Click any ray to play`);
+  } else if (state.starMode === "triads") {
+    legendEl.innerHTML = chip("#fbbf24", "Major Triads across 5ths Ray (Sharps)")
+      + chip("#38bdf8", "Minor Triads across 4ths Ray (Flats)")
+      + chip("#c084fc", `Mirror Axis ${axisLabel}`);
+  } else if (state.starMode === "harmony") {
+    legendEl.innerHTML = chip("#38bdf8", "Major Elbow")
+      + chip("#fb7185", "Minor Reversed Elbow")
+      + chip("#c084fc", "Dim7 Line")
+      + chip("#34d399", "Aug Line");
+  } else if (state.starMode === "chained") {
+    const scales = res?.chainedScales || [];
+    legendEl.innerHTML = scales.map(sc => chip(sc.color.solid, `${names[sc.rootPc]} Major`)).join("")
+      + chip("#ffffff", "Half-colored = 4-note shared tetrachord");
+  } else {
+    legendEl.innerHTML = chip(state.rootColor || "#ff5a36", `Root (${names[state.root]})`)
+      + chip(state.scaleColor || "#2ed573", "Active Scale / Chord")
+      + chip("#ffffff", "Next Target")
+      + (state.starMirror ? chip("#c084fc", `Mirror (2s₀−p around ${axisLabel})`) : "");
+  }
+}
+
+function renderSecretStarViews() {
+  const s0 = resolveStarAxisS0();
+  const useFlats = [1, 3, 5, 8, 10].includes(state.root);
+  const scalePcs = getActiveRelPcs();
+  const curStep = state.tutorSteps[state.tutorIdx];
+  const targetMidis = new Set(curStep && Array.isArray(curStep.notes) ? curStep.notes : []);
+
+  const commonOpts = {
+    s0,
+    mode: state.starMode,
+    root: state.root,
+    scalePcs,
+    playingMidis: state.playingMidiNotes,
+    targetMidis,
+    mirror: Boolean(state.starMirror),
+    chainDir: state.starChainDir,
+    labelMode: state.starLabelMode,
+    useFlats,
+    keyTheme: state.keyTheme,
+    selectedRay: state.starSelectedRay,
+    onCellClick: auditionStarCell,
+    onRayClick: ray => {
+      state.starSelectedRay = ray;
+      renderSecretStarViews();
+      stopStarAudition();
+      playStarAudition();
+    }
+  };
+
+  // 1. Full-stage Star Lab SVG (when active)
+  const fullSvg = document.getElementById("starSvg");
+  let fullResult = null;
+  if (fullSvg && state.notationView === "star") {
+    fullResult = renderSecretStar(fullSvg, {
+      ...commonOpts,
+      rings: state.starRings,
+      compact: false,
+      zoom: starViewZoom,
+      panX: starViewPanX,
+      panY: starViewPanY
+    });
+  }
+
+  // 2. Left Sidebar Compact Star SVG (when sidebar and panel are expanded)
+  const miniSvg = document.getElementById("starMiniSvg");
+  let miniResult = null;
+  if (miniSvg && !state.circleCollapsed && !vizCollapseState.star) {
+    miniResult = renderSecretStar(miniSvg, {
+      ...commonOpts,
+      rings: Math.min(4, Math.max(2, state.starRings)),
+      compact: true,
+      zoom: 1,
+      panX: 0,
+      panY: 0
+    });
+  }
+
+  starLastRenderResult = fullResult || miniResult;
+  updateStarLegend(starLastRenderResult);
+}
+
+function syncSecretStarLive() {
+  const fullSvg = document.getElementById("starSvg");
+  if (fullSvg && state.notationView === "star") {
+    syncSecretStarPlaying(fullSvg, state.playingMidiNotes, { mirror: Boolean(state.starMirror) });
+  }
+  const miniSvg = document.getElementById("starMiniSvg");
+  if (miniSvg && !state.circleCollapsed && !vizCollapseState.star) {
+    syncSecretStarPlaying(miniSvg, state.playingMidiNotes, { mirror: Boolean(state.starMirror) });
+  }
+}
+
+function initStarZoomPan() {
+  const wrap = document.getElementById("starCanvasWrap");
+  if (!wrap) return;
+  let dragging = false;
+  let lastX = 0;
+  let lastY = 0;
+
+  wrap.addEventListener("wheel", e => {
+    e.preventDefault();
+    const factor = e.deltaY < 0 ? 1.12 : 0.89;
+    starViewZoom = Math.max(0.6, Math.min(3.6, starViewZoom * factor));
+    renderSecretStarViews();
+  }, { passive: false });
+
+  wrap.addEventListener("pointerdown", e => {
+    if (e.target.closest?.(".star-cell, .star-ray-label")) return;
+    dragging = true;
+    lastX = e.clientX;
+    lastY = e.clientY;
+    wrap.classList.add("is-panning");
+    wrap.setPointerCapture?.(e.pointerId);
+  });
+  wrap.addEventListener("pointermove", e => {
+    if (!dragging) return;
+    starViewPanX += (e.clientX - lastX) * 0.65;
+    starViewPanY += (e.clientY - lastY) * 0.65;
+    lastX = e.clientX;
+    lastY = e.clientY;
+    renderSecretStarViews();
+  });
+  const endDrag = () => {
+    dragging = false;
+    wrap.classList.remove("is-panning");
+  };
+  wrap.addEventListener("pointerup", endDrag);
+  wrap.addEventListener("pointercancel", endDrag);
 }
 
 /* ================= BROWSE & PROGRESS VIEWS ================= */
@@ -2640,6 +2929,7 @@ function applyPaletteById(id, { syncHw = true, switchToScaleTheme = false, toast
   buildPianoDOM();
   renderCircle();
   renderTonnetz();
+  renderSecretStarViews();
   renderTutorStage();
 
   if (syncHw && document.getElementById("chkAutoSync")?.checked) {
@@ -2783,6 +3073,7 @@ function selectUiTheme(themeId, { persist = true, toast = false } = {}) {
     refreshCascadeTheme();
   renderCircle();
   renderTonnetz();
+  renderSecretStarViews();
   if (toast) showToast(`Theme: ${applied.name}`);
 }
 
@@ -2904,10 +3195,11 @@ function applyTheoryContext(drillId) {
 }
 
 function setNotationView(nview) {
-  state.notationView = (nview === "staff" || nview === "steps") ? nview : "cascade";
+  state.notationView = (nview === "staff" || nview === "steps" || nview === "star") ? nview : "cascade";
   document.querySelectorAll("#viewModeSeg .seg-btn").forEach(x =>
     x.classList.toggle("active", x.dataset.nview === state.notationView)
   );
+  if (state.notationView === "star") syncStarControlsUI();
   renderTutorStage();
   scheduleSaveSessionState();
 }
@@ -2946,6 +3238,7 @@ function renderAll(triggerHw = false, debounceMs = 40) {
   buildPianoDOM();
   renderCircle();
   renderTonnetz();
+  renderSecretStarViews();
   renderLearnBadgePill();
   scheduleSaveSessionState();
   if (triggerHw && document.getElementById("chkAutoSync")?.checked) {
@@ -3027,11 +3320,71 @@ function wireEvents() {
     document.querySelectorAll("#keyThemeSeg .seg-btn").forEach(x => x.classList.toggle("active", x.dataset.ktheme === state.keyTheme));
     buildPianoDOM();
     renderCircle();
-  renderTonnetz();
+    renderTonnetz();
+    renderSecretStarViews();
     renderTutorStage();
     scheduleSaveSessionState();
     if (document.getElementById("chkAutoSync")?.checked) scheduleHardwareSync(false, 40);
   }));
+
+  // Secret Pattern of Music — Six-Pointed Chromatic Star controls (Full Stage + Left Sidebar)
+  const applyStarMode = mode => {
+    stopStarAudition();
+    state.starMode = mode || "live";
+    // Auto-select the paper's canonical axis if user has not picked a manual numeric s0
+    if ((state.starMode === "harmony" || state.starMode === "chained") && state.starAxisMode === "C") {
+      state.starAxisMode = "Ab";
+    }
+    starViewZoom = 1;
+    starViewPanX = 0;
+    starViewPanY = 0;
+    syncStarControlsUI();
+    renderSecretStarViews();
+    scheduleSaveSessionState();
+  };
+  document.getElementById("selStarMode")?.addEventListener("change", e => applyStarMode(e.target.value));
+  document.getElementById("selStarMiniMode")?.addEventListener("change", e => applyStarMode(e.target.value));
+  document.getElementById("selStarAxis")?.addEventListener("change", e => {
+    state.starAxisMode = e.target.value || "root";
+    renderSecretStarViews();
+    scheduleSaveSessionState();
+  });
+  document.getElementById("selStarLabel")?.addEventListener("change", e => {
+    state.starLabelMode = e.target.value || "notes";
+    renderSecretStarViews();
+    scheduleSaveSessionState();
+  });
+  document.getElementById("rngStarRings")?.addEventListener("input", e => {
+    state.starRings = Math.max(1, Math.min(12, parseInt(e.target.value, 10) || 6));
+    const rv = document.getElementById("starRingsVal");
+    if (rv) rv.textContent = String(state.starRings);
+    renderSecretStarViews();
+    scheduleSaveSessionState();
+  });
+  const toggleStarMirror = () => {
+    state.starMirror = !state.starMirror;
+    syncStarControlsUI();
+    renderSecretStarViews();
+    scheduleSaveSessionState();
+  };
+  document.getElementById("btnStarMirror")?.addEventListener("click", toggleStarMirror);
+  document.getElementById("btnStarMiniMirror")?.addEventListener("click", toggleStarMirror);
+  document.getElementById("btnStarChainDir")?.addEventListener("click", () => {
+    state.starChainDir = state.starChainDir === "flats" ? "sharps" : "flats";
+    syncStarControlsUI();
+    renderSecretStarViews();
+    scheduleSaveSessionState();
+  });
+  document.getElementById("btnStarPlay")?.addEventListener("click", playStarAudition);
+  document.getElementById("btnStarZoomReset")?.addEventListener("click", () => {
+    starViewZoom = 1;
+    starViewPanX = 0;
+    starViewPanY = 0;
+    renderSecretStarViews();
+  });
+  document.getElementById("btnStarExpandStage")?.addEventListener("click", () => {
+    setNotationView(state.notationView === "star" ? "cascade" : "star");
+  });
 
   document.getElementById("btnCollapseLeftSidebar")?.addEventListener("click", () => {
     applyLeftSidebarCollapsed(true);
@@ -3692,11 +4045,12 @@ async function boot() {
       });
     }
   });
+  setStarStageRenderHook(renderSecretStarViews);
   initTutorCallbacks({
     onTriggerTimedNote: triggerTimedNote,
     onScheduleDemoNote: scheduleDemoNote,
     onStopDemoNotes: clearDemoVisualNotes,
-    onVisualRefresh: () => { renderCircle(); renderTonnetz(); },
+    onVisualRefresh: () => { renderCircle(); renderTonnetz(); renderSecretStarViews(); },
     onProgressUpdated: () => { renderProgressView(); renderLibrary(); renderLearnBadgePill(); },
     onBadgeUnlocked: payload => {
       showBadgeUnlockBanner(payload);
@@ -3713,6 +4067,7 @@ async function boot() {
 
   populateSelectors();
   wireEvents();
+  initStarZoomPan();
 
   // Initialize Chromatic Particle-Sheet Background & Saved UI Theme
   initFluidBackground();
@@ -3736,6 +4091,7 @@ async function boot() {
   loadDawMidiPreference();
   loadBridgePreferences();
   restoreSessionState();
+  syncStarControlsUI();
   if (state.practiceMode === "song") {
     const activePiece = getPieceMeta(state.pieceId);
     if (activePiece && (!Array.isArray(activePiece.events) || activePiece.events.length === 0) && activePiece.scoreUrl) {

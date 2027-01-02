@@ -4203,3 +4203,187 @@ html[data-color-mode="light"] .help-banner-dot {
   cursor: pointer !important;
 }
 
+/* ================= SECRET PATTERN OF MUSIC — SIX-POINTED CHROMATIC STAR VIEW ================= */
+.star-sidebar-section {
+  margin-top: 10px;
+}
+.star-mini-stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 11px;
+  border: 1px solid var(--border);
+  background: radial-gradient(circle at 50% 48%, rgba(251, 191, 36, 0.06) 0%, rgba(10, 14, 24, 0.45) 75%);
+  padding: 4px;
+  overflow: hidden;
+  min-height: 210px;
+}
+html[data-color-mode="light"] .star-mini-stage {
+  background: radial-gradient(circle at 50% 48%, rgba(217, 119, 6, 0.07) 0%, rgba(244, 237, 224, 0.72) 78%);
+}
+.star-mini-svg {
+  width: 100%;
+  height: 214px;
+  display: block;
+}
+
+.star-stage {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-height: 300px;
+  gap: 8px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: radial-gradient(ellipse at 50% 48%, rgba(251, 191, 36, 0.055) 0%, rgba(10, 13, 22, 0.62) 72%);
+  padding: 8px 10px;
+  overflow: hidden;
+}
+html[data-color-mode="light"] .star-stage {
+  background: radial-gradient(ellipse at 50% 48%, rgba(217, 119, 6, 0.06) 0%, rgba(247, 241, 230, 0.85) 74%);
+}
+
+.star-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.star-toolbar-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.star-ctrl-select {
+  height: 28px;
+  font-size: 0.72rem;
+  padding: 0 24px 0 9px;
+  max-width: none !important;
+  width: auto !important;
+}
+#selStarMiniMode {
+  max-width: 146px !important;
+  width: auto !important;
+}
+.star-rings-ctrl {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-2);
+  font-size: 0.70rem;
+  color: var(--muted);
+}
+.star-rings-ctrl input[type="range"] {
+  width: 64px;
+  accent-color: var(--amber);
+  cursor: pointer;
+}
+.star-rings-ctrl strong {
+  font-family: var(--mono);
+  color: var(--ivory);
+  min-width: 16px;
+  text-align: right;
+}
+
+.star-canvas-wrap {
+  flex: 1 1 0;
+  min-height: 180px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  cursor: grab;
+  user-select: none;
+  border-radius: 10px;
+}
+.star-canvas-wrap.is-panning {
+  cursor: grabbing;
+}
+.star-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.star-cell {
+  cursor: pointer;
+}
+.star-cell .star-hex {
+  transition: fill 0.1s ease, stroke 0.1s ease, stroke-width 0.1s ease;
+}
+.star-cell:hover .star-hex {
+  stroke: var(--ivory);
+  stroke-width: 2.1;
+}
+.star-cell.is-pressed .star-hex {
+  filter: drop-shadow(0 0 6px rgba(255, 255, 255, 0.55));
+}
+.star-cell .star-lbl {
+  font-family: var(--mono);
+  pointer-events: none;
+  user-select: none;
+}
+.star-ray-label:hover text {
+  text-decoration: underline;
+}
+
+.star-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-top: 4px;
+  border-top: 1px solid var(--border);
+  font-size: 0.70rem;
+  color: var(--muted);
+}
+.star-legend {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.star-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  font-size: 0.68rem;
+  color: var(--text);
+}
+.star-legend-swatch {
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+  display: inline-block;
+  flex-shrink: 0;
+}
+.star-credit {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.68rem;
+  color: var(--muted);
+}
+.star-credit a {
+  color: var(--cyan);
+  text-decoration: none;
+  font-weight: 700;
+}
+.star-credit a:hover {
+  text-decoration: underline;
+}
+html[data-color-mode="light"] .star-credit a {
+  color: #0369a1;
+}
+
+

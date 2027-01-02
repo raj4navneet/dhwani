@@ -600,29 +600,44 @@ export function updateTheoryHud(liveMidi = null) {
   `;
 }
 
+let starStageRenderHook = null;
+export function setStarStageRenderHook(fn) {
+  starStageRenderHook = typeof fn === "function" ? fn : null;
+}
+
 export function renderTutorStage() {
   const cascadeEl = document.getElementById("cascadeStage");
   const staffEl = document.getElementById("staffStage");
   const ribbonEl = document.getElementById("stepRibbon");
+  const starEl = document.getElementById("starStage");
   if (!cascadeEl || !ribbonEl) return;
   const stageWrap = cascadeEl.closest(".stage-wrap");
-  const isCascade = state.notationView !== "staff" && state.notationView !== "steps";
+  const isCascade = state.notationView !== "staff" && state.notationView !== "steps" && state.notationView !== "star";
   if (stageWrap) stageWrap.classList.toggle("is-cascade-active", isCascade);
 
   if (state.notationView === "staff" && staffEl) {
     cascadeEl.style.display = "none";
     ribbonEl.style.display = "none";
+    if (starEl) starEl.style.display = "none";
     staffEl.style.display = "flex";
     renderStaffStage();
   } else if (state.notationView === "steps") {
     cascadeEl.style.display = "none";
     if (staffEl) staffEl.style.display = "none";
+    if (starEl) starEl.style.display = "none";
     ribbonEl.style.display = "flex";
     renderStepRibbon(ribbonEl);
+  } else if (state.notationView === "star" && starEl) {
+    cascadeEl.style.display = "none";
+    if (staffEl) staffEl.style.display = "none";
+    ribbonEl.style.display = "none";
+    starEl.style.display = "flex";
+    if (starStageRenderHook) starStageRenderHook();
   } else {
     cascadeEl.style.display = "block";
     if (staffEl) staffEl.style.display = "none";
     ribbonEl.style.display = "none";
+    if (starEl) starEl.style.display = "none";
     renderCascadeStage(cascadeEl);
   }
   updateTheoryHud();
