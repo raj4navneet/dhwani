@@ -97,6 +97,9 @@ export const state = {
   libType: "scale",        // "scale" | "chord" | "arpeggio" | "song" | "theory"
   libCat: "All",
   libQuery: "",
+  libLevel: "All",         // "All" | "Beginner" | "Intermediate" | "Advanced" | "Virtuoso"
+  libSource: "All",        // "All" | "ROLI Classics" | "Mutopia" | "OpenScore" | "MuseScore PD" | "My Imports"
+  libFits49: false,        // Filter songs to 49-key playable range (C2–C6, MIDI 36–84)
   // Hardware
   midiAccess: null,
   midiIn: null,
@@ -127,6 +130,42 @@ export const getChordMeta = id => library.chords.find(c => c.id === id) || libra
 export const getArpMeta   = id => library.arpeggios.find(a => a.id === id) || library.arpeggios[0];
 export const getPieceMeta = id => library.pieces.find(p => p.id === id) || library.pieces[0];
 export const getTheoryDrillMeta = id => library.theoryDrills.find(t => t.id === id) || library.theoryDrills[0];
+
+const scoreCache = new Map();
+const scoreInflight = new Map();
+
+/**
+ * Lazy-load a piece's note events from piece.scoreUrl once and cache them in memory.
+ * Inline pieces (e.g. the original 22 ROLI Learn Classics) and imported songs return immediately.
+ */
+export async function ensurePieceEventsLoaded(piece) {
+  if (!piece) return [];
+  if (Array.isArray(piece.events) && piece.events.length > 0) return piece.events;
+  if (scoreCache.has(piece.id)) {
+    piece.events = scoreCache.get(piece.id);
+    return piece.events;
+  }
+  if (!piece.scoreUrl) return [];
+  if (scoreInflight.has(piece.id)) return scoreInflight.get(piece.id);
+
+  const req = fetch(piece.scoreUrl)
+    .then(res => {
+      if (!res.ok) throw new Error(`HTTP ${res.status} loading score ${piece.id}`);
+      return res.json();
+    })
+    .then(payload => {
+      const ev = Array.isArray(payload) ? payload : (Array.isArray(payload?.events) ? payload.events : []);
+      scoreCache.set(piece.id, ev);
+      piece.events = ev;
+      return ev;
+    })
+    .finally(() => {
+      scoreInflight.delete(piece.id);
+    });
+
+  scoreInflight.set(piece.id, req);
+  return req;
+}
 
 export function getKeyboardBounds(keyCount = state.keyCount) {
   return keyCount === 49 ? { start: 36, count: 49 } : { start: 48, count: 24 };

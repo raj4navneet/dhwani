@@ -467,9 +467,9 @@ async function testV2Modules() {
   assert.equal(res.changed, true);
   det.noteOff(67);
 
-  // 3. Practice Pieces & Songs Catalog integrity
+  // 3. Practice Pieces & Songs Catalog integrity (inline + lazy-loaded data/scores/*.json)
   const pieces = JSON.parse(fs.readFileSync(path.join(ROOT, "data", "pieces.json"), "utf8"));
-  assert.ok(Array.isArray(pieces) && pieces.length >= 15, `Expected >=15 pieces, got ${pieces?.length}`);
+  assert.ok(Array.isArray(pieces) && pieces.length >= 100, `Expected >=100 pieces, got ${pieces?.length}`);
   let piecesWithHolds = 0;
   let piecesWithBothHands = 0;
   const seenPieceIds = new Set();
@@ -477,9 +477,16 @@ async function testV2Modules() {
     assert.ok(p.id && !seenPieceIds.has(p.id), `Duplicate or missing piece id: ${p.id}`);
     seenPieceIds.add(p.id);
     assert.ok(p.name && p.composer && p.group && p.level, `Missing metadata on piece ${p.id}`);
-    assert.ok(Array.isArray(p.events) && p.events.length >= 8, `Too few events on piece ${p.id}`);
+    let evList = p.events;
+    if (!Array.isArray(evList) && p.scoreUrl) {
+      const scorePath = path.join(ROOT, p.scoreUrl.replace(/^\.\//, ""));
+      assert.ok(fs.existsSync(scorePath), `Missing lazy score file: ${p.scoreUrl}`);
+      const payload = JSON.parse(fs.readFileSync(scorePath, "utf8"));
+      evList = Array.isArray(payload) ? payload : payload?.events;
+    }
+    assert.ok(Array.isArray(evList) && evList.length >= 8, `Too few events on piece ${p.id}`);
     let hasHold = false, hasLh = false, hasRh = false;
-    for (const ev of p.events) {
+    for (const ev of evList) {
       assert.ok(typeof ev.beat === "number" && ev.beat >= 0, `Invalid beat in ${p.id}`);
       assert.ok(typeof ev.dur === "number" && ev.dur > 0, `Invalid dur in ${p.id}`);
       assert.ok(Number.isInteger(ev.midi) && ev.midi >= 21 && ev.midi <= 108, `Invalid MIDI ${ev.midi} in ${p.id}`);
@@ -1285,7 +1292,164 @@ async function testV3Modules() {
   assert.equal(dOnlyCat.entries[0].name, "D Harmonic Minor");
   assert.equal(dOnlyCat.entries[0].keyLabel, "D");
 
-  console.log(`✓ Dhwani v3 module tests passed (${theoryDrills.length} theory drills, Grand Staff sheet-paper notation, 5 geometric badge types & per-key mastery tiers, 1:1 Cascade-Key geometry, Both-Hands L1/L2 x R1/R2 octave switching, Live Chord & Scale Auto-Switch detection, Session State Persistence, Keylight Optical Cascade, 3D Cylindrical Tonnetz + Isosceles/Compass, 12-Tone Pitch Class Circle Rotation Animation, Sargam + Solfège, Hydrangea Palettes & MIDI Port Persistence, Unified Hover Help Inspector, Step Cards Demo/Loop Live Sync, Pressed vs Target Key Colors)`);
+  // 17. Expanded Multi-Library Song Catalog (Mutopia, OpenScore CC0, MuseScore PD, ROLI Classics) & Zero-Dependency MIDI/MusicXML Importer (#149)
+  const { parseMidiToPiece, parseMusicXmlToPiece, computePieceMetrics } = await import("../js/score-importer.js");
+  const allPieces = JSON.parse(fs.readFileSync(path.join(ROOT, "data", "pieces.json"), "utf8"));
+  assert.ok(allPieces.length >= 100, `Expected >=100 pieces, got ${allPieces.length}`);
+  const srcCounts = {};
+  const seenIds = new Set();
+  const seenSourceUrls = new Set();
+  for (const p of allPieces) {
+    assert.ok(!seenIds.has(p.id), `Duplicate piece id: ${p.id}`);
+    seenIds.add(p.id);
+    assert.ok(p.source && p.license, `Piece ${p.id} must declare source and license`);
+    srcCounts[p.source] = (srcCounts[p.source] || 0) + 1;
+    if (p.scoreUrl) {
+      assert.ok(p.sourceUrl && /^https:\/\//.test(p.sourceUrl), `Open-library piece ${p.id} must have valid https sourceUrl`);
+      assert.ok(!seenSourceUrls.has(p.sourceUrl), `Duplicate sourceUrl: ${p.sourceUrl} (${p.id})`);
+      seenSourceUrls.add(p.sourceUrl);
+      assert.equal(p.events, undefined, `Lazy piece ${p.id} must keep raw events out of data/pieces.json`);
+      const sp = path.join(ROOT, p.scoreUrl.replace(/^\.\//, ""));
+      assert.ok(fs.existsSync(sp), `Score JSON missing: ${sp}`);
+      const sc = JSON.parse(fs.readFileSync(sp, "utf8"));
+      assert.ok(Array.isArray(sc.events) && sc.events.length >= 16, `Lazy piece ${p.id} must contain >=16 events`);
+      for (let i = 0; i < sc.events.length; i++) {
+        const ev = sc.events[i];
+        assert.ok(Number.isInteger(ev.f) && ev.f >= 1 && ev.f <= 5, `Invalid fingering ${ev.f} in ${p.id}`);
+        if (i > 0) assert.ok(ev.beat >= sc.events[i - 1].beat - 0.001, `Unsorted events in ${p.id}`);
+      }
+      const m = computePieceMetrics(sc.events, p.timeSig);
+      assert.equal(p.minMidi, m.minMidi, `minMidi mismatch on ${p.id}`);
+      assert.equal(p.maxMidi, m.maxMidi, `maxMidi mismatch on ${p.id}`);
+      assert.equal(p.fits49Key, m.fits49Key, `fits49Key mismatch on ${p.id}`);
+    }
+  }
+  assert.ok((srcCounts["ROLI Classics"] || 0) >= 22, "Must preserve all 22 original ROLI Classics inline pieces");
+  assert.ok((srcCounts["Mutopia"] || 0) >= 20, "Must include >=20 Mutopia Project pieces");
+  assert.ok((srcCounts["OpenScore"] || 0) >= 10, "Must include >=10 OpenScore CC0 pieces");
+  assert.ok((srcCounts["MuseScore PD"] || 0) >= 20, "Must include >=20 ASAP/MuseScore PD pieces");
+
+  // Confirm zero unreferenced orphan JSON files inside data/scores/
+  const refScoreFiles = new Set(allPieces.filter(p => p.scoreUrl).map(p => path.basename(p.scoreUrl)));
+  const diskScoreFiles = fs.readdirSync(path.join(ROOT, "data", "scores")).filter(f => f.endsWith(".json"));
+  const orphans = diskScoreFiles.filter(f => !refScoreFiles.has(f));
+  assert.equal(orphans.length, 0, `Unexpected orphan score files: ${orphans.join(", ")}`);
+
+  // Synthetic Format 1 multi-track Standard MIDI File (Tempo=120, 3/4, D Major, Track1=RH, Track2=LH)
+  const chunk = (id, data) => {
+    const b = new Uint8Array(8 + data.length);
+    for (let i = 0; i < 4; i++) b[i] = id.charCodeAt(i);
+    const len = data.length;
+    b[4] = (len >>> 24) & 255; b[5] = (len >>> 16) & 255; b[6] = (len >>> 8) & 255; b[7] = len & 255;
+    b.set(data, 8);
+    return b;
+  };
+  const mthd = chunk("MThd", [0, 1, 0, 3, 0x01, 0xe0]); // Format 1, 3 tracks, 480 TPQ
+  const tMeta = chunk("MTrk", [
+    0x00, 0xff, 0x51, 0x03, 0x07, 0xa1, 0x20, // 500000 us/q = 120 BPM
+    0x00, 0xff, 0x58, 0x04, 0x03, 0x02, 0x18, 0x08, // 3/4
+    0x00, 0xff, 0x59, 0x02, 0x02, 0x00, // 2 sharps major = D Major
+    0x00, 0xff, 0x2f, 0x00
+  ]);
+  const tRH = chunk("MTrk", [
+    0x00, 0xff, 0x03, 0x02, 0x52, 0x48, // "RH"
+    0x00, 0x90, 62, 90, 0x83, 0x60, 0x80, 62, 0, // D4 quarter (480 ticks)
+    0x00, 0x90, 66, 90, 0x83, 0x60, 0x80, 66, 0, // F#4 quarter
+    0x00, 0x90, 69, 90, 0x83, 0x60, 0x80, 69, 0, // A4 quarter
+    0x00, 0xff, 0x2f, 0x00
+  ]);
+  const tLH = chunk("MTrk", [
+    0x00, 0xff, 0x03, 0x02, 0x4c, 0x48, // "LH"
+    0x00, 0x91, 50, 80, 0x8b, 0x20, 0x81, 50, 0, // D3 dotted half (1440 ticks)
+    0x00, 0xff, 0x2f, 0x00
+  ]);
+  const totalLen = mthd.length + tMeta.length + tRH.length + tLH.length;
+  const smf = new Uint8Array(totalLen);
+  let off = 0;
+  for (const part of [mthd, tMeta, tRH, tLH]) { smf.set(part, off); off += part.length; }
+  const midiPiece = parseMidiToPiece(smf, { fileName: "synthetic_waltz.mid" });
+  assert.equal(midiPiece.bpm, 120);
+  assert.equal(midiPiece.timeSig, "3/4");
+  assert.equal(midiPiece.key, "D Major");
+  assert.equal(midiPiece.root, 2);
+  assert.equal(midiPiece.events.filter(e => e.hand === "rh").length, 3);
+  assert.equal(midiPiece.events.filter(e => e.hand === "lh").length, 1);
+  assert.equal(midiPiece.fits49Key, true);
+
+  // Synthetic 2-staff Grand Staff MusicXML (with Vocal decoy part to verify Piano selection + tie merge + fingering preservation)
+  const sampleXml = `<?xml version="1.0" encoding="UTF-8"?>
+<score-partwise version="3.1">
+  <work><work-title>Test Lieder Piece</work-title></work>
+  <identification><creator type="composer">Test Composer</creator></identification>
+  <part-list>
+    <score-part id="P1"><part-name>Voice</part-name></score-part>
+    <score-part id="P2"><part-name>Piano</part-name></score-part>
+  </part-list>
+  <part id="P1">
+    <measure number="1"><attributes><divisions>1</divisions></attributes><note><pitch><step>A</step><octave>5</octave></pitch><duration>4</duration></note></measure>
+  </part>
+  <part id="P2">
+    <measure number="1">
+      <attributes>
+        <divisions>2</divisions>
+        <key><fifths>1</fifths><mode>major</mode></key>
+        <time><beats>4</beats><beat-type>4</beat-type></time>
+      </attributes>
+      <direction><sound tempo="104"/></direction>
+      <note><pitch><step>G</step><octave>4</octave></pitch><duration>4</duration><tie type="start"/><staff>1</staff><notations><technical><fingering>3</fingering></technical></notations></note>
+      <note><chord/><pitch><step>B</step><octave>4</octave></pitch><duration>4</duration><staff>1</staff></note>
+      <note><pitch><step>G</step><octave>4</octave></pitch><duration>4</duration><tie type="stop"/><staff>1</staff></note>
+      <backup><duration>8</duration></backup>
+      <note><pitch><step>G</step><octave>3</octave></pitch><duration>8</duration><staff>2</staff></note>
+    </measure>
+  </part>
+</score-partwise>`;
+  const xmlPiece = await parseMusicXmlToPiece(sampleXml, { fileName: "test_lieder.musicxml" });
+  assert.equal(xmlPiece.name, "Test Lieder Piece");
+  assert.equal(xmlPiece.composer, "Test Composer");
+  assert.equal(xmlPiece.key, "G Major");
+  assert.equal(xmlPiece.bpm, 104);
+  assert.equal(xmlPiece.events.filter(e => e.hand === "rh").length, 2, "Tied G4 must merge into 1 sustained event alongside B4");
+  const g4Ev = xmlPiece.events.find(e => e.midi === 67 && e.hand === "rh");
+  assert.ok(g4Ev && g4Ev.dur === 4 && g4Ev.f === 3, "Tied G4 must sum duration to 4 beats and keep explicit fingering 3");
+  assert.equal(xmlPiece.events.filter(e => e.hand === "lh").length, 1);
+
+  // Synthetic SINGLE-PART Grand Staff MusicXML (regression guard against <part\b matching <part-list> or <note\b matching <notehead>)
+  const singlePartXml = `<?xml version="1.0" encoding="UTF-8"?>
+<score-partwise version="3.1">
+  <work><work-title>Solo Piano Study</work-title></work>
+  <part-list>
+    <score-part id="P1"><part-name>Piano</part-name></score-part>
+  </part-list>
+  <part id="P1">
+    <measure number="1">
+      <attributes>
+        <divisions>1</divisions>
+        <key><fifths>0</fifths><mode>major</mode></key>
+        <time><beats>4</beats><beat-type>4</beat-type></time>
+        <measure-style><slash type="start"/></measure-style>
+      </attributes>
+      <direction><direction-type><words>Moderato</words></direction-type><sound tempo="112"/></direction>
+      <note><pitch><step>C</step><octave>4</octave></pitch><duration>2</duration><staff>1</staff><notehead>normal</notehead></note>
+      <note><pitch><step>E</step><octave>4</octave></pitch><duration>2</duration><staff>1</staff></note>
+      <backup><duration>4</duration></backup>
+      <note><pitch><step>C</step><octave>3</octave></pitch><duration>4</duration><staff>2</staff></note>
+    </measure>
+  </part>
+</score-partwise>`;
+  const soloXmlPiece = await parseMusicXmlToPiece(singlePartXml, { fileName: "solo_piano.musicxml" });
+  assert.equal(soloXmlPiece.name, "Solo Piano Study");
+  assert.equal(soloXmlPiece.bpm, 112);
+  assert.equal(soloXmlPiece.events.filter(e => e.hand === "rh").length, 2, "Single-part MusicXML must preserve both RH notes");
+  assert.equal(soloXmlPiece.events.filter(e => e.hand === "lh").length, 1, "Single-part MusicXML must preserve LH note");
+
+  // Confirm new Browse Song controls have Hover Help entries
+  const mockImportBtn = { nodeType: 1, id: "", tagName: "BUTTON", parentElement: null, getAttribute: () => null, matches: s => s === "#btnImportScore" };
+  assert.ok(resolveHelpEntry(mockImportBtn)?.title.includes("Import MIDI"), "#btnImportScore must have a Hover Help entry");
+  const mockFits49Btn = { nodeType: 1, id: "", tagName: "BUTTON", parentElement: null, getAttribute: () => null, matches: s => s === "#btnLibFits49" };
+  assert.ok(resolveHelpEntry(mockFits49Btn)?.title.includes("49-Key"), "#btnLibFits49 must have a Hover Help entry");
+
+  console.log(`✓ Dhwani v3 module tests passed (${theoryDrills.length} theory drills, ${allPieces.length} multi-library songs [Mutopia=${srcCounts["Mutopia"]}, OpenScore=${srcCounts["OpenScore"]}, MuseScore PD=${srcCounts["MuseScore PD"]}, ROLI=${srcCounts["ROLI Classics"]}], zero-dep MIDI/MusicXML parsers, Grand Staff sheet-paper notation, 5 geometric badge types & per-key mastery tiers, 1:1 Cascade-Key geometry, Both-Hands L1/L2 x R1/R2 octave switching, Live Chord & Scale Auto-Switch detection, Session State Persistence, Keylight Optical Cascade, 3D Cylindrical Tonnetz + Isosceles/Compass, 12-Tone Pitch Class Circle Rotation Animation, Sargam + Solfège, Hydrangea Palettes & MIDI Port Persistence, Unified Hover Help Inspector, Step Cards Demo/Loop Live Sync, Pressed vs Target Key Colors)`);
 }
 
 testSyntaxAndStaticIntegrity();

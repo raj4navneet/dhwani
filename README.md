@@ -36,13 +36,13 @@ Switch instantly between **Cascade**, **Staff Notes**, and **Step Cards** views.
 
 ![Grand Staff Treble Landmark Theory Drill in Dark Ebony Mode](docs/images/dhwani_staff_theory.png)
 
-### Categorized Library (140 Built-In Exercises)
-Search, filter, and audition **59 Scales**, **36 Chords**, **14 Arpeggios**, **22 Songs & Pieces**, and **9 Music Theory Drills**—each paired with verified fingerings, live Wikipedia history, interval steps, clickable diatonic chords, and key-specific popular song references.
+### Categorized Library (271 Built-In Exercises + Live Score Importer)
+Search, filter, and audition **59 Scales**, **36 Chords**, **14 Arpeggios**, **153 Songs & Pieces** (spanning **ROLI Classics**, **Mutopia Project**, **OpenScore CC0**, and **ASAP / MuseScore Public Domain**), and **9 Music Theory Drills**—with Difficulty, Source Library, and **`49-Key Ready`** filters, on-demand score loading, and a built-in zero-dependency **`.mid` / `.musicxml` / `.mxl` browser importer** (plus discovery links to Mutopia, OpenScore, Musopen, and MuseScore).
 
 ![Dhwani Browse Library in Dark Ebony Mode](docs/images/dhwani_browse_library.png)
 
 ### Conservatory Progress & Per-Key Collectible Mastery Badges
-Track daily streaks, per-hand reps (`LH` / `RH` / `Both`), accuracy, and personal best BPM across every tonic key—earning **distinct per-key geometric badges** (1,339 total across all 12 keys, e.g., **D Harmonic Minor** vs. **A Harmonic Minor**) at conservatory milestones (**5× Bronze**, **10× Silver**, **21× Gold**, **50× Prism Holo**), complete with a **Key Filter strip (`All Keys` | `C` … `B`)** and automatic disk sync to a user-chosen `.json` file (such as inside an Obsidian vault).
+Track daily streaks, per-hand reps (`LH` / `RH` / `Both`), accuracy, and personal best BPM across every tonic key and song—earning **distinct per-key geometric badges** (1,470 total across all 12 keys, e.g., **D Harmonic Minor** vs. **A Harmonic Minor**) at conservatory milestones (**5× Bronze**, **10× Silver**, **21× Gold**, **50× Prism Holo**), complete with a **Key Filter strip (`All Keys` | `C` … `B`)** and automatic disk sync to a user-chosen `.json` file (such as inside an Obsidian vault).
 
 ![Practice Progress and Collectible Mastery Badge Case in Dark Ebony Mode](docs/images/dhwani_badges_progress.png)
 
@@ -100,7 +100,8 @@ dhwani/
 │   ├── scales.json             # 59 scales + 19 native ROLI firmware scale mappings
 │   ├── chords.json             # 36 chords & jazz voicings
 │   ├── arpeggios.json          # 14 arpeggio & technique patterns
-│   ├── pieces.json             # 22 beat-timed two-hand classical etudes & songs
+│   ├── pieces.json             # 153 songs metadata (22 inline + 131 lazy open-library scores)
+│   ├── scores/                 # Lazy-loaded Mutopia, OpenScore CC0 & MuseScore PD JSON scores
 │   ├── theory.json             # 9 interactive Grand Staff & sight-reading drills
 │   ├── history.json            # Fallback history & origin encyclopedia
 │   ├── wikipedia.json          # Verified Wikipedia article slugs
@@ -109,7 +110,8 @@ dhwani/
 │   └── citations.json          # Verified theory, pedagogy & math backlinks
 ├── js/
 │   ├── main.js                 # Boot, session state, Auto Lesson Switch, views & wiring
-│   ├── state.js                # Central state, dynamic octaves & pitch helpers
+│   ├── state.js                # Central state, dynamic octaves, lazy score cache & helpers
+│   ├── score-importer.js       # Zero-dep MIDI / MusicXML / .mxl parser & local persistence
 │   ├── help.js                 # Interactive Hover Help Inspector (?) registry & overlay
 │   ├── cascade.js              # 60fps Optical Cascade waterfall & graduated glow beams
 │   ├── notation.js             # Live Grand Staff (Treble + Bass clef) SVG renderer
@@ -118,7 +120,7 @@ dhwani/
 │   ├── tutor.js                # Always-on recorder, chord/scale detectors & Step Cards
 │   ├── hand-detector.js        # Auto LH / RH / Both hand zone classification
 │   ├── fingering.js            # 3-tier ABRSM/Alfred + parent-mode + DP ergonomic solver
-│   ├── badges.js               # Per-key collectible geometric SVG badges (1,339 across 12 keys)
+│   ├── badges.js               # Per-key collectible geometric SVG badges (1,470 across 12 keys)
 │   ├── audio.js                # Web Audio synths (Piano, Rhodes, Organ, Oboe, Pluck, Mute)
 │   ├── humanize.js             # Expressive velocity & micro-timing humanization
 │   ├── roli-littlefoot.js      # RAM-only 49/24-key LittleFoot RGB565 assembler & codec
@@ -128,6 +130,8 @@ dhwani/
 │   ├── fluid-bg.js             # GPU-friendly ambient fluid prism background canvas
 │   ├── wikipedia.js            # Live MediaWiki extracts fetcher with caching & fallback
 │   └── storage.js              # localStorage + File System Access API disk sync
+├── scripts/
+│   └── import_open_scores.mjs  # Open-library score curator (Mutopia, OpenScore, ASAP)
 ├── dhwani-bridge/              # Native Rust CLAP/VST3 MIDI-FX plugin for REAPER DAW
 ├── tests/
 │   └── webapp_regression.mjs   # Zero-dependency static integrity & logic regression suite
@@ -182,4 +186,4 @@ Dhwani includes a zero-build GitHub Actions Pages workflow at [`.github/workflow
 
 ## License
 
-MIT License — feel free to fork, customize, and expand the scale, chord, piece, theory, and palette JSON libraries.
+MIT License for Dhwani application code — feel free to fork, customize, and expand the scale, chord, piece, theory, and palette JSON libraries. Individual curated score files under `data/scores/` retain their respective open archive licenses (`Public Domain`, `CC0-1.0`, `CC BY-SA`, or `CC BY-NC-SA 4.0` for ASAP / MuseScore PD excerpts), as recorded per entry in `data/pieces.json`.

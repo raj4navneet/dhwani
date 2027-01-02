@@ -54,7 +54,7 @@ Whenever you wonder what a specific control, indicator, dial, or diagram element
 * **Scales (59):** Diatonic & Church modes, Minor & Jazz modes, Pentatonic & Blues, World/Maqam/Raga, and Symmetrical/Bebop scales.
 * **Chords (36):** Triads, Suspended, 6th, 7th, Extended (9/11/13), and Altered Jazz voicings with **Root, 1st, 2nd, and 3rd inversions**.
 * **Arpeggios (14):** Triad Sweeps, Alberti Bass, Ballad Spread, Waltz, Hanon Wave, Broken 3rds, Quartal 4ths, and 7th/9th sweeps.
-* **Songs (22):** Curated two-hand classical etudes, progressions, and melodies with beat-timed Cascade scrolling.
+* **Songs (153 + Imports):** Curated two-hand classical etudes, method studies (Burgmüller Op. 100), Baroque & Classical masterworks, Romantic/Impressionist repertoire, **OpenScore CC0 Lieder** piano parts, and Ragtime/Folk pieces sourced from **Mutopia Project**, **OpenScore**, **ASAP / MuseScore PD**, and **ROLI Classics**—plus a built-in zero-dependency **`.mid` / `.musicxml` / `.mxl` importer**.
 * **Theory (9):** Interactive Treble/Bass clef sight-reading landmarks, full staff reading, and interval drills.
 
 ### Auto Lesson Switch vs. 🔒 Lesson Lock
@@ -162,7 +162,7 @@ For every scale, chord, arpeggio, piece, or theory drill, the Lesson Guide autom
 ### Browse Library
 ![Dhwani Browse Library](./images/dhwani_browse_library.png)
 
-Open the **Browse** tab to search across all **140 built-in exercises** by name, mood, composer, maqam, raga, or theory topic. Click the **`▶`** play icon on any card to audition it instantly, or click the card to jump straight into **Learn** mode.
+Open the **Browse** tab to search across all **271 built-in exercises** by name, mood, composer, source library, difficulty level, or `49-Key Ready` range. When browsing **Songs & Pieces**, use **Level**, **Source** (`ROLI Classics`, `Mutopia`, `OpenScore`, `MuseScore PD`, `My Imports`), and **`49-Key Ready`** filters—or click **`+ Import MIDI / MusicXML`** to load any `.mid`, `.midi`, `.musicxml`, `.xml`, or `.mxl` score directly in your browser. Click the **`▶`** play icon on any card to audition it instantly, or click the card to jump straight into **Learn** mode.
 
 ---
 
@@ -173,7 +173,7 @@ Open the **Browse** tab to search across all **140 built-in exercises** by name,
 Open the **Progress** tab to inspect your practice stats and **Collectible Mastery Badge Case**:
 
 ### Conservatory Mastery Tiers (Per-Key Badges Across All 12 Keys)
-Every **Scale, Chord, and Arpeggio** earns its own **per-key geometric badge** for each of the 12 tonic keys (e.g., **D Harmonic Minor** and **A Harmonic Minor** are tracked and displayed as separate named badges with explicit `Key of D` / `Key of A` chips), alongside individual badges for every **Song** and **Theory Drill** (**1,339** collectible badges in total). Use the **Key Filter strip (`All Keys` | `C` … `B`)** at the top of the Badge Case to view all keys you've practiced or focus on a single key, and click any badge card to jump straight into practicing that exact exercise in that exact key:
+Every **Scale, Chord, and Arpeggio** earns its own **per-key geometric badge** for each of the 12 tonic keys (e.g., **D Harmonic Minor** and **A Harmonic Minor** are tracked and displayed as separate named badges with explicit `Key of D` / `Key of A` chips), alongside individual badges for every **Song** and **Theory Drill** (**1,470** collectible badges in total). Use the **Key Filter strip (`All Keys` | `C` … `B`)** at the top of the Badge Case to view all keys you've practiced or focus on a single key, and click any badge card to jump straight into practicing that exact exercise in that exact key:
 
 | Reps | Tier | Conservatory Pedagogy Benchmark |
 | :--- | :--- | :--- |

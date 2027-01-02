@@ -917,7 +917,7 @@ button.tonnetz-compass-readout:hover .tc-heading {
 .compare-row.open { display: flex; }
 
 /* ================= DHWANI GUIDED STAGE (CASCADE + HOLD BARS + STEP CARDS) ================= */
-.tutor-card { display: flex; flex-direction: column; justify-content: space-between; gap: 12px; }
+.tutor-card { display: flex; flex-direction: column; justify-content: flex-start; gap: 10px; }
 
 .kpi-strip { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .kpi {
@@ -966,7 +966,7 @@ button.tonnetz-compass-readout:hover .tc-heading {
 }
 
 .stage-wrap {
-  flex: 1;
+  flex: 1 1 0;
   min-height: 0;
   background: var(--stage-bg);
   border: 1px solid var(--border);
@@ -1011,8 +1011,8 @@ button.tonnetz-compass-readout:hover .tc-heading {
   display: flex;
   align-items: center;
   justify-content: center;
-  flex: 1;
-  min-height: 210px;
+  flex: 1 1 0;
+  min-height: 220px;
   border-radius: 12px;
   background: linear-gradient(180deg, rgba(250, 248, 244, 0.05) 0%, rgba(250, 248, 244, 0.02) 100%);
   border: 1px solid var(--border);
@@ -1023,13 +1023,12 @@ button.tonnetz-compass-readout:hover .tc-heading {
 }
 .staff-stage.is-multiline {
   align-items: flex-start;
-  max-height: clamp(230px, 38vh, 420px);
   padding: 10px 12px;
 }
 .staff-svg {
   width: 100%;
   height: 100%;
-  max-height: 310px;
+  max-height: 360px;
   display: block;
 }
 .staff-stage.is-multiline .staff-svg {
@@ -1040,7 +1039,7 @@ button.tonnetz-compass-readout:hover .tc-heading {
 
 /* ---- FLUSH 1:1 UNIFIED ROLI CASCADE + ILLUMINATED KEYBOARD ---- */
 .unified-highway-scroll {
-  flex: 1;
+  flex: 1 1 0;
   min-height: 0;
   display: flex;
   flex-direction: column;
@@ -2302,6 +2301,141 @@ button.tonnetz-compass-readout:hover .tc-heading {
   padding-bottom: 9px;
   white-space: nowrap;
 }
+
+.song-filter-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 0 6px;
+  border-top: 1px solid var(--border);
+}
+.song-filter-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+.song-filter-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.song-filter-lbl {
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.song-mini-seg .seg-btn {
+  padding: 4px 9px;
+  font-size: 0.72rem;
+}
+button.song-range-toggle {
+  border-radius: 999px;
+  padding: 5px 11px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-2);
+  color: var(--muted);
+}
+button.song-range-toggle.active {
+  background: rgba(46, 213, 115, 0.16);
+  border-color: rgba(46, 213, 115, 0.55);
+  color: var(--emerald);
+}
+button.song-import-btn {
+  margin-left: auto;
+  padding: 6px 13px;
+  font-size: 0.74rem;
+  white-space: nowrap;
+}
+.lib-discovery-links {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  font-size: 0.72rem;
+}
+.lib-discovery-links a {
+  color: var(--cyan);
+  text-decoration: none;
+  font-weight: 600;
+  border-bottom: 1px dashed rgba(0, 194, 255, 0.4);
+}
+.lib-discovery-links a:hover {
+  color: var(--ivory);
+  border-bottom-color: var(--ivory);
+}
+.lib-meta-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.lib-source-chip,
+.lib-range-chip {
+  font-family: var(--mono);
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-2);
+  color: var(--muted);
+  white-space: nowrap;
+}
+.lib-source-chip.src-mutopia { color: #38bdf8; border-color: rgba(56, 189, 248, 0.45); background: rgba(56, 189, 248, 0.1); }
+.lib-source-chip.src-openscore { color: #a78bfa; border-color: rgba(167, 139, 250, 0.45); background: rgba(167, 139, 250, 0.1); }
+.lib-source-chip.src-musescore { color: #fbbf24; border-color: rgba(251, 191, 36, 0.45); background: rgba(251, 191, 36, 0.1); }
+.lib-source-chip.src-imports { color: #34d399; border-color: rgba(52, 211, 153, 0.45); background: rgba(52, 211, 153, 0.1); }
+.lib-range-chip.fit-49 { color: var(--emerald); border-color: rgba(46, 213, 115, 0.42); background: rgba(46, 213, 115, 0.1); }
+.lib-range-chip.fit-88 { color: var(--amber); border-color: rgba(255, 176, 32, 0.42); background: rgba(255, 176, 32, 0.08); }
+button.lib-delete-btn {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border-radius: 50%;
+  background: rgba(255, 59, 92, 0.12);
+  border: 1px solid rgba(255, 59, 92, 0.38);
+  color: #ff6b81;
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+button.lib-delete-btn:hover {
+  background: rgba(255, 59, 92, 0.25);
+  color: #fff;
+}
+.song-attribution-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  font-size: 0.72rem;
+}
+.song-attribution-box a {
+  color: var(--cyan);
+  text-decoration: none;
+  font-weight: 700;
+}
+.song-attribution-box a:hover {
+  text-decoration: underline;
+}
+html[data-color-mode="light"] .lib-source-chip.src-mutopia { color: #0369a1; }
+html[data-color-mode="light"] .lib-source-chip.src-openscore { color: #6d28d9; }
+html[data-color-mode="light"] .lib-source-chip.src-musescore { color: #b45309; }
+html[data-color-mode="light"] .lib-source-chip.src-imports { color: #047857; }
+html[data-color-mode="light"] .lib-discovery-links a,
+html[data-color-mode="light"] .song-attribution-box a { color: #0369a1; }
 
 .lib-directory {
   display: flex;

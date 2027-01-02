@@ -316,7 +316,7 @@ export const HELP_BY_SELECTOR = [
   },
   {
     selector: '.nav-tab[data-view="library"]',
-    entry: { cat: "Navigation", title: "Browse Library", body: "Explore and audition all 59 scales, 36 chords, 14 arpeggios, 22 classical pieces/songs, and 9 music theory drills." }
+    entry: { cat: "Navigation", title: "Browse Library", body: "Explore, filter, audition, and import scores across 59 scales, 36 chords, 14 arpeggios, 150+ open-source & classical songs (Mutopia, OpenScore CC0, MuseScore PD, ROLI Classics), and 9 music theory drills." }
   },
   {
     selector: '.nav-tab[data-view="progress"]',
@@ -340,7 +340,43 @@ export const HELP_BY_SELECTOR = [
   },
   {
     selector: '#modeSeg .seg-btn[data-mode="song"]',
-    entry: { cat: "Exercise Mode", title: "Songs & Pieces Mode", body: "Learn 22 curated classical etudes and songs with continuous beat-timed two-hand Cascade waterfall scrolling and Rainbow bar scrubbing." }
+    entry: { cat: "Exercise Mode", title: "Songs & Pieces Mode", body: "Learn 150+ classical, method, ragtime, folk, and Lieder pieces (Mutopia, OpenScore CC0, MuseScore PD, ROLI Classics, plus your imported MIDI/MusicXML files) with beat-timed Cascade, non-sliding Grand Staff, and Rainbow scrubbing." }
+  },
+  {
+    selector: "#libLevelSeg",
+    entry: { cat: "Song Filters", title: "Difficulty Level Filter", body: "Filter the Song Library by difficulty: Beginner, Intermediate, Advanced, or Virtuoso." }
+  },
+  {
+    selector: "#libSourceSeg",
+    entry: { cat: "Song Filters", title: "Open Music Library Source Filter", body: "Filter songs by archive origin: ROLI Classics, Mutopia Project, OpenScore (CC0), MuseScore PD (ASAP), or your own imported MIDI/MusicXML files." }
+  },
+  {
+    selector: "#btnLibFits49",
+    entry: { cat: "Song Filters", title: "49-Key Ready Range Filter", body: "Shows only pieces whose entire note range sits comfortably inside C2–C6 (MIDI 36–84), matching a 49-key ROLI Piano." }
+  },
+  {
+    selector: "#btnImportScore",
+    entry: { cat: "Song Importer", title: "Import MIDI / MusicXML Score", body: "Load any .mid, .midi, .musicxml, .xml, or compressed .mxl piano score right in your browser (zero uploads, saved locally). Automatically separates RH/LH hands, quantizes rhythm, detects key/tempo, and assigns fingerings." }
+  },
+  {
+    selector: "#libDiscoveryLinks",
+    entry: { cat: "Song Importer", title: "Open Score Library Links", body: "Direct links to browse free Public Domain & CC0 sheet music on Mutopia Project, OpenScore, Musopen, and MuseScore Public Domain." }
+  },
+  {
+    selector: "#songAttributionBox",
+    entry: { cat: "Lesson Guide", title: "Score Source & License Attribution", body: "Displays the archive origin, open license, bar count, note range (49-Key vs 88-Key Concert), and link to the original public-domain score." }
+  },
+  {
+    selector: ".lib-delete-btn",
+    entry: { cat: "My Imports", title: "Delete Imported Song", body: "Removes this locally imported MIDI or MusicXML score from your browser's My Imports library." }
+  },
+  {
+    selector: ".lib-source-chip",
+    entry: { cat: "Song Metadata", title: "Library Source Badge", body: "Shows which open archive or import slot this score comes from (Mutopia, OpenScore CC0, MuseScore PD, ROLI Classics, or My Imports)." }
+  },
+  {
+    selector: ".lib-range-chip",
+    entry: { cat: "Song Metadata", title: "Keyboard Range Indicator", body: "Indicates whether the entire piece fits on a 49-key keyboard (C2–C6) or uses the extended 88-key concert range." }
   },
   {
     selector: '#modeSeg .seg-btn[data-mode="theory"]',

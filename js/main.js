@@ -1,9 +1,13 @@
 import {
   state, library, NOTE_SHARP, NOTE_FLAT, BLACK_PCS,
-  getScaleMeta, getChordMeta, getArpMeta, getPieceMeta, getTheoryDrillMeta,
+  getScaleMeta, getChordMeta, getArpMeta, getPieceMeta, getTheoryDrillMeta, ensurePieceEventsLoaded,
   getActiveRelPcs, getKeyboardBounds, getKeyboardKeyGeometry,
   getPitchColor, computePressedKeyColor, deriveCompanionHex, scaleDegreeToMidi, showToast
 } from "./state.js";
+import {
+  parseScoreFileToPiece, computePieceMetrics,
+  loadImportedPieces, upsertImportedPiece, deleteImportedPiece
+} from "./score-importer.js";
 import {
   generateScaleFingerings, getChordFingerings, getArpFingeringsForKey, findRoliFirmwareMatch
 } from "./fingering.js";
@@ -670,6 +674,9 @@ function renderInspector() {
   let fallbackHistory = "";
   let wikiSlug = "";
 
+  const attrBox = document.getElementById("songAttributionBox");
+  if (attrBox) attrBox.style.display = "none";
+
   if (state.practiceMode === "theory") {
     const drill = getTheoryDrillMeta(state.theoryDrillId);
     fallbackHistory = drill
@@ -686,20 +693,37 @@ function renderInspector() {
     document.getElementById("techniqueTip").textContent = `Theory Tip: ${drill?.tip || "Say the note name and staff line/space aloud before playing each key."}`;
   } else if (state.practiceMode === "song") {
     const piece = getPieceMeta(state.pieceId);
-    const rhEv = (piece?.events || []).filter(e => e.hand === "rh");
-    const lhEv = (piece?.events || []).filter(e => e.hand === "lh");
-    const holdCount = (piece?.events || []).filter(e => (e.dur || 1) >= 1.5).length;
-    const rhSample = rhEv.slice(0, 8).map(e => e.f || "·").join(" – ") || "—";
-    const lhSample = lhEv.slice(0, 8).map(e => e.f || "·").join(" – ") || "—";
+    const evList = Array.isArray(piece?.events) ? piece.events : [];
+    const metrics = evList.length ? computePieceMetrics(piece) : computePieceMetrics(piece, piece?.timeSig);
+    const rhEv = evList.filter(e => e.hand === "rh");
+    const lhEv = evList.filter(e => e.hand === "lh");
+    const holdCount = evList.length ? evList.filter(e => (e.dur || 1) >= 1.5).length : (piece?.holdCount || 0);
+    const rhSample = rhEv.slice(0, 8).map(e => e.f || "·").join(" – ") || (piece?.scoreUrl && !evList.length ? "Loading…" : "—");
+    const lhSample = lhEv.slice(0, 8).map(e => e.f || "·").join(" – ") || (piece?.scoreUrl && !evList.length ? "Loading…" : "—");
+    const noteCountLabel = evList.length || piece?.noteCount || 0;
     fallbackHistory = piece
       ? `${piece.name} by ${piece.composer} (${piece.key}, ${piece.timeSig} @ ${piece.bpm} BPM). ${piece.desc} Includes ${holdCount} sustained hold-bar note${holdCount === 1 ? "" : "s"} in Cascade.`
       : "Guided practice piece with sustained Cascade hold bars and LH/RH auto-hand support.";
     wikiSlug = piece?.wiki || piece?.composer?.replace(/\s+/g, "_") || "Piano_repertoire";
     badgeEl.className = "source-badge verified";
-    badgeEl.textContent = piece ? `♪ ${piece.level} • ${piece.timeSig} • ${piece.group}` : "♪ Practice Piece";
+    badgeEl.textContent = piece ? `♪ ${piece.level} • ${piece.timeSig} • ${piece.source || piece.group}` : "♪ Practice Piece";
     document.getElementById("scaleDescription").innerHTML = piece
-      ? `<strong style="color:var(--ivory);">${escapeHtml(piece.name)}</strong> — ${escapeHtml(piece.composer)}<br>${escapeHtml(piece.desc)}<br><span style="color:var(--muted);">Key: ${escapeHtml(piece.key)} • ${piece.bpm} BPM • ${piece.events.length} notes (${holdCount} sustained holds)</span>`
+      ? `<strong style="color:var(--ivory);">${escapeHtml(piece.name)}</strong> — ${escapeHtml(piece.composer)}<br>${escapeHtml(piece.desc)}<br><span style="color:var(--muted);">Key: ${escapeHtml(piece.key)} • ${piece.bpm} BPM • ${metrics.bars || "—"} bars • ${noteCountLabel} notes (${holdCount} sustained holds)</span>`
       : "Select a practice piece to begin.";
+    if (attrBox && piece) {
+      const srcClass = piece.source === "Mutopia" ? "src-mutopia"
+        : piece.source === "OpenScore" ? "src-openscore"
+        : piece.source === "MuseScore PD" ? "src-musescore"
+        : piece.imported || piece.source === "My Imports" ? "src-imports" : "";
+      const rangeBadge = metrics.fits49Key
+        ? `<span class="lib-range-chip fit-49">49-Key Ready</span>`
+        : `<span class="lib-range-chip fit-88">88-Key Concert</span>`;
+      const srcLink = piece.sourceUrl
+        ? `<a href="${escapeHtml(piece.sourceUrl)}" target="_blank" rel="noopener noreferrer">Source ↗</a>`
+        : "";
+      attrBox.style.display = "flex";
+      attrBox.innerHTML = `<span class="lib-meta-pills"><span class="lib-source-chip ${srcClass}">${escapeHtml(piece.source || "ROLI Classics")}</span>${rangeBadge}<span style="color:var(--muted);">${escapeHtml(piece.license || "Public Domain")}</span></span>${srcLink}`;
+    }
     document.getElementById("rhFingerSeq").textContent = rhSample;
     document.getElementById("lhFingerSeq").textContent = lhSample;
     document.getElementById("techniqueTip").textContent = `Practice Tip: ${piece?.tip || "Hold elongated Cascade bars until the gold ring fills, or flow smoothly into the next note."}`;
@@ -1062,30 +1086,51 @@ function auditionLibraryItem(type, item, btnEl) {
     return;
   }
 
-  if (type === "song" && Array.isArray(item.events) && item.events.length) {
-    const beatMs = 60000 / Math.max(40, item.bpm || 92);
-    const previewEvents = item.events.filter(ev => (ev.beat || 0) < 8);
-    const beatsPerBar = parseInt(String(item.timeSig || "4/4").split("/")[0], 10) || 4;
-    let maxEndMs = 0;
-    previewEvents.forEach((ev, idx) => {
-      const h = humanizeNote({
-        midi: ev.midi,
-        stepIndex: idx,
-        totalSteps: previewEvents.length,
-        beatInBar: (ev.beat || 0) % beatsPerBar,
-        beatsPerBar,
-        hand: ev.hand || (ev.midi < 60 ? "lh" : "rh"),
-        presetId: state.humanizePreset
+  if (type === "song") {
+    const playSongPreview = loadedEvents => {
+      if (libAuditionBtn !== btnEl) return;
+      if (!Array.isArray(loadedEvents) || !loadedEvents.length) {
+        stopLibraryAudition();
+        return;
+      }
+      const beatMs = 60000 / Math.max(40, item.bpm || 92);
+      const previewEvents = loadedEvents.filter(ev => (ev.beat || 0) < 8);
+      const beatsPerBar = parseInt(String(item.timeSig || "4/4").split("/")[0], 10) || 4;
+      let maxEndMs = 0;
+      previewEvents.forEach((ev, idx) => {
+        const h = humanizeNote({
+          midi: ev.midi,
+          stepIndex: idx,
+          totalSteps: previewEvents.length,
+          beatInBar: (ev.beat || 0) % beatsPerBar,
+          beatsPerBar,
+          hand: ev.hand || (ev.midi < 60 ? "lh" : "rh"),
+          presetId: state.humanizePreset
+        });
+        const startMs = Math.max(0, Math.round((ev.beat || 0) * beatMs + h.delayMs));
+        const durMs = Math.max(150, Math.round((ev.dur || 1) * beatMs * 0.9 * h.durationScale));
+        maxEndMs = Math.max(maxEndMs, startMs + durMs);
+        const t = setTimeout(() => triggerTimedNote(ev.midi, durMs, h.velocity, true), startMs);
+        libAuditionTimers.push(t);
       });
-      const startMs = Math.max(0, Math.round((ev.beat || 0) * beatMs + h.delayMs));
-      const durMs = Math.max(150, Math.round((ev.dur || 1) * beatMs * 0.9 * h.durationScale));
-      maxEndMs = Math.max(maxEndMs, startMs + durMs);
-      const t = setTimeout(() => triggerTimedNote(ev.midi, durMs, h.velocity, true), startMs);
-      libAuditionTimers.push(t);
-    });
-    libAuditionTimers.push(setTimeout(() => {
-      if (libAuditionBtn === btnEl) stopLibraryAudition();
-    }, maxEndMs + 120));
+      libAuditionTimers.push(setTimeout(() => {
+        if (libAuditionBtn === btnEl) stopLibraryAudition();
+      }, maxEndMs + 120));
+    };
+
+    if (Array.isArray(item.events) && item.events.length) {
+      playSongPreview(item.events);
+    } else if (item.scoreUrl) {
+      ensurePieceEventsLoaded(item)
+        .then(ev => playSongPreview(ev))
+        .catch(err => {
+          console.warn("Audition load failed:", err);
+          if (libAuditionBtn === btnEl) stopLibraryAudition();
+          showToast(`Could not load ${item.name}`);
+        });
+    } else {
+      stopLibraryAudition();
+    }
     return;
   }
 
@@ -1158,8 +1203,13 @@ function buildLibrarySignatureHtml(type, it) {
     return `<span class="lib-formula">${escapeHtml(clefLabel)} · ${escapeHtml(it.level || "Foundations")}</span><span class="lib-steps-meta">${(it.steps || []).length} prompts</span>`;
   }
   if (type === "song") {
-    const holdCount = (it.events || []).filter(ev => (ev.dur || 1) >= 1.5).length;
-    return `<span class="lib-formula">${escapeHtml(it.key || "C Major")} · ${escapeHtml(it.timeSig || "4/4")} · ${it.bpm || 90} BPM</span><span class="lib-steps-meta">${escapeHtml(it.level || "Practice")}${holdCount ? ` · ${holdCount} holds` : ""}</span>`;
+    const metrics = (Array.isArray(it.events) && it.events.length)
+      ? computePieceMetrics(it)
+      : computePieceMetrics(it, it.timeSig);
+    const barsTxt = metrics.bars ? `${metrics.bars} bars` : "";
+    const holdTxt = metrics.holdCount ? `${metrics.holdCount} holds` : "";
+    const metaRight = [it.level || "Practice", barsTxt, holdTxt].filter(Boolean).join(" · ");
+    return `<span class="lib-formula">${escapeHtml(it.key || "C Major")} · ${escapeHtml(it.timeSig || "4/4")} · ${it.bpm || 90} BPM</span><span class="lib-steps-meta">${escapeHtml(metaRight)}</span>`;
   }
   if (type === "scale") {
     const pcSet = new Set(it.pcs.map(p => ((p % 12) + 12) % 12));
@@ -1180,6 +1230,25 @@ function buildLibrarySignatureHtml(type, it) {
   return `<span class="lib-formula">${escapeHtml(degPreview)}</span><span class="lib-steps-meta">${it.degrees.length} steps</span>`;
 }
 
+function getSourceChipClass(src, imported) {
+  if (imported || src === "My Imports") return "src-imports";
+  if (src === "Mutopia") return "src-mutopia";
+  if (src === "OpenScore") return "src-openscore";
+  if (src === "MuseScore PD") return "src-musescore";
+  return "";
+}
+
+function matchesLevelFilter(itemLevel, filterLevel) {
+  if (!filterLevel || filterLevel === "All") return true;
+  const lv = String(itemLevel || "").toLowerCase();
+  const fl = String(filterLevel).toLowerCase();
+  if (fl === "beginner") return lv.includes("beginner");
+  if (fl === "intermediate") return lv.includes("intermediate");
+  if (fl === "advanced") return lv === "advanced";
+  if (fl === "virtuoso") return lv === "virtuoso";
+  return lv === fl;
+}
+
 function renderLibrary() {
   stopLibraryAudition();
   document.getElementById("cntScales").textContent = library.scales.length;
@@ -1189,6 +1258,9 @@ function renderLibrary() {
   if (cntSongsEl) cntSongsEl.textContent = library.pieces.length;
   const cntTheoryEl = document.getElementById("cntTheory");
   if (cntTheoryEl) cntTheoryEl.textContent = library.theoryDrills.length;
+
+  const songFilterBar = document.getElementById("songFilterBar");
+  if (songFilterBar) songFilterBar.style.display = state.libType === "song" ? "" : "none";
 
   const items = state.libType === "scale"
     ? library.scales
@@ -1234,9 +1306,18 @@ function renderLibrary() {
   const q = state.libQuery.trim().toLowerCase();
   const filtered = items.filter(it => {
     if (state.libCat !== "All" && it.group !== state.libCat) return false;
+    if (state.libType === "song") {
+      if (!matchesLevelFilter(it.level, state.libLevel)) return false;
+      const itemSource = it.imported ? "My Imports" : (it.source || "ROLI Classics");
+      if (state.libSource !== "All" && itemSource !== state.libSource) return false;
+      if (state.libFits49) {
+        const fits = it.fits49Key !== undefined ? Boolean(it.fits49Key) : computePieceMetrics(it).fits49Key;
+        if (!fits) return false;
+      }
+    }
     if (!q) return true;
     const h = histBucket[it.id] || "";
-    return (it.name + " " + it.group + " " + (it.composer || "") + " " + (it.level || "") + " " + (it.key || "") + " " + (it.desc || "") + " " + (it.symbol || "") + " " + h).toLowerCase().includes(q);
+    return (it.name + " " + it.group + " " + (it.composer || "") + " " + (it.source || "") + " " + (it.license || "") + " " + (it.level || "") + " " + (it.key || "") + " " + (it.desc || "") + " " + (it.symbol || "") + " " + h).toLowerCase().includes(q);
   });
 
   const countEl = document.getElementById("libResultCount");
@@ -1253,8 +1334,8 @@ function renderLibrary() {
     const empty = document.createElement("div");
     empty.className = "lib-empty";
     empty.innerHTML = `
-      <p>No ${typeNoun} match "${escapeHtml(state.libQuery.trim())}".</p>
-      <button type="button" class="btn-subtle btn-sm" id="btnClearLibFilter">Clear filter</button>
+      <p>No ${typeNoun} match the current filter${state.libQuery.trim() ? ` "${escapeHtml(state.libQuery.trim())}"` : ""}.</p>
+      <button type="button" class="btn-subtle btn-sm" id="btnClearLibFilter">Clear filters</button>
     `;
     dir.appendChild(empty);
     const clearBtn = empty.querySelector("#btnClearLibFilter");
@@ -1262,8 +1343,12 @@ function renderLibrary() {
       clearBtn.addEventListener("click", () => {
         state.libQuery = "";
         state.libCat = "All";
+        state.libLevel = "All";
+        state.libSource = "All";
+        state.libFits49 = false;
         const inp = document.getElementById("inpLibSearch");
         if (inp) inp.value = "";
+        syncSongFilterButtons();
         renderLibrary();
       });
     }
@@ -1298,6 +1383,7 @@ function renderLibrary() {
                  || (state.libType === "song" && state.pieceId === it.id && state.practiceMode === "song")
                  || (state.libType === "theory" && state.theoryDrillId === it.id && state.practiceMode === "theory");
       row.className = "lib-row" + (isSel ? " selected" : "");
+      row.dataset.itemId = it.id;
       row.setAttribute("role", "button");
       row.setAttribute("tabindex", "0");
 
@@ -1316,16 +1402,27 @@ function renderLibrary() {
           : state.libType === "theory" && it.level
             ? `<span class="lib-row-symbol">${escapeHtml(it.level)}</span>`
             : "";
+
+      let songPillsHtml = "";
+      if (state.libType === "song") {
+        const src = it.imported ? "My Imports" : (it.source || "ROLI Classics");
+        const srcCls = getSourceChipClass(src, it.imported);
+        const fits49 = it.fits49Key !== undefined ? Boolean(it.fits49Key) : computePieceMetrics(it).fits49Key;
+        songPillsHtml = `<span class="lib-meta-pills"><span class="lib-source-chip ${srcCls}">${escapeHtml(src)}</span><span class="lib-range-chip ${fits49 ? "fit-49" : "fit-88"}">${fits49 ? "49-Key" : "88-Key"}</span></span>`;
+      }
       const activeTagHtml = isSel ? `<span class="lib-row-active-tag">Active</span>` : "";
 
       const histText = histBucket[it.id] || "";
-      const primaryText = `${it.name} ${it.group} ${it.composer || ""} ${it.desc || ""} ${it.symbol || ""}`.toLowerCase();
+      const primaryText = `${it.name} ${it.group} ${it.composer || ""} ${it.source || ""} ${it.desc || ""} ${it.symbol || ""}`.toLowerCase();
       const histMatchHtml = (q && !primaryText.includes(q) && histText.toLowerCase().includes(q))
         ? `<div class="lib-row-match">${escapeHtml(histText)}</div>`
         : "";
 
       const practicedHtml = totalForItem > 0
         ? `<span class="lib-practiced${totalForItem >= 5 ? " mastered" : ""}" title="Completed ${totalForItem}×">${totalForItem}×</span>`
+        : "";
+      const deleteHtml = (state.libType === "song" && it.imported)
+        ? `<button type="button" class="lib-delete-btn" data-del-id="${escapeHtml(it.id)}" title="Delete imported song" aria-label="Delete imported song">✕</button>`
         : "";
 
       const previewTitle = (state.libType === "song" || state.libType === "theory")
@@ -1338,6 +1435,7 @@ function renderLibrary() {
             ${miniBadgeHtml}
             <span class="lib-row-name">${escapeHtml(it.name)}</span>
             ${chordSymHtml}
+            ${songPillsHtml}
             ${activeTagHtml}
           </div>
           <div class="lib-row-desc">${escapeHtml(it.desc || "")}</div>
@@ -1348,10 +1446,19 @@ function renderLibrary() {
         </div>
         <div class="lib-row-actions">
           ${practicedHtml}
+          ${deleteHtml}
           <button type="button" class="lib-audition-btn" title="${escapeHtml(previewTitle)}" aria-label="Preview sound">${playSvg}</button>
           <span class="lib-row-arrow" aria-hidden="true">→</span>
         </div>
       `;
+
+      const delBtn = row.querySelector(".lib-delete-btn");
+      if (delBtn) {
+        delBtn.addEventListener("click", e => {
+          e.stopPropagation();
+          removeUserImportedSong(it.id, it.name);
+        });
+      }
 
       const auditionBtn = row.querySelector(".lib-audition-btn");
       if (auditionBtn) {
@@ -1382,6 +1489,33 @@ function renderLibrary() {
     section.appendChild(list);
     dir.appendChild(section);
   });
+}
+
+function syncSongFilterButtons() {
+  document.querySelectorAll("#libLevelSeg .seg-btn").forEach(x =>
+    x.classList.toggle("active", x.dataset.level === state.libLevel)
+  );
+  document.querySelectorAll("#libSourceSeg .seg-btn").forEach(x =>
+    x.classList.toggle("active", x.dataset.source === state.libSource)
+  );
+  const f49 = document.getElementById("btnLibFits49");
+  if (f49) {
+    f49.classList.toggle("active", Boolean(state.libFits49));
+    f49.setAttribute("aria-pressed", state.libFits49 ? "true" : "false");
+  }
+}
+
+function removeUserImportedSong(id, name = "Imported song") {
+  deleteImportedPiece(id);
+  library.pieces = library.pieces.filter(p => p.id !== id);
+  if (state.pieceId === id && library.pieces[0]) {
+    state.pieceId = library.pieces[0].id;
+  }
+  populateSelectors();
+  renderLibrary();
+  renderBadgeCase();
+  if (state.practiceMode === "song") renderAll(false);
+  showToast(`Deleted: ${name}`);
 }
 
 function openPracticeForCatalogItem(type, id, root = null) {
@@ -2106,6 +2240,8 @@ function updateHandUI() {
   scheduleSaveSessionState();
 }
 
+let activeScoreLoadSeq = 0;
+
 function applyPieceContext(pieceId, { syncBpm = true } = {}) {
   const piece = getPieceMeta(pieceId);
   if (!piece) return;
@@ -2113,16 +2249,36 @@ function applyPieceContext(pieceId, { syncBpm = true } = {}) {
   state.root = piece.root ?? 0;
   state.scaleAId = piece.scaleId || "ionian";
   state.scaleAPcs = [...getScaleMeta(state.scaleAId).pcs];
-  if (state.handMode === "auto" && Array.isArray(piece.events)) {
-    const hasLh = piece.events.some(e => e.hand === "lh");
-    const hasRh = piece.events.some(e => e.hand === "rh");
-    if (hasLh && hasRh) {
-      state.hand = "both";
-      handDetector.reset();
-      handDetector.setDetectedHand("both");
-      updateHandUI();
+
+  const applyHandDetect = evList => {
+    if (state.handMode === "auto" && Array.isArray(evList) && evList.length > 0) {
+      const hasLh = evList.some(e => e.hand === "lh");
+      const hasRh = evList.some(e => e.hand === "rh");
+      if (hasLh && hasRh) {
+        state.hand = "both";
+        handDetector.reset();
+        handDetector.setDetectedHand("both");
+        updateHandUI();
+      }
     }
+  };
+  applyHandDetect(piece.events);
+
+  if ((!Array.isArray(piece.events) || piece.events.length === 0) && piece.scoreUrl) {
+    const seq = ++activeScoreLoadSeq;
+    ensurePieceEventsLoaded(piece)
+      .then(evList => {
+        if (seq !== activeScoreLoadSeq || state.pieceId !== piece.id || state.practiceMode !== "song") return;
+        applyHandDetect(evList);
+        resetTutorRun();
+        renderAll(true, 30);
+      })
+      .catch(err => {
+        console.warn("Score load failed:", err);
+        showToast(`Could not load score: ${piece.name}`);
+      });
   }
+
   const selPiece = document.getElementById("selPiece");
   const selRoot = document.getElementById("selRoot");
   const selScaleA = document.getElementById("selScaleA");
@@ -2427,6 +2583,69 @@ function wireEvents() {
     renderLibrary();
   }));
   document.getElementById("inpLibSearch").addEventListener("input", e => { state.libQuery = e.target.value; renderLibrary(); });
+
+  document.querySelectorAll("#libLevelSeg .seg-btn").forEach(b => b.addEventListener("click", () => {
+    state.libLevel = b.dataset.level || "All";
+    syncSongFilterButtons();
+    renderLibrary();
+  }));
+  document.querySelectorAll("#libSourceSeg .seg-btn").forEach(b => b.addEventListener("click", () => {
+    state.libSource = b.dataset.source || "All";
+    syncSongFilterButtons();
+    renderLibrary();
+  }));
+  document.getElementById("btnLibFits49")?.addEventListener("click", () => {
+    state.libFits49 = !state.libFits49;
+    syncSongFilterButtons();
+    renderLibrary();
+  });
+
+  const inpImportScore = document.getElementById("inpImportScore");
+  document.getElementById("btnImportScore")?.addEventListener("click", () => inpImportScore?.click());
+  inpImportScore?.addEventListener("change", async e => {
+    const files = [...(e.target.files || [])];
+    e.target.value = "";
+    if (!files.length) return;
+    let addedCount = 0;
+    let lastPiece = null;
+    for (const file of files) {
+      try {
+        const buf = await file.arrayBuffer();
+        const piece = await parseScoreFileToPiece(file.name, buf, {
+          group: "My Imported Songs",
+          source: "My Imports",
+          license: "User Imported",
+          imported: true,
+          maxEvents: 1000
+        });
+        const existingIds = new Set(library.pieces.filter(p => !p.imported).map(p => p.id));
+        if (existingIds.has(piece.id)) piece.id = `${piece.id}_${Date.now()}`;
+        const res = upsertImportedPiece(piece);
+        library.pieces = [...library.pieces.filter(p => p.id !== piece.id), piece];
+        lastPiece = piece;
+        addedCount++;
+        if (!res.ok) showToast(`Loaded ${piece.name} (browser storage full — session only)`);
+      } catch (err) {
+        console.warn("Score import error:", file.name, err);
+        showToast(`Import failed (${file.name}): ${err.message}`);
+      }
+    }
+    if (addedCount > 0) {
+      state.libType = "song";
+      state.libCat = "All";
+      state.libLevel = "All";
+      state.libSource = "My Imports";
+      state.libFits49 = false;
+      document.querySelectorAll("#libTypeSeg .seg-btn").forEach(x => x.classList.toggle("active", x.dataset.lib === "song"));
+      syncSongFilterButtons();
+      populateSelectors();
+      renderLibrary();
+      renderBadgeCase();
+      if (lastPiece) {
+        showToast(`Imported ${addedCount === 1 ? lastPiece.name : `${addedCount} scores`} into My Imports!`);
+      }
+    }
+  });
 
   // Settings Tab: Appearance, Chromatic Particle-Sheet BG & Custom Theme Editor
   document.getElementById("selUiTheme").addEventListener("change", e => {
@@ -2740,7 +2959,9 @@ async function boot() {
   library.scales = scalesRes.scales;
   library.chords = chordsRes;
   library.arpeggios = arpsRes;
-  library.pieces = Array.isArray(piecesRes) ? piecesRes : [];
+  const basePieces = Array.isArray(piecesRes) ? piecesRes : [];
+  const userImported = loadImportedPieces().filter(u => !basePieces.some(b => b.id === u.id));
+  library.pieces = [...basePieces, ...userImported];
   library.theoryDrills = Array.isArray(theoryRes) ? theoryRes : [];
   library.history = histRes;
   library.wikipedia = wikiRes;
@@ -2866,6 +3087,12 @@ async function boot() {
   loadDawMidiPreference();
   loadBridgePreferences();
   restoreSessionState();
+  if (state.practiceMode === "song") {
+    const activePiece = getPieceMeta(state.pieceId);
+    if (activePiece && (!Array.isArray(activePiece.events) || activePiece.events.length === 0) && activePiece.scoreUrl) {
+      await ensurePieceEventsLoaded(activePiece).catch(() => {});
+    }
+  }
   window.addEventListener("pagehide", flushSessionState);
   window.addEventListener("beforeunload", flushSessionState);
   renderAll(false);
